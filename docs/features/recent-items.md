@@ -8,7 +8,7 @@ Show the panel with an empty query.
 
 ## What you see
 
-- Up to ten apps and files from your usage history, ranked by how recently and how often you used them.
+- Up to ten rows in all: first the apps you pinned, in the order you pinned them, then apps and files from your usage history, ranked by how recently and how often you used them. Right-click an app row to pin or unpin it.
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="../images/recent-items/recent-dark.png" />

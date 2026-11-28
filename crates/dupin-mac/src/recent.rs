@@ -24,7 +24,7 @@ impl Provider for RecentProvider {
         if !request.query.trim().is_empty() || request.limit == 0 || request.is_cancelled() {
             return Ok(());
         }
-        let ids = self.history.ranked_ids();
+        let ids = pinned_first(self.apps.pinned(), self.history.ranked_ids());
         if ids.is_empty() {
             return Ok(());
         }
@@ -35,6 +35,15 @@ impl Provider for RecentProvider {
         }
         Ok(())
     }
+}
+
+fn pinned_first(pinned: Vec<PathBuf>, ranked: Vec<String>) -> Vec<String> {
+    let pinned: Vec<String> = pinned
+        .into_iter()
+        .map(|path| path.to_string_lossy().into_owned())
+        .collect();
+    let rest: Vec<String> = ranked.into_iter().filter(|id| !pinned.contains(id)).collect();
+    pinned.into_iter().chain(rest).collect()
 }
 
 fn collect_items(
@@ -90,5 +99,19 @@ mod tests {
         assert_eq!(collect_items(&kinds, &ids, &apps, 1, || false).len(), 1);
         assert!(collect_items(&kinds, &ids, &apps, 2, || true).is_empty());
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn pinned_apps_lead_in_pin_order_and_are_not_repeated_from_history() {
+        let ids = pinned_first(
+            vec![PathBuf::from("/A/Notes.app"), PathBuf::from("/A/Safari.app")],
+            ["/A/Mail.app", "/A/Safari.app", "/f/report.txt"]
+                .map(String::from)
+                .to_vec(),
+        );
+        assert_eq!(
+            ids,
+            ["/A/Notes.app", "/A/Safari.app", "/A/Mail.app", "/f/report.txt"]
+        );
     }
 }

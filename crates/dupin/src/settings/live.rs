@@ -880,6 +880,17 @@ script = "missing.sh"
     }
 
     #[test]
+    fn pinning_the_first_app_and_unpinning_the_last_both_save() {
+        let base = Config::default();
+        let mut pinned = base.clone();
+        pinned.pinned_apps = vec!["/Applications/Notes.app".into()];
+        let saved = merge(&base, &pinned, &base, None, &LockedKeys::new()).unwrap();
+        assert_eq!(saved.pinned_apps, pinned.pinned_apps);
+        let saved = merge(&pinned, &base, &pinned, None, &LockedKeys::new()).unwrap();
+        assert!(saved.pinned_apps.is_empty());
+    }
+
+    #[test]
     fn theme_saves_preserve_other_settings_and_detect_conflicting_themes() {
         let base = Config::default();
         let mut desired = base.clone();

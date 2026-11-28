@@ -25,6 +25,9 @@ Show the panel and type part of an app's name.
 | <kbd>⌘↩</kbd>                                | Reveal it in Finder                                            |
 | <kbd>⌘Y</kbd>                                | Preview it with Quick Look                                     |
 | <kbd>→</kbd>, <kbd>⌘K</kbd> or <kbd>⌃K</kbd> | Show its actions: Open, Reveal in Finder, Quick Look, Send to… |
+| Right-click an app row                       | Pin it to or remove it from Favorites                          |
+
+Pinned apps lead the [recent items](./recent-items.md) shown before you type. With `show_recent = false` there is no such list, so pins don't show. They are saved in `pinned_apps` in `config.toml` and stay on this Mac. Typing a search keeps the normal match and usage ranking.
 
 With [Running Apps](./running-apps.md) on, the actions of an app that runs add **Hide**, **Quit** and **Force Quit…**.
 

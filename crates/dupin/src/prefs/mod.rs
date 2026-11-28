@@ -260,6 +260,20 @@ impl Prefs {
         self.me.open();
     }
 
+    /// Keep a launched app at the top of the empty-query app list, or remove its pin.
+    pub(crate) fn set_app_pinned(&mut self, path: std::path::PathBuf, pinned: bool) {
+        let path = path.to_string_lossy().into_owned();
+        self.set(move |config| {
+            if pinned {
+                if !config.pinned_apps.contains(&path) {
+                    config.pinned_apps.push(path);
+                }
+            } else {
+                config.pinned_apps.retain(|app| app != &path);
+            }
+        });
+    }
+
     /// Closes Settings if it shows the Snapshots page, as `dupin snapshots close` asks.
     pub fn close_snapshots(&mut self, call: crate::control::Call) {
         self.snapshots.cancel_delete();

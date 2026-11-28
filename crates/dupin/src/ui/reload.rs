@@ -9,6 +9,9 @@ impl Ui {
             tx.resize_window_instant((config.theme.panel_width as f32, crate::app::HEADER_HEIGHT));
         }
         self.theme = config.theme.clone();
+        let pins_changed = self
+            .apps_provider
+            .set_pinned(config.pinned_apps.iter().map(std::path::PathBuf::from).collect());
         let previous_limit = self.session.command().result_limit;
         let mut registration =
             crate::commands::configured(config).expect("built-in command registration is valid");
@@ -43,7 +46,7 @@ impl Ui {
         }
         if !effects.is_empty() {
             self.apply(effects, tx);
-        } else if feature_changed || self.session.command().result_limit != previous_limit {
+        } else if feature_changed || pins_changed || self.session.command().result_limit != previous_limit {
             self.action_screen = None;
             let effects = self.session.refresh();
             self.apply(effects, tx);

@@ -182,6 +182,7 @@ pub struct Ui {
     calendar_access: dupin_mac::privacy::CalendarAccess,
     _apps_watcher: Option<AppsWatcher>,
     pub(crate) clipboard: crate::clipboard::Clipboard,
+    apps_provider: Arc<AppsProvider>,
     sync: crate::sync::SyncService,
     position: Position,
     display: DisplaySelection,
@@ -208,6 +209,18 @@ pub struct Ui {
 }
 
 impl Ui {
+    pub(crate) fn app_is_pinned(&self, app: &str) -> bool {
+        self.apps_provider
+            .pinned()
+            .iter()
+            .any(|pinned| pinned.as_os_str() == app)
+    }
+
+    pub(crate) fn set_app_pinned(&self, path: std::path::PathBuf, pinned: bool) {
+        self.prefs
+            .update(move |settings, _| settings.set_app_pinned(path, pinned));
+    }
+
     pub fn new(
         windows: Windows,
         updater: crate::update::Updater,
@@ -232,6 +245,7 @@ impl Ui {
             Some(roots) => AppsProvider::with_roots(roots, app_rows),
             None => AppsProvider::standard(app_rows),
         });
+        apps_provider.set_pinned(config.pinned_apps.iter().map(std::path::PathBuf::from).collect());
         let currency = crate::calculator::Currency::start({
             let me = me.clone();
             move || {
@@ -387,6 +401,7 @@ impl Ui {
             calendar_access,
             _apps_watcher: apps_watcher,
             clipboard,
+            apps_provider,
             sync: match rune::tooling::is_headless() {
                 true => crate::sync::SyncService::disabled(),
                 false => crate::sync::SyncService::start(&config.sync, {

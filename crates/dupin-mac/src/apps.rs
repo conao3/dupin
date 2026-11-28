@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::SystemTime;
 
 use dupin_core::filter::Sorter;
@@ -55,6 +55,7 @@ pub struct AppsProvider {
     /// from the system costs about half a millisecond a bundle, too much to repeat for every
     /// app on each rescan.
     names: Mutex<HashMap<PathBuf, (Option<SystemTime>, Names)>>,
+    pinned: RwLock<Vec<PathBuf>>,
     rows: Rows,
 }
 
@@ -86,7 +87,23 @@ impl AppsProvider {
             index: Mutex::new(None),
             revision: AtomicU64::new(0),
             names: Mutex::new(HashMap::new()),
+            pinned: RwLock::new(Vec::new()),
         }
+    }
+
+    /// The bundles pinned to the top of the empty-query list, in the order they were pinned.
+    pub fn pinned(&self) -> Vec<PathBuf> {
+        self.pinned.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// Replace the pinned bundles, returning whether they changed.
+    pub fn set_pinned(&self, pinned: Vec<PathBuf>) -> bool {
+        let mut current = self.pinned.write().unwrap_or_else(|e| e.into_inner());
+        if *current == pinned {
+            return false;
+        }
+        *current = pinned;
+        true
     }
 
     /// These bundles only, each with the name Finder shows and the names Spotlight adds,

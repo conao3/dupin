@@ -1,6 +1,7 @@
 hotkey = "cmd+space"
 selection_hotkey = ""
 show_recent = true
+pinned_apps = []
 file_limit = 200
 file_demotions = ["~/Library", "Caches", "node_modules", ".git", "target", "build", "dist"]
 dictionary_keywords = ["define", "d"]
