@@ -154,7 +154,7 @@ An extension's manifest is in its `package.json`, and `dupin ext test` and `dupi
 
 Dupin draws an extension's views; the extension runs in QuickJS-ng in a sandboxed helper process and reaches nothing on its own. Each declares the capabilities it wants, such as one website or a folder you pick, and you allow each one and can revoke it ([Asking for more](./features/extension-permissions.md#asking-for-more)).
 
-There is no store. Packages are installed from Git and pinned by commit ([Installing and updating](./features/extensions.md#installing-and-updating)). To find what others have written, `dupin ext search` lists GitHub repositories with the `dupin-extension` topic, marked unreviewed, because the capability broker, not a review, protects you ([Finding packages](./features/extension-distribution.md#finding-packages)).
+There is no store. Packages are installed from Git and pinned by commit ([Installing and updating](./features/extensions.md#installing-and-updating)). To find what others have written, `dupin ext search` lists GitHub repositories with the [`dupin-extension` topic](https://github.com/topics/dupin-extension), marked unreviewed, because the capability broker, not a review, protects you ([Finding packages](./features/extension-distribution.md#finding-packages)).
 
 </details>
 

@@ -101,7 +101,7 @@ The package is written into a hidden folder beside the others and then renamed i
 
 ## Finding packages
 
-`dupin ext search [QUERY]` lists the public GitHub repositories with the `dupin-extension` topic, most stars first, through GitHub's search API. Words after `search` narrow it, as GitHub's repository search reads them:
+`dupin ext search [QUERY]` lists the public GitHub repositories with the [`dupin-extension` topic](https://github.com/topics/dupin-extension), most stars first, through GitHub's search API. Words after `search` narrow it, as GitHub's repository search reads them:
 
 ```sh
 dupin ext search            # every tagged repository, the 20 with the most stars

@@ -116,7 +116,7 @@ Each runs in a sandboxed helper process that can't open files, use the network o
 <details>
 <summary>Is there an extension store? How do I find extensions?</summary>
 
-There is no store. Extensions are installed from Git, and `dupin ext search` lists public GitHub repositories with the `dupin-extension` topic, marked unreviewed ([Finding packages](./features/extension-distribution.md#finding-packages)).
+There is no store. Extensions are installed from Git, and `dupin ext search` lists public GitHub repositories with the [`dupin-extension` topic](https://github.com/topics/dupin-extension), marked unreviewed ([Finding packages](./features/extension-distribution.md#finding-packages)).
 
 </details>
 
