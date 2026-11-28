@@ -235,12 +235,33 @@ pub(crate) fn run() {
         let panel: rune::AnyWindowSpec = WindowSpec::from_app("panel", app)
             .configured_options(options)
             .into();
-        let prefs: rune::AnyWindowSpec = WindowSpec::from_app("prefs", prefs)
-            .options(WindowOptions {
-                min_size: Some(prefs::MIN_SIZE),
-                ..Default::default()
-            })
-            .into();
+        let prefs: rune::AnyWindowSpec = {
+            #[cfg(target_os = "macos")]
+            {
+                use objc2_app_kit::NSWindowCollectionBehavior as Behavior;
+
+                let collection_behavior =
+                    (Behavior::MoveToActiveSpace | Behavior::FullScreenAuxiliary).bits();
+                WindowSpec::from_app("prefs", prefs)
+                    .configured_options(
+                        WindowOptions {
+                            min_size: Some(prefs::MIN_SIZE),
+                            ..Default::default()
+                        }
+                        .macos(rune::MacWindowOptions::default().collection_behavior(collection_behavior)),
+                    )
+                    .into()
+            }
+            #[cfg(not(target_os = "macos"))]
+            {
+                WindowSpec::from_app("prefs", prefs)
+                    .options(WindowOptions {
+                        min_size: Some(prefs::MIN_SIZE),
+                        ..Default::default()
+                    })
+                    .into()
+            }
+        };
         let scripts: rune::AnyWindowSpec = WindowSpec::from_app("scripts", scripts)
             .options(WindowOptions {
                 min_size: Some((720.0, 420.0)),

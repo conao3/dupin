@@ -60,6 +60,9 @@ objc2-metal = { workspace = true, features = [
 	"MTLRenderPipeline",
 ] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { workspace = true, features = ["NSWindow"] }
+
 [build-dependencies]
 dupin-extension-install = { path = "../dupin-extension-install" }
 
