@@ -64,7 +64,10 @@ pub struct Manifest {
     pub name: String,
     pub version: String,
     pub title: String,
-    pub keyword: String,
+    /// `None` for a shader pack.
+    pub keyword: Option<String>,
+    /// The names of the backdrop shaders it contributes.
+    pub shaders: Vec<String>,
     /// The capability scopes it requests, as the broker names them.
     pub capabilities: Vec<String>,
 }
@@ -248,7 +251,15 @@ impl GitHub {
             name: package.name,
             version: plain(&package.version, MAX_TEXT_CHARS),
             title: plain(&package.title, MAX_TEXT_CHARS),
-            keyword: plain(&package.keyword, MAX_TEXT_CHARS),
+            keyword: package
+                .keyword
+                .as_deref()
+                .map(|keyword| plain(keyword, MAX_TEXT_CHARS)),
+            shaders: package
+                .shaders
+                .iter()
+                .map(|shader| plain(&shader.name, MAX_TEXT_CHARS))
+                .collect(),
             capabilities: package
                 .capabilities
                 .iter()

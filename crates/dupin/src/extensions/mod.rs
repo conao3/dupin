@@ -25,7 +25,7 @@ use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Instant, SystemTime};
 
 use dupin_core::{Batch, Item};
@@ -610,6 +610,88 @@ pub fn directory() -> Option<PathBuf> {
     Some(crate::settings::path()?.parent()?.join("extensions"))
 }
 
+/// The backdrop shaders one package contributes, as its manifest declares them.
+#[derive(Clone, Debug)]
+pub struct PackageShaders {
+    /// The package's `name`, which `backdrop = "ext:<package>/<shader>"` names it by.
+    pub package: String,
+    pub title: String,
+    pub version: String,
+    /// The package's folder, which each shader's `file` is relative to.
+    pub root: PathBuf,
+    /// The package runs no code: it only contributes shaders.
+    pub shader_pack: bool,
+    pub shaders: Vec<dupin_extension_install::shaders::Shader>,
+}
+
+/// The shaders the package in `folder` contributes, read without running it.
+pub fn shaders_of(folder: &Path) -> Result<PackageShaders, Diagnostic> {
+    let manifest = manifest::read(&manifest::Stamps::read(folder)?)?;
+    Ok(PackageShaders {
+        shader_pack: manifest.is_shader_pack(),
+        package: manifest.id,
+        title: manifest.name,
+        version: manifest.version,
+        root: folder.to_path_buf(),
+        shaders: manifest.shaders,
+    })
+}
+
+/// Every package in the extensions folder that contributes shaders, in the order the scanner
+/// reads them, the first of two with one `name` only. A package whose manifest can't be read, or
+/// that the scanner keeps off because it no longer matches what was installed, is left out:
+/// Settings → Extensions reports it.
+pub fn shader_packages() -> Vec<PackageShaders> {
+    static INTEGRITY: Mutex<Option<dupin_extension_install::Integrity>> = Mutex::new(None);
+    let Some(entries) = directory().and_then(|directory| std::fs::read_dir(directory).ok()) else {
+        return Vec::new();
+    };
+    let mut integrity = INTEGRITY.lock().unwrap_or_else(PoisonError::into_inner);
+    if integrity.is_none() {
+        *integrity = user_integrity();
+    }
+    let mut packages: Vec<PackageShaders> = Vec::new();
+    for folder in package_folders(entries).into_iter().take(MAX_EXTENSIONS) {
+        if let Ok(found) = shaders_of(&folder)
+            && !found.shaders.is_empty()
+            && !packages.iter().any(|package| package.package == found.package)
+            && integrity
+                .as_mut()
+                .is_none_or(|integrity| integrity.check(&folder).is_none())
+        {
+            packages.push(found);
+        }
+    }
+    packages
+}
+
+/// Checks the user's extensions folder against the installed extensions list, keeping off an
+/// installed package that reuses a bundled package's name.
+fn user_integrity() -> Option<dupin_extension_install::Integrity> {
+    let installed = installed::shared()?;
+    let bundled = bundled::directory()
+        .map(|directory| bundled::packages(&directory))
+        .unwrap_or_default();
+    let names = bundled.into_iter().map(|(_, name, _)| name).collect();
+    Some(dupin_extension_install::Integrity::new(
+        Box::new(installed),
+        names,
+    ))
+}
+
+/// The folders in the extensions folder that may hold a package, sorted: not hidden, as a
+/// staged install is.
+fn package_folders(entries: std::fs::ReadDir) -> Vec<PathBuf> {
+    let mut folders: Vec<_> = entries
+        .filter_map(Result::ok)
+        .filter(|entry| !entry.file_name().to_string_lossy().starts_with('.'))
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir())
+        .collect();
+    folders.sort();
+    folders
+}
+
 /// Why a folder must stay off: it no longer matches the installed extensions list, or isn't a
 /// bundled package this build sealed.
 type Integrity = Box<dyn FnMut(&Path) -> Option<String> + Send>;
@@ -681,13 +763,7 @@ impl Scanner {
                 return catalog;
             }
         };
-        let mut folders: Vec<_> = entries
-            .filter_map(Result::ok)
-            .filter(|entry| !entry.file_name().to_string_lossy().starts_with('.'))
-            .map(|entry| entry.path())
-            .filter(|path| path.is_dir())
-            .collect();
-        folders.sort();
+        let mut folders = package_folders(entries);
         if folders.len() > MAX_EXTENSIONS {
             catalog.problems.push(format!(
                 "Only the first {MAX_EXTENSIONS} extension folders were read."
@@ -703,6 +779,7 @@ impl Scanner {
                 continue;
             }
             match load(&folder, previous.remove(&folder), self.bundled) {
+                Err(diagnostic) if diagnostic.code == SHADER_PACK => {}
                 Ok(loaded) => {
                     let extension = &loaded.extension;
                     if catalog.extensions.iter().any(|e| e.id == extension.id) {
@@ -800,6 +877,21 @@ pub(crate) fn load_bundled(folder: &Path) -> Result<Arc<Extension>, Diagnostic> 
     load(folder, None, true).map(|loaded| loaded.extension)
 }
 
+/// What `dupin ext check` found in a package: the shaders it contributes, each compiled, and
+/// unless it is a shader pack, its linked code.
+pub struct Checked {
+    pub shaders: PackageShaders,
+    pub extension: Option<Arc<Extension>>,
+}
+
+/// Checks the package in `folder`: compiles its shaders as the backdrop would and, unless it only
+/// contributes shaders, loads and links its code as [`check_folder`] does.
+pub fn check_package(folder: &Path) -> Result<Checked, Diagnostic> {
+    let shaders = crate::shader::check_package(folder)?;
+    let extension = (!shaders.shader_pack).then(|| check_folder(folder)).transpose()?;
+    Ok(Checked { shaders, extension })
+}
+
 /// Loads the extension in `folder` as the scanner does and links it: what `dupin ext check`
 /// reports, and what `dupin ext build` and `dupin ext dev` require before a result is kept.
 pub fn check_folder(folder: &Path) -> Result<Arc<Extension>, Diagnostic> {
@@ -824,6 +916,9 @@ fn load(
     })
 }
 
+/// What loading a package that only contributes shaders fails with: the scanner skips it.
+const SHADER_PACK: &str = "shader-pack";
+
 /// `compile` reads the package's files only after they are stamped, so an edit that lands while
 /// they are read leaves a stamp that no longer matches, and the next scan loads it again.
 fn load_with(
@@ -845,6 +940,14 @@ fn load_with(
     };
 
     let manifest = manifest::read(&manifests)?;
+    if manifest.is_shader_pack() {
+        return Err(Diagnostic::new(
+            SHADER_PACK,
+            "only contributes backdrop shaders, so it has no code to run",
+        )
+        .file(manifest::PACKAGE_JSON)
+        .hint("Pick one of its shaders in Settings → Appearance → Backdrop."));
+    }
     let (icon, icon_stamp) = package_icon(folder, manifest.icon.as_ref())?;
     let files = revision(folder, &manifest.entry)?;
     let (compiled, content) = compile(folder, &manifest.entry, previous.as_ref())?;
@@ -1012,14 +1115,9 @@ pub fn watch(
     deliver: impl Fn(Catalog) + Send + 'static,
 ) -> std::io::Result<Watch> {
     let integrity: Option<Integrity> = match origin {
-        Origin::User => installed::shared().map(|installed| {
-            let bundled = bundled::directory()
-                .map(|directory| bundled::packages(&directory))
-                .unwrap_or_default();
-            let names = bundled.into_iter().map(|(_, name, _)| name).collect();
-            let mut integrity = dupin_extension_install::Integrity::new(Box::new(installed), names);
-            Box::new(move |folder: &Path| integrity.check(folder)) as _
-        }),
+        Origin::User => {
+            user_integrity().map(|mut integrity| Box::new(move |folder: &Path| integrity.check(folder)) as _)
+        }
         Origin::Bundled => {
             let seals = bundled::Seals::shipped();
             Some(Box::new(move |folder: &Path| seals.check(folder)))
@@ -1376,6 +1474,29 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_shader_pack_is_no_extension_and_no_problem() {
+        let fixture = folder();
+        let directory = fixture.path().join("extensions");
+        let pack = directory.join("neon");
+        fs::create_dir_all(&pack).unwrap();
+        fs::write(
+            pack.join(PACKAGE_JSON),
+            r#"{"name": "neon", "version": "1.0.0", "dupin": {"title": "Neon", "shaders": {"grid": {"title": "Neon Grid", "file": "grid.wgsl"}}}}"#,
+        )
+        .unwrap();
+        let catalog = Scanner::default().scan(&directory);
+        assert!(catalog.extensions.is_empty());
+        assert!(catalog.problems.is_empty(), "{:?}", catalog.problems);
+        fs::write(pack.join("main.js"), "export function search() { return []; }\n").unwrap();
+        assert_eq!(load_folder(&pack).err().unwrap().code, SHADER_PACK);
+
+        let found = shaders_of(&pack).unwrap();
+        assert!(found.shader_pack);
+        assert_eq!(found.package, "neon");
+        assert_eq!(found.shaders[0].file, "grid.wgsl");
+    }
+
+    #[test]
     fn a_missing_folder_is_an_empty_catalogue() {
         let catalog = Scanner::default().scan(&folder().path().join("absent"));
         assert!(catalog.extensions.is_empty());
@@ -1543,7 +1664,7 @@ pub(crate) mod tests {
                 content_hash: dupin_extension_install::content_hash(&root.join("words")).unwrap(),
                 installed_at: "2026-01-01T00:00:00Z".into(),
                 version: "0.1.0".into(),
-                keyword: "wc".into(),
+                keyword: Some("wc".into()),
                 requested: vec![],
             },
         );

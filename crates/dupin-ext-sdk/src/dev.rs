@@ -145,7 +145,8 @@ fn ensure_development_link(link: &Path, name: &str) -> Result<(), Diagnostic> {
 }
 
 /// Copies what the launcher loads into `staging`: `package.json`, either the fresh bundle or
-/// the package's JavaScript files, and the image `dupin.icon` names.
+/// the package's JavaScript files, the image `dupin.icon` names and the shaders
+/// `dupin.shaders` names.
 fn fill(
     package_dir: &Path,
     staging: &Path,
@@ -159,6 +160,14 @@ fn fill(
         let image = dupin_js_runtime::package_file(package_dir, icon)
             .map_err(|diagnostic| diagnostic.file(MANIFEST_FILE).field("dupin.icon"))?;
         copy(&image, &staging.join(icon))?;
+    }
+    for shader in &package.shaders {
+        let file = dupin_js_runtime::package_file(package_dir, shader)
+            .map_err(|diagnostic| diagnostic.file(MANIFEST_FILE).field("dupin.shaders"))?;
+        copy(&file, &staging.join(shader))?;
+    }
+    if package.shader_pack {
+        return Ok(());
     }
     if package.needs_build() {
         let rolldown = rolldown.ok_or_else(missing_rolldown)?;

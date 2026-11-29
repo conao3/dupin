@@ -1171,8 +1171,8 @@ fn search_lists_tagged_repositories_with_what_they_request_as_plain_text() {
     );
     let package = counted.package.as_ref().unwrap();
     assert_eq!(
-        (package.title.as_str(), package.keyword.as_str()),
-        ("Word Count", "wc")
+        (package.title.as_str(), package.keyword.as_deref()),
+        ("Word Count", Some("wc"))
     );
     assert_eq!(
         package.capabilities,

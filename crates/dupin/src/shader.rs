@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use dupin_core::Backdrop;
+use dupin_js_runtime::Diagnostic;
 
 mod metal;
 
@@ -112,9 +113,116 @@ fn staging_file(path: &Path) -> std::io::Result<(PathBuf, std::fs::File)> {
     }
 }
 
+/// A WGSL file `backdrop` names.
+enum Pick {
+    File(PathBuf),
+    /// Found again at each summon, so installing, updating or removing the package shows.
+    Package {
+        package: String,
+        shader: String,
+        /// As config.toml names it, for its problems.
+        named: String,
+    },
+}
+
+impl Pick {
+    fn path(&self) -> Result<PathBuf, String> {
+        match self {
+            Pick::File(path) => Ok(path.clone()),
+            Pick::Package {
+                package,
+                shader,
+                named,
+            } => package_shader(package, shader).map_err(|e| format!("{named}: {e}")),
+        }
+    }
+}
+
+/// The package named `package` in the extensions folder, if it contributes shaders: the one
+/// Settings lists.
+fn find_package(package: &str) -> Option<crate::extensions::PackageShaders> {
+    crate::extensions::shader_packages()
+        .into_iter()
+        .find(|found| found.package == package)
+}
+
+/// The file of the shader `shader` that the package named `package` contributes.
+fn package_shader(package: &str, shader: &str) -> Result<PathBuf, String> {
+    let found = find_package(package).ok_or_else(|| {
+        format!("no package in the extensions folder named `{package}` contributes shaders")
+    })?;
+    let declared = found
+        .shaders
+        .iter()
+        .find(|declared| declared.name == shader)
+        .ok_or_else(|| format!("package `{package}` contributes no shader named `{shader}`"))?;
+    dupin_js_runtime::package_file(&found.root, &declared.file).map_err(|e| e.message.clone())
+}
+
+/// The shaders the packages in the extensions folder contribute, for Settings to list, each
+/// with its title.
+pub fn package_picks() -> Vec<(Backdrop, String)> {
+    crate::extensions::shader_packages()
+        .into_iter()
+        .flat_map(|found| {
+            found.shaders.into_iter().map(move |shader| {
+                let pick = Backdrop::Package {
+                    package: found.package.clone(),
+                    shader: shader.name,
+                };
+                (pick, shader.title)
+            })
+        })
+        .collect()
+}
+
+/// The title of a package's shader, which Settings shows for the current pick.
+pub fn package_title(package: &str, shader: &str) -> Option<String> {
+    find_package(package)?
+        .shaders
+        .into_iter()
+        .find(|declared| declared.name == shader)
+        .map(|declared| declared.title)
+}
+
+/// Compiles each shader the package in `folder` contributes, as the backdrop would: what
+/// `dupin ext check` reports.
+pub fn check_package(folder: &Path) -> Result<crate::extensions::PackageShaders, Diagnostic> {
+    let found = crate::extensions::shaders_of(folder)?;
+    for shader in &found.shaders {
+        let located = |diagnostic: Diagnostic| {
+            diagnostic
+                .file(shader.file.clone())
+                .field(format!("dupin.shaders.{}", shader.name))
+        };
+        let path = dupin_js_runtime::package_file(folder, &shader.file).map_err(located)?;
+        let user = read_at_most(&path).map_err(|e| {
+            located(Diagnostic::new(
+                "package-unreadable",
+                format!("Couldn't read it: {e}"),
+            ))
+        })?;
+        compile(&user).map_err(|e| located(compile_diagnostic(&e)))?;
+    }
+    Ok(found)
+}
+
+/// `compile`'s error, which reads `line:column: message` or starts with a space when nothing
+/// locates it, as a diagnostic.
+fn compile_diagnostic(error: &str) -> Diagnostic {
+    let mut parts = error.splitn(3, ':');
+    match (parts.next(), parts.next(), parts.next()) {
+        (Some(line), Some(column), Some(message)) => match (line.parse(), column.parse()) {
+            (Ok(line), Ok(column)) => Diagnostic::new("invalid-shader", message.trim()).at(line, column),
+            _ => Diagnostic::new("invalid-shader", error.trim()),
+        },
+        _ => Diagnostic::new("invalid-shader", error.trim()),
+    }
+}
+
 /// What the panel draws behind its content, as config.toml picked it.
 pub struct Source {
-    file: Option<PathBuf>,
+    pick: Option<Pick>,
     /// The file's text when it was last read, so a summon compiles it only once it changes.
     read: Option<String>,
     module: Option<Arc<str>>,
@@ -126,7 +234,7 @@ impl Source {
     /// The source `pick` names. A file that fails falls back to the built-in shader.
     pub fn new(pick: &Backdrop) -> Source {
         let mut source = Source {
-            file: None,
+            pick: None,
             read: None,
             module: None,
             problem: None,
@@ -135,7 +243,15 @@ impl Source {
             Backdrop::Off => {}
             Backdrop::Flow => source.module = Some(builtin()),
             Backdrop::File(path) => {
-                source.file = Some(resolve(path));
+                source.pick = Some(Pick::File(resolve(path)));
+                source.refresh();
+            }
+            Backdrop::Package { package, shader } => {
+                source.pick = Some(Pick::Package {
+                    package: package.clone(),
+                    shader: shader.clone(),
+                    named: String::from(pick.clone()),
+                });
                 source.refresh();
             }
         }
@@ -155,17 +271,22 @@ impl Source {
     /// Read a user's file again, so editing it shows on the next summon, and compile it if its
     /// text changed. Returns the problem when it is new or different, for the caller to log.
     pub fn refresh(&mut self) -> Option<&str> {
-        let path = self.file.as_ref()?;
-        let result = match read_at_most(path) {
-            Ok(user) if self.read.as_ref() == Some(&user) => return None,
-            Ok(user) => {
-                let compiled = compile(&user).map_err(|e| format!("{}:{e}", path.display()));
-                self.read = Some(user);
-                compiled
-            }
+        let result = match self.pick.as_ref()?.path() {
+            Ok(path) => match read_at_most(&path) {
+                Ok(user) if self.read.as_ref() == Some(&user) => return None,
+                Ok(user) => {
+                    let compiled = compile(&user).map_err(|e| format!("{}:{e}", path.display()));
+                    self.read = Some(user);
+                    compiled
+                }
+                Err(e) => {
+                    self.read = None;
+                    Err(format!("couldn't read {}: {e}", path.display()))
+                }
+            },
             Err(e) => {
                 self.read = None;
-                Err(format!("couldn't read {}: {e}", path.display()))
+                Err(e)
             }
         };
         let problem = match result {
@@ -467,6 +588,31 @@ mod tests {
     fn a_file_past_the_limit_is_an_error() {
         let e = compile(&" ".repeat(MAX_LEN + 1)).unwrap_err();
         assert!(e.contains("at most"), "{e}");
+    }
+
+    #[test]
+    fn a_package_check_compiles_each_shader_and_locates_its_errors() {
+        let dir = tempfile::Builder::new()
+            .prefix("dupin-shader-pack-")
+            .tempdir()
+            .unwrap();
+        let manifest = r#"{"name": "neon", "version": "1.0.0", "dupin": {"title": "Neon", "shaders": {"grid": {"title": "Neon Grid", "file": "grid.wgsl"}}}}"#;
+        std::fs::write(dir.path().join("package.json"), manifest).unwrap();
+        std::fs::write(dir.path().join("grid.wgsl"), FLOW).unwrap();
+        let found = check_package(dir.path()).unwrap();
+        assert_eq!((found.package.as_str(), found.shaders.len()), ("neon", 1));
+
+        std::fs::write(
+            dir.path().join("grid.wgsl"),
+            "fn backdrop(p: vec2f, b: Backdrop) -> vec4f {\n    return nope;\n}\n",
+        )
+        .unwrap();
+        let e = check_package(dir.path()).unwrap_err();
+        assert_eq!((e.file.as_deref(), e.line), (Some("grid.wgsl"), Some(2)), "{e:?}");
+
+        std::fs::remove_file(dir.path().join("grid.wgsl")).unwrap();
+        let e = check_package(dir.path()).unwrap_err();
+        assert_eq!(e.field.as_deref(), Some("dupin.shaders.grid"), "{e:?}");
     }
 
     #[test]

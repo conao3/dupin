@@ -487,7 +487,32 @@ fn execute(action: Action, json: bool) -> Result<Value, Failure> {
             Ok(serde_json::json!({"png": output}))
         }
         Action::ExtCheck(folder) => {
-            let extension = crate::extensions::check_folder(std::path::Path::new(&folder))?;
+            let checked = crate::extensions::check_package(std::path::Path::new(&folder))?;
+            let shaders = &checked.shaders;
+            let shader_names: Vec<&str> = shaders
+                .shaders
+                .iter()
+                .map(|shader| shader.name.as_str())
+                .collect();
+            let Some(extension) = checked.extension else {
+                if json {
+                    return Ok(serde_json::json!({
+                        "id": shaders.package,
+                        "name": shaders.title,
+                        "version": shaders.version,
+                        "keyword": null,
+                        "exports": [],
+                        "shaders": shader_names,
+                    }));
+                }
+                crate::out::outln!(
+                    "{} {} contributes the backdrop shaders {}",
+                    shaders.title,
+                    shaders.version,
+                    shader_names.join(", ")
+                );
+                return Ok(Value::Null);
+            };
             // Kept from the check above, so this asks the package nothing.
             let exports =
                 extension.check(crate::extensions::deadline_in(crate::extensions::QUERY_DEADLINE))?;
@@ -509,6 +534,7 @@ fn execute(action: Action, json: bool) -> Result<Value, Failure> {
                     "keyword": extension.keyword,
                     "exports": exported,
                     "defaultSearch": extension.default_search,
+                    "shaders": shader_names,
                 }));
             }
             crate::out::outln!(
@@ -526,6 +552,12 @@ fn execute(action: Action, json: bool) -> Result<Value, Failure> {
                     ""
                 }
             );
+            if !shader_names.is_empty() {
+                crate::out::outln!(
+                    "It also contributes the backdrop shaders {}",
+                    shader_names.join(", ")
+                );
+            }
             if types_outdated {
                 crate::out::outln!(
                     "{} {}: run `dupin ext types {folder}` so your editor sees the API this Dupin offers",
@@ -657,11 +689,14 @@ fn execute(action: Action, json: bool) -> Result<Value, Failure> {
                     "sourcemap": built.sourcemap,
                 }));
             }
-            match rolldown {
-                Some(rolldown) => crate::out::outln!("Built {} with {rolldown}", built.output),
-                None => crate::out::outln!(
-                    "{} runs as written, needs no build and passes the check",
-                    built.output
+            match (rolldown, built.output) {
+                (Some(rolldown), Some(output)) => crate::out::outln!("Built {output} with {rolldown}"),
+                (None, Some(output)) => {
+                    crate::out::outln!("{output} runs as written, needs no build and passes the check")
+                }
+                (_, None) => crate::out::outln!(
+                    "{} only contributes shaders, needs no build and passes the check",
+                    built.package.name
                 ),
             }
             Ok(Value::Null)
@@ -814,7 +849,7 @@ fn describe_types(types: dupin_ext_sdk::Types) -> String {
 }
 
 fn check_package(folder: &std::path::Path) -> Result<(), dupin_js_runtime::Diagnostic> {
-    crate::extensions::check_folder(folder).map(drop)
+    crate::extensions::check_package(folder).map(drop)
 }
 
 /// `dupin ext dev` keeps running, so each revision is reported as it happens: a JSON line with

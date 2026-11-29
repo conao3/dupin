@@ -40,7 +40,9 @@ pub struct Entry {
     /// RFC 3339, UTC.
     pub installed_at: String,
     pub version: String,
-    pub keyword: String,
+    /// `None` for a shader pack, which answers no keyword.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keyword: Option<String>,
     /// The scopes the package's manifest requests.
     #[serde(default)]
     pub requested: Vec<String>,
@@ -243,7 +245,7 @@ mod tests {
             content_hash: "blake3:00".into(),
             installed_at: now(),
             version: "1.0.0".into(),
-            keyword: "wc".into(),
+            keyword: Some("wc".into()),
             requested: vec!["http:https://example.com".into()],
         }
     }

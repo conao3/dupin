@@ -60,8 +60,9 @@ pub struct Built {
     pub package: PackageInfo,
     /// The Rolldown that ran, or `None` for a package whose `dupin.main` is its source.
     pub rolldown: Option<PathBuf>,
-    /// `dupin.main`, relative to the package.
-    pub output: String,
+    /// `dupin.main`, relative to the package, or `None` for a package that only contributes
+    /// shaders.
+    pub output: Option<String>,
     pub sourcemap: Option<String>,
 }
 
@@ -78,7 +79,7 @@ pub fn build(
     if !package.needs_build() {
         validate(dir)?;
         return Ok(Built {
-            output: package.main.clone(),
+            output: (!package.shader_pack).then(|| package.main.clone()),
             package,
             rolldown: None,
             sourcemap: None,
@@ -99,7 +100,7 @@ pub fn build(
         return Err(error);
     }
     Ok(Built {
-        output: package.main.clone(),
+        output: Some(package.main.clone()),
         sourcemap: options.sourcemap.then(|| format!("{}.map", package.main)),
         package,
         rolldown: Some(rolldown.program.clone()),

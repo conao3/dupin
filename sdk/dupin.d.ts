@@ -520,8 +520,11 @@ declare module 'dupin' {
 	export interface Manifest {
 		/** Shown on the keyword chip and in Settings, up to 80 characters. */
 		title: string;
-		/** Typed before a space to reach the extension. Up to 32 bytes, no spaces. */
-		keyword: string;
+		/**
+		 * Typed before a space to reach the extension. Up to 32 bytes, no spaces. A package without
+		 * one only contributes `shaders`: it runs no code and takes none of the keys code reads.
+		 */
+		keyword?: string;
 		/**
 		 * The package's own icon, on its keyword chip, in Settings and on each of its rows in the
 		 * main search that names none (not under its keyword): an image file inside the package,
@@ -546,6 +549,19 @@ declare module 'dupin' {
 		capabilities?: Capabilities;
 		/** Filters and kind actions `[advanced]` in config.toml may compose onto Dupin's own sources and kinds. */
 		provides?: Provides;
+		/** Up to 16 backdrop shaders, by names of 1–64 lowercase letters, digits or hyphens. */
+		shaders?: Record<string, ShaderDeclaration>;
+	}
+
+	/**
+	 * A backdrop shader the package contributes, which Settings lists and config.toml picks as
+	 * `backdrop = "ext:<package>/<name>"`.
+	 */
+	export interface ShaderDeclaration {
+		/** What Settings lists it as, up to 80 characters. */
+		title: string;
+		/** The WGSL file inside the package, up to 32 KiB. */
+		file: `${string}.wgsl`;
 	}
 
 	/** Up to 8 filters, and 8 actions for each kind, named by 1–64 letters, digits or `_`. */

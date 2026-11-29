@@ -220,7 +220,10 @@ fn typescript_scaffold_runs_as_written_without_a_build() {
     validate(&dir).unwrap();
     assert_fixture_matches(&dir);
     let built = build(&dir, None, BuildOptions::default(), &validate).unwrap();
-    assert_eq!((built.rolldown, built.output.as_str()), (None, "src/main.ts"));
+    assert_eq!(
+        (built.rolldown, built.output.as_deref()),
+        (None, Some("src/main.ts"))
+    );
 }
 
 #[test]
@@ -289,7 +292,7 @@ fn bundled_scaffold_builds_with_rolldown() {
     let built = build(&dir, Some(&rolldown), BuildOptions { sourcemap: true }, &validate)
         .unwrap_or_else(|error| panic!("{error:?}"));
     assert_eq!(built.rolldown.as_deref(), Some(rolldown.program.as_path()));
-    assert_eq!(built.output, "dist/main.js");
+    assert_eq!(built.output.as_deref(), Some("dist/main.js"));
     assert_eq!(built.sourcemap.as_deref(), Some("dist/main.js.map"));
     assert!(dir.join("dist/main.js.map").is_file());
     let bundle = std::fs::read_to_string(dir.join("dist/main.js")).unwrap();
@@ -595,6 +598,59 @@ fn development_copy_carries_the_package_icon_and_refuses_one_from_outside() {
         ("symlink-escape", Some("dupin.icon"))
     );
     assert!(!link.join("escape.png").exists());
+}
+
+#[test]
+fn development_copy_and_build_carry_shaders_and_run_no_code_for_a_shader_pack() {
+    let package = tempfile::tempdir().unwrap();
+    let extensions = tempfile::tempdir().unwrap();
+    let (package, extensions) = (package.path(), extensions.path());
+    let shaders = json!({ "grid": { "title": "Grid", "file": "./shaders/grid.wgsl" } });
+    write(&package.join("shaders/grid.wgsl"), "// grid");
+    write(
+        &package.join("package.json"),
+        &json!({
+            "name": "neon",
+            "version": "0.1.0",
+            "source": "src/main.ts",
+            "dupin": { "title": "Neon", "shaders": shaders },
+        })
+        .to_string(),
+    );
+    let has_shader = |dir: &Path| {
+        if dir.join("shaders/grid.wgsl").is_file() {
+            Ok(())
+        } else {
+            Err(Diagnostic::new("missing-shader", "absent"))
+        }
+    };
+    let built = build(package, None, BuildOptions::default(), &has_shader).unwrap();
+    assert_eq!((built.output, built.rolldown), (None, None));
+    let copy = DevCopy {
+        package_dir: package,
+        extensions,
+        rolldown: None,
+        options: BuildOptions::default(),
+        validate: &has_shader,
+    };
+    copy.publish().unwrap();
+    let link = extensions.join("neon");
+    assert!(!link.join("main.js").exists());
+
+    let mut mixed: Value = serde_json::from_str(&manifest("neon", json!({}))).unwrap();
+    mixed["dupin"]["shaders"] = shaders;
+    write(&package.join("package.json"), &mixed.to_string());
+    write(
+        &package.join("main.js"),
+        "export function search() { return []; }\n",
+    );
+    let both = |dir: &Path| validate(dir).and_then(|()| has_shader(dir));
+    let copy = DevCopy {
+        validate: &both,
+        ..copy
+    };
+    copy.publish().unwrap();
+    assert!(link.join("main.js").is_file() && link.join("shaders/grid.wgsl").is_file());
 }
 
 #[test]

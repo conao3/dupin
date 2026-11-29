@@ -362,7 +362,7 @@ mod tests {
             content_hash: "blake3:00".into(),
             installed_at: "2026-01-01T00:00:00Z".into(),
             version: "1.0.0".into(),
-            keyword: "wc".into(),
+            keyword: Some("wc".into()),
             requested: vec!["files:notes".into()],
         }
     }
@@ -412,7 +412,7 @@ mod tests {
         let mut fewer = listed();
         fewer.packages.remove("notes");
         let mut moved = entry("github:someone/notes", Some(&"b".repeat(40)));
-        moved.keyword = "nt".into();
+        moved.keyword = Some("nt".into());
         fewer.packages.insert("notes-git".into(), moved);
         reopened.write(&fewer).unwrap();
         drop(reopened);

@@ -536,12 +536,15 @@ fn extension_tool(
     let package = inside(workspace, arguments.get("package"), "package")?;
     match name {
         "ext_check" => {
-            let extension = crate::extensions::check_folder(&package).map_err(diagnostic)?;
+            let checked = crate::extensions::check_package(&package).map_err(diagnostic)?;
+            let shaders = &checked.shaders;
+            let names: Vec<_> = shaders.shaders.iter().map(|shader| &shader.name).collect();
             Ok(Output::Json(json!({
-                "id": extension.id,
-                "name": extension.name,
-                "version": extension.version,
-                "keyword": extension.keyword,
+                "id": shaders.package,
+                "name": shaders.title,
+                "version": shaders.version,
+                "keyword": checked.extension.as_ref().and_then(|extension| extension.keyword.clone()),
+                "shaders": names,
             })))
         }
         "ext_run" => {

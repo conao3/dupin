@@ -20,9 +20,11 @@ pub(crate) struct Package {
     pub(crate) name: String,
     pub(crate) version: String,
     pub(crate) title: String,
-    pub(crate) keyword: String,
-    /// Relative to the package folder.
-    pub(crate) main: String,
+    /// `None` for a shader pack, which runs no code.
+    pub(crate) keyword: Option<String>,
+    /// Relative to the package folder; `None` for a shader pack.
+    pub(crate) main: Option<String>,
+    pub(crate) shaders: Vec<crate::shaders::Shader>,
     /// Each declared scope as the capability broker names it, such as `files:notes`, sorted.
     pub(crate) capabilities: Vec<String>,
 }
@@ -82,6 +84,7 @@ fn parse(package: &Map<String, Value>) -> Result<Package, Error> {
                 | "preferences"
                 | "capabilities"
                 | "provides"
+                | "shaders"
         )
     }) {
         return Err(invalid(&format!("dupin.{key}"), "is not a key Dupin reads"));
@@ -117,12 +120,20 @@ fn parse(package: &Map<String, Value>) -> Result<Package, Error> {
     if title.trim().is_empty() || title.chars().count() > 80 || title.chars().any(char::is_control) {
         return Err(invalid("dupin.title", "must be 1–80 printable characters"));
     }
-    let keyword = required(dupin, "keyword", "dupin.keyword")?;
-    if !valid_keyword(&keyword) {
+    let shaders = crate::shaders::parse(dupin)?;
+    let keyword = if shaders.is_empty() {
+        Some(required(dupin, "keyword", "dupin.keyword")?)
+    } else {
+        string(dupin, "keyword", "dupin.keyword")?
+    };
+    if keyword.as_deref().is_some_and(|keyword| !valid_keyword(keyword)) {
         return Err(invalid("dupin.keyword", "must be 1–32 bytes without spaces"));
     }
-    let main = string(dupin, "main", "dupin.main")?.unwrap_or_else(|| DEFAULT_MAIN.into());
-    let main = main.strip_prefix("./").unwrap_or(&main).to_owned();
+    let main = keyword.is_some().then(|| {
+        let main = string(dupin, "main", "dupin.main")?.unwrap_or_else(|| DEFAULT_MAIN.into());
+        Ok(main.strip_prefix("./").unwrap_or(&main).to_owned())
+    });
+    let main = main.transpose()?;
     let capabilities = match dupin.get("capabilities") {
         None => Vec::new(),
         Some(capabilities) => scopes(capabilities)?,
@@ -133,6 +144,7 @@ fn parse(package: &Map<String, Value>) -> Result<Package, Error> {
         title,
         keyword,
         main,
+        shaders,
         capabilities,
     })
 }
@@ -175,7 +187,7 @@ fn valid_keyword(keyword: &str) -> bool {
 /// The keyword another folder in the extensions directory answers, so an install can refuse to
 /// take it.
 pub(crate) fn keyword_of(folder: &Path) -> Option<String> {
-    read(folder).ok().map(|package| package.keyword)
+    read(folder).ok().and_then(|package| package.keyword)
 }
 
 #[cfg(test)]
@@ -212,7 +224,7 @@ mod tests {
             }
         }))
         .unwrap();
-        assert_eq!(package.main, "dist/main.js");
+        assert_eq!(package.main.as_deref(), Some("dist/main.js"));
         assert_eq!(
             package.capabilities,
             [
@@ -221,6 +233,21 @@ mod tests {
                 "http:https://b.example"
             ]
         );
+    }
+
+    #[test]
+    fn a_shader_pack_has_no_keyword_and_no_entry() {
+        let package = parsed(json!({
+            "name": "neon",
+            "version": "1.0.0",
+            "dupin": {
+                "title": "Neon",
+                "shaders": { "grid": { "title": "Neon Grid", "file": "grid.wgsl" } }
+            }
+        }))
+        .unwrap();
+        assert_eq!((package.keyword, package.main), (None, None));
+        assert_eq!(package.shaders.len(), 1);
     }
 
     #[test]

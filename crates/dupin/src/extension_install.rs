@@ -335,8 +335,12 @@ fn describe(change: &Change, verb: &str) -> Vec<String> {
         _ => String::new(),
     };
     let mut lines = vec![format!(
-        "{verb} {} {} ({}, keyword `{}`) from {}{at}.",
-        change.name, entry.version, change.title, entry.keyword, entry.source
+        "{verb} {} {} ({}, {}) from {}{at}.",
+        change.name,
+        entry.version,
+        change.title,
+        reach(entry.keyword.as_deref()),
+        entry.source
     )];
     if change.previous.is_none() && !entry.requested.is_empty() {
         lines.push(format!(
@@ -377,9 +381,20 @@ fn list_line(listed: &Listed, granted: &[String]) -> String {
         format!(" — granted {}", granted.join(", "))
     };
     format!(
-        "{} {} (`{}`) from {}{pinned}{state}{granted}",
-        listed.name, entry.version, entry.keyword, entry.source
+        "{} {} ({}) from {}{pinned}{state}{granted}",
+        listed.name,
+        entry.version,
+        reach(entry.keyword.as_deref()),
+        entry.source
     )
+}
+
+/// How a package is reached: its keyword, or for a shader pack, which has none, the backdrop.
+fn reach(keyword: Option<&str>) -> String {
+    match keyword {
+        Some(keyword) => format!("keyword `{keyword}`"),
+        None => "backdrop shaders".to_owned(),
+    }
 }
 
 fn change_json(change: &Change) -> Value {
@@ -491,9 +506,13 @@ fn found_lines(found: &Found) -> Vec<String> {
                     }
                     format!("requests {named}")
                 };
+                let reaches = match &package.keyword {
+                    Some(keyword) => format!("keyword `{keyword}`"),
+                    None => format!("shaders {}", package.shaders.join(", ")),
+                };
                 format!(
-                    "  {} {} (`{}`, keyword `{}`); on `{}` it {requests}",
-                    package.title, package.version, package.name, package.keyword, repository.default_branch
+                    "  {} {} (`{}`, {reaches}); on `{}` it {requests}",
+                    package.title, package.version, package.name, repository.default_branch
                 )
             }
             Err(problem) => format!("  Can't be read as a package: {problem}"),
@@ -526,6 +545,7 @@ fn found_json(found: &Found) -> Value {
                         "version": package.version,
                         "title": package.title,
                         "keyword": package.keyword,
+                        "shaders": package.shaders,
                         "requested": package.capabilities,
                     }),
                     None,
@@ -582,7 +602,8 @@ mod tests {
                     name: "word-count".into(),
                     version: "1.2.0".into(),
                     title: "Word Count".into(),
-                    keyword: "wc".into(),
+                    keyword: Some("wc".into()),
+                    shaders: vec![],
                     capabilities: (0..10).map(|n| format!("files:notes-{n}")).collect(),
                 })),
                 repository(Err("no package.json on `main`".into())),

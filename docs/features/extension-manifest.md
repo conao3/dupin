@@ -10,20 +10,21 @@ An extension's manifest is the `dupin` key of its `package.json`, so a package k
 }
 ```
 
-| Key                   | Default   | Meaning                                                                                                                                                                                                  |
-| --------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`                | Required  | The extension's id: 1–64 lowercase letters, digits or hyphens, unique among extensions. No npm scopes.                                                                                                   |
-| `version`             | Required  | 1–32 characters without spaces.                                                                                                                                                                          |
-| `dupin.title`         | Required  | Shown on the keyword chip and in Settings, up to 80 characters.                                                                                                                                          |
-| `dupin.keyword`       | Required  | Up to 32 bytes, no spaces. Only Calculator, which a built-in hands what the main search types, declares none, so a copy of it leaves it out too.                                                         |
-| `dupin.icon`          | None      | `sf:` and an SF Symbol's name, or an image file inside the folder; see [Icons](#icons).                                                                                                                  |
-| `dupin.main`          | `main.js` | The module that exports `search` or `items`: a `.js`, `.mjs`, `.ts`, `.mts` or `.tsx` file inside the folder, such as `dist/index.js` or `src/main.ts`.                                                  |
-| `dupin.defaultSearch` | `false`   | `true` lists the package's [`items()`](./extension-api.md#itemsctx) catalogue in the [main search](./extension-api.md#the-main-search) too, ranked with apps.                                            |
-| `dupin.emptyQuery`    | `false`   | `true` calls [`search`](./extension-api.md#searchquery-ctx) with an empty query as soon as the keyword is typed, for a package with something to show before anything is typed, such as upcoming events. |
-| `dupin.match`         | `"fuzzy"` | `"words"` matches the catalogue as a history is searched: see [Matching words](./extension-api.md#matching-words).                                                                                       |
-| `dupin.preferences`   | None      | Choices every call receives as `ctx.preferences`; see [Preferences](#preferences).                                                                                                                       |
-| `dupin.capabilities`  | None      | What the extension may ask to use; see [Extension capabilities](./extension-permissions.md).                                                                                                             |
-| `dupin.provides`      | None      | Filters and kind actions for `[advanced]`; see [Advanced composition](./advanced.md#extensions).                                                                                                         |
+| Key                   | Default   | Meaning                                                                                                                                                                                                        |
+| --------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                | Required  | The extension's id: 1–64 lowercase letters, digits or hyphens, unique among extensions. No npm scopes.                                                                                                         |
+| `version`             | Required  | 1–32 characters without spaces.                                                                                                                                                                                |
+| `dupin.title`         | Required  | Shown on the keyword chip and in Settings, up to 80 characters.                                                                                                                                                |
+| `dupin.keyword`       | Required  | Up to 32 bytes, no spaces. A package that only contributes [`shaders`](#shaders) declares none, and nor does Calculator, which a built-in hands what the main search types, so a copy of it leaves it out too. |
+| `dupin.icon`          | None      | `sf:` and an SF Symbol's name, or an image file inside the folder; see [Icons](#icons).                                                                                                                        |
+| `dupin.main`          | `main.js` | The module that exports `search` or `items`: a `.js`, `.mjs`, `.ts`, `.mts` or `.tsx` file inside the folder, such as `dist/index.js` or `src/main.ts`.                                                        |
+| `dupin.defaultSearch` | `false`   | `true` lists the package's [`items()`](./extension-api.md#itemsctx) catalogue in the [main search](./extension-api.md#the-main-search) too, ranked with apps.                                                  |
+| `dupin.emptyQuery`    | `false`   | `true` calls [`search`](./extension-api.md#searchquery-ctx) with an empty query as soon as the keyword is typed, for a package with something to show before anything is typed, such as upcoming events.       |
+| `dupin.match`         | `"fuzzy"` | `"words"` matches the catalogue as a history is searched: see [Matching words](./extension-api.md#matching-words).                                                                                             |
+| `dupin.preferences`   | None      | Choices every call receives as `ctx.preferences`; see [Preferences](#preferences).                                                                                                                             |
+| `dupin.capabilities`  | None      | What the extension may ask to use; see [Extension capabilities](./extension-permissions.md).                                                                                                                   |
+| `dupin.provides`      | None      | Filters and kind actions for `[advanced]`; see [Advanced composition](./advanced.md#extensions).                                                                                                               |
+| `dupin.shaders`       | None      | Backdrop shaders the package contributes; see [Shaders](#shaders).                                                                                                                                             |
 
 > [!NOTE]
 > Any other key inside `dupin` is an error. Every other key of `package.json`, such as `scripts`, `dependencies` or `devDependencies`, is ignored.
@@ -65,6 +66,18 @@ Every `items`, action and event call receives them as `ctx.preferences`, frozen 
 A built-in feature that ships as a package chooses their values from its own Settings rows; any other package gets its defaults for now. The package Dupin shipped for a built-in that reads config.toml, as [Snippets](./snippets.md) and [Web searches](./web-searches.md) do, also finds that built-in's settings there without declaring them, such as the list of snippets or of web searches; a copy of it gets them only while it is unchanged.
 
 </details>
+
+## Shaders
+
+`"shaders"` declares up to 16 [backdrop shaders](./shaders.md) by name, each with a `title` for Settings and the `.wgsl` `file` inside the package:
+
+```json
+"shaders": {
+	"grid": { "title": "Neon Grid", "file": "shaders/grid.wgsl" }
+}
+```
+
+Settings → Appearance lists them under **Backdrop**, and `config.toml` picks one as `backdrop = "ext:<package>/<name>"`. A package without a `keyword` is a shader pack: Dupin never runs code from it, so it needs no `main` and may not hold `main`, `defaultSearch`, `emptyQuery`, `match`, `preferences`, `capabilities` or `provides`. [Sharing shaders](./shaders.md#sharing-shaders) has the rest.
 
 ## Modules and TypeScript
 

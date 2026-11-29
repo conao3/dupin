@@ -14,9 +14,9 @@ pub const PACKAGE_JSON: &str = "package.json";
 pub const WASM_MANIFEST: &str = "extension.toml";
 /// package.json also carries the author's tooling: scripts, dependencies and the like.
 const MAX_PACKAGE_JSON_BYTES: usize = 64 * 1024;
-const DUPIN_KEYS: &str = "`title`, `keyword`, and optionally `icon`, `main`, `defaultSearch`, `emptyQuery`, `match`, `preferences`, `capabilities` and `provides`";
+const DUPIN_KEYS: &str = "`title`, `keyword`, and optionally `icon`, `main`, `defaultSearch`, `emptyQuery`, `match`, `preferences`, `capabilities`, `provides` and `shaders`";
 /// Every key the `dupin` object may hold, as sdk/dupin.d.ts declares them.
-const DUPIN_KEY_NAMES: [&str; 10] = [
+const DUPIN_KEY_NAMES: [&str; 11] = [
     "title",
     "keyword",
     "icon",
@@ -27,6 +27,7 @@ const DUPIN_KEY_NAMES: [&str; 10] = [
     "preferences",
     "capabilities",
     "provides",
+    "shaders",
 ];
 const PROVIDES_HINT: &str = "`provides` takes `filters`, as `{ \"<name>\": { \"stage\": \"matcher\" | \"sorter\" } }`, and `kinds`, as `{ \"<kind>\": { \"<action>\": { \"field\": \"<field>\", \"title\"?: \"<title>\", \"default\"?: true, \"confirm\"?: true, \"when\"?: \"running\" } } }`; see docs/features/advanced.md.";
 /// The longest title a kind action composed by default may have, as config.toml's titles.
@@ -43,7 +44,8 @@ pub(super) struct Manifest {
     pub id: String,
     pub name: String,
     pub version: String,
-    /// `None` only for a package that ships as a built-in answering the main search.
+    /// `None` only for a package that ships as a built-in answering the main search, or a
+    /// shader pack.
     pub keyword: Option<String>,
     /// What its keyword chip, Settings and its rows without an icon of their own show.
     pub icon: Option<PackageIcon>,
@@ -59,6 +61,17 @@ pub(super) struct Manifest {
     /// The most the package may do; the user grants each scope.
     pub capabilities: dupin_broker::Capabilities,
     pub provides: Provides,
+    /// The backdrop shaders it contributes.
+    pub shaders: Vec<Shader>,
+}
+
+pub use dupin_extension_install::shaders::Shader;
+
+impl Manifest {
+    /// A package that only contributes shaders runs no code, so the extension host never sees it.
+    pub fn is_shader_pack(&self) -> bool {
+        self.keyword.is_none() && !self.shaders.is_empty()
+    }
 }
 
 /// A package's own icon, as its manifest names it.
@@ -470,6 +483,17 @@ fn javascript(package: &Map<String, Value>, dupin: &Value) -> Result<Manifest, D
         },
         capabilities: dupin_broker::Capabilities::default(),
         provides: Provides::default(),
+        shaders: dupin_extension_install::shaders::parse(dupin).map_err(|error| {
+            let diagnostic = Diagnostic::new(error.code, error.message).file(PACKAGE_JSON);
+            let diagnostic = match error.field {
+                Some(field) => diagnostic.field(field),
+                None => diagnostic,
+            };
+            match error.hint {
+                Some(hint) => diagnostic.hint(hint),
+                None => diagnostic,
+            }
+        })?,
     };
     validate(&manifest)?;
     let entry = relative_inside(&manifest.entry)
@@ -576,7 +600,7 @@ fn validate(manifest: &Manifest) -> Result<(), Diagnostic> {
                 KEYWORD_HINT,
             ));
         }
-        None if crate::features::ported_role(id) != super::Role::MainSearch => {
+        None if !manifest.is_shader_pack() && crate::features::ported_role(id) != super::Role::MainSearch => {
             return Err(invalid("dupin.keyword", "is missing", KEYWORD_HINT));
         }
         _ => {}
@@ -674,6 +698,32 @@ mod tests {
                 "{name}"
             );
         }
+    }
+
+    #[test]
+    fn a_package_that_only_contributes_shaders_declares_no_keyword_and_runs_nothing() {
+        let pack = |dupin: &str| {
+            read_folder(&[(
+                PACKAGE_JSON,
+                &format!(r#"{{"name": "neon", "version": "1.0.0", "dupin": {dupin}}}"#),
+            )])
+        };
+        let manifest =
+            pack(r#"{"title": "Neon", "shaders": {"grid": {"title": "Neon Grid", "file": "grid.wgsl"}}}"#)
+                .unwrap();
+        assert!(manifest.is_shader_pack());
+        assert_eq!(manifest.shaders[0].name, "grid");
+        let mixed = pack(
+            r#"{"title": "Neon", "keyword": "neon", "shaders": {"grid": {"title": "Grid", "file": "grid.wgsl"}}}"#,
+        )
+        .unwrap();
+        assert!(!mixed.is_shader_pack());
+        let coded = pack(
+            r#"{"title": "Neon", "emptyQuery": true, "shaders": {"grid": {"title": "Grid", "file": "grid.wgsl"}}}"#,
+        );
+        assert_eq!(coded.err().unwrap().field.as_deref(), Some("dupin.emptyQuery"));
+        let unnamed = pack(r#"{"title": "Neon", "shaders": {}}"#);
+        assert_eq!(unnamed.err().unwrap().field.as_deref(), Some("dupin.keyword"));
     }
 
     #[test]

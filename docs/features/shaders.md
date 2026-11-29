@@ -8,7 +8,7 @@ In **Settings → Appearance** (<kbd>⌘,</kbd> in the panel), pick one under **
 
 ## What you see
 
-- **Backdrop** offers **Off**, **Flow**, the four example shaders and every `.wgsl` file in the `shaders` folder.
+- **Backdrop** offers **Off**, **Flow**, the four example shaders, every `.wgsl` file in the `shaders` folder and every shader an installed package contributes.
 - A shader that can't be read or doesn't compile shows its error in the panel at every summon until it's fixed.
 
 | Shader                                       | What it draws                                                   |
@@ -27,22 +27,23 @@ In **Settings → Appearance** (<kbd>⌘,</kbd> in the panel), pick one under **
 | **Open** on the **Shaders folder** row     | Opens the `shaders` folder beside `config.toml`                                                        |
 | Save a `.wgsl` file, then press the hotkey | Shows the new version                                                                                  |
 | Pick **Off**                               | Draws nothing and leaves the panel plain glass                                                         |
+| `dupin ext install github:someone/shaders` | Installs a package's shaders; see [Sharing shaders](#sharing-shaders)                                  |
 
 ## Notes
 
-- Dupin reads the file each time the panel shows and compiles it when its text has changed. Until a broken file is fixed, Dupin keeps the last version that compiled, or draws `flow`.
+- Dupin reads the file each time the panel shows and compiles it when its text has changed. Until a broken file is fixed, Dupin keeps the last version that compiled, or draws `flow`. A package's shader is found again each time too, so updating or removing the package shows at the next summon.
 - The backdrop holds still under System Settings → Accessibility → Display → Reduce motion.
 - A file can be at most 32 KB.
 
 ## Configuration
 
 ```toml
-backdrop = "shaders/aurora.wgsl" # "off", "flow", or the path to a WGSL shader
+backdrop = "shaders/aurora.wgsl" # "off", "flow", "ext:<package>/<shader>", or the path to a WGSL shader
 ```
 
-| Key        | Default | Values                                                                                                                      |
-| ---------- | ------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `backdrop` | `"off"` | `"off"`, `"flow"`, or the path to a WGSL file; `~/` is the home directory, and a relative path is relative to `config.toml` |
+| Key        | Default | Values                                                                                                                                                                                                |
+| ---------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backdrop` | `"off"` | `"off"`, `"flow"`, `"ext:<package>/<shader>"` for a shader an installed package contributes, or the path to a WGSL file; `~/` is the home directory, and a relative path is relative to `config.toml` |
 
 ## Writing your own shader
 
@@ -80,6 +81,35 @@ fn backdrop(p: vec2f, b: Backdrop) -> vec4f
 - A file can be at most 32 KB.
 
 </details>
+
+## Sharing shaders
+
+A shader is shared as a package, the way an [extension is distributed](./extension-distribution.md): a Git repository with a `package.json` whose `dupin` key lists the shaders under `shaders`. A package with no `keyword` only contributes shaders, so it runs no code and needs no `main.js`:
+
+```json
+{
+	"name": "neon-shaders",
+	"version": "1.0.0",
+	"keywords": ["dupin-extension"],
+	"dupin": {
+		"title": "Neon",
+		"shaders": {
+			"grid": { "title": "Neon Grid", "file": "grid.wgsl" }
+		}
+	}
+}
+```
+
+Tag a version, add the `dupin-extension` topic so `dupin ext search` lists it, and anyone can install it with `dupin ext install github:someone/neon-shaders`. **Backdrop** then lists **Neon Grid**, and picking it sets `backdrop = "ext:neon-shaders/grid"`. An extension with a `keyword` can contribute shaders the same way, beside its code.
+
+| Rule         | Limit                                                                                                                         |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Shaders      | Up to 16, named by 1–64 lowercase letters, digits or hyphens                                                                  |
+| `title`      | 1–80 characters                                                                                                               |
+| `file`       | A `.wgsl` file inside the package, at most 32 KB                                                                              |
+| No `keyword` | None of the keys only code reads: `main`, `defaultSearch`, `emptyQuery`, `match`, `preferences`, `capabilities` or `provides` |
+
+A shader needs no capability: it reads only `b` and binds nothing. `dupin ext check <dir>` compiles each shader as the backdrop would and reports the first error with its file, line and column; an install checks only that each file is there. See [Extension manifest](./extension-manifest.md#shaders) for the key itself.
 
 <details>
 <summary>Credits</summary>

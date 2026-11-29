@@ -16,6 +16,7 @@ mod integrity;
 mod lock;
 mod manifest;
 mod place;
+pub mod shaders;
 mod source;
 mod tarball;
 mod tree;
@@ -384,16 +385,16 @@ impl Installer {
     }
 
     fn check_keyword(&self, package: &Package, taken: Taken<'_>) -> Result<(), Error> {
+        let Some(keyword) = &package.keyword else {
+            return Ok(());
+        };
         let clash = |owner: String| {
-            Error::new(
-                "keyword-taken",
-                format!("`{}` is already used by {owner}", package.keyword),
-            )
+            Error::new("keyword-taken", format!("`{keyword}` is already used by {owner}"))
             .file(manifest::PACKAGE_JSON)
             .field("dupin.keyword")
             .hint("Choose another `dupin.keyword`, or free this one in config.toml or by removing the extension that uses it.")
         };
-        if let Some(owner) = taken(&package.keyword) {
+        if let Some(owner) = taken(keyword) {
             return Err(clash(owner));
         }
         let Ok(entries) = std::fs::read_dir(&self.extensions) else {
@@ -404,7 +405,7 @@ impl Installer {
             if name.starts_with('.') || name == package.name || !entry.path().is_dir() {
                 continue;
             }
-            if manifest::keyword_of(&entry.path()).as_deref() == Some(package.keyword.as_str()) {
+            if manifest::keyword_of(&entry.path()).as_ref() == Some(keyword) {
                 return Err(clash(format!("the extension in `{name}`")));
             }
         }
@@ -457,20 +458,31 @@ fn next_entry(
     (entry, added, removed)
 }
 
-/// Checks a staged package before it is placed: its manifest, and that its entry is a module
-/// the extension host runs without a build: JavaScript, or TypeScript it erases the types of.
+/// Checks a staged package before it is placed: its manifest, that its entry is a module the
+/// extension host runs without a build (JavaScript, or TypeScript it erases the types of), and
+/// that each shader it contributes is there.
 fn validate(folder: &Path) -> Result<Package, Error> {
     let package = manifest::read(folder)?;
-    let main = Path::new(&package.main);
+    if let Some(main) = &package.main {
+        validate_entry(folder, main)?;
+    }
+    for shader in &package.shaders {
+        validate_shader(folder, shader)?;
+    }
+    Ok(package)
+}
+
+fn validate_entry(folder: &Path, main_path: &str) -> Result<(), Error> {
+    let main = Path::new(main_path);
     let extension = main
         .extension()
         .and_then(|extension| extension.to_str())
         .unwrap_or_default();
     let declaration = [".d.ts", ".d.mts", ".d.tsx"]
         .iter()
-        .any(|suffix| package.main.ends_with(suffix));
+        .any(|suffix| main_path.ends_with(suffix));
     let module = matches!(extension, "js" | "mjs" | "ts" | "mts" | "tsx") && !declaration;
-    if tree::check_path(&package.main).is_err() || !module {
+    if tree::check_path(main_path).is_err() || !module {
         let error = Error::new(
             "invalid-manifest",
             "must be a relative path to a .js, .mjs, .ts, .mts or .tsx module inside the package",
@@ -487,15 +499,41 @@ fn validate(folder: &Path) -> Result<Package, Error> {
     let is_file = entry.symlink_metadata().is_ok_and(|metadata| metadata.is_file());
     if !is_file {
         return Err(Error::new("missing-entry", "is not in the package")
-            .file(package.main.clone())
+            .file(main_path)
             .hint("Commit the entry, built if the package has a build: Dupin never runs a build or a package manager when it installs."));
     }
-    let source = std::fs::read(&entry)
-        .map_err(|error| Error::io("io-error", format!("read {}", package.main), error))?;
+    let source =
+        std::fs::read(&entry).map_err(|error| Error::io("io-error", format!("read {main_path}"), error))?;
     if std::str::from_utf8(&source).is_err() {
-        return Err(Error::new("invalid-entry", "is not UTF-8").file(package.main.clone()));
+        return Err(Error::new("invalid-entry", "is not UTF-8").file(main_path));
     }
-    Ok(package)
+    Ok(())
+}
+
+/// The shader's file is a regular file of the package, short enough for the backdrop and UTF-8.
+/// Whether it compiles is the launcher's to say, as it is for a file in the shaders folder.
+fn validate_shader(folder: &Path, shader: &shaders::Shader) -> Result<(), Error> {
+    let path = folder.join(&shader.file);
+    let metadata = path.symlink_metadata().ok().filter(|metadata| metadata.is_file());
+    let Some(metadata) = metadata else {
+        return Err(Error::new("missing-shader", "is not in the package")
+            .file(shader.file.clone())
+            .field(format!("dupin.shaders.{}.file", shader.name))
+            .hint("Commit the shader's .wgsl file at the path `file` names."));
+    };
+    if metadata.len() > shaders::MAX_SHADER_BYTES {
+        return Err(Error::new(
+            "invalid-shader",
+            format!("is larger than {} KiB", shaders::MAX_SHADER_BYTES / 1024),
+        )
+        .file(shader.file.clone()));
+    }
+    let source = std::fs::read(&path)
+        .map_err(|error| Error::io("io-error", format!("read {}", shader.file), error))?;
+    if std::str::from_utf8(&source).is_err() {
+        return Err(Error::new("invalid-shader", "is not UTF-8").file(shader.file.clone()));
+    }
+    Ok(())
 }
 
 /// Copies a folder's regular files into `stage`, skipping `.git` and the top-level

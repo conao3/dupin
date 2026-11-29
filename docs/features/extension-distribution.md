@@ -8,12 +8,12 @@ git tag v1.0.0 && git push origin main v1.0.0
 dupin ext install github:someone/my-extension   # takes the newest version tag
 ```
 
-| Step      | Rule                                                                                                                                                                |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Entry     | `dupin.main` is committed: JavaScript or erasable TypeScript as written, or the bundle a build made. The `--bundle` scaffold's workflow commits the bundle for you. |
-| Versions  | Tags such as `v1.2.3` or `1.2.3`. Without one, an install takes the default branch.                                                                                 |
-| Discovery | The `dupin-extension` GitHub topic; [`dupin ext new`](./extension-testing.md#creating-a-package) also writes `"keywords": ["dupin-extension"]`.                     |
-| Size      | At most 1,024 files, 4 MiB per file and 16 MiB in all; see [What an install checks](#what-an-install-checks).                                                       |
+| Step      | Rule                                                                                                                                                                                                                                                               |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Entry     | `dupin.main` is committed: JavaScript or erasable TypeScript as written, or the bundle a build made. The `--bundle` scaffold's workflow commits the bundle for you. A [shader pack](./shaders.md#sharing-shaders) has no entry; commit each `.wgsl` file it lists. |
+| Versions  | Tags such as `v1.2.3` or `1.2.3`. Without one, an install takes the default branch.                                                                                                                                                                                |
+| Discovery | The `dupin-extension` GitHub topic; [`dupin ext new`](./extension-testing.md#creating-a-package) also writes `"keywords": ["dupin-extension"]`.                                                                                                                    |
+| Size      | At most 1,024 files, 4 MiB per file and 16 MiB in all; see [What an install checks](#what-an-install-checks).                                                                                                                                                      |
 
 The installer reads the package as the [extension platform design](../design/extension-platform.md#packaging-and-distribution) describes it.
 

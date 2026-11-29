@@ -21,11 +21,16 @@ pub struct PackageInfo {
     /// The image file `dupin.icon` names, which the launcher loads with the package. A symbol,
     /// or a value the launcher refuses, names none; the launcher's check reports the latter.
     pub(crate) icon: Option<String>,
+    /// The WGSL files `dupin.shaders` names, which the launcher's backdrop reads from the
+    /// package. One the launcher refuses names none; its check reports it.
+    pub(crate) shaders: Vec<String>,
+    /// The package has no `dupin.keyword` and contributes shaders: it runs no JavaScript.
+    pub(crate) shader_pack: bool,
 }
 
 impl PackageInfo {
     pub(crate) fn needs_build(&self) -> bool {
-        self.source.as_deref().is_some_and(|source| source != self.main)
+        !self.shader_pack && self.source.as_deref().is_some_and(|source| source != self.main)
     }
 }
 
@@ -91,17 +96,28 @@ pub(crate) fn read_package(dir: &Path) -> Result<PackageInfo, Diagnostic> {
             "source",
         )?),
     };
-    let icon = root
-        .get("dupin")
+    let dupin = root.get("dupin");
+    let icon = dupin
         .and_then(|dupin| dupin.get("icon"))
         .and_then(Value::as_str)
         .and_then(dupin_js_runtime::row::image_path)
         .map(str::to_owned);
+    let shaders: Vec<String> = dupin
+        .and_then(|dupin| dupin.get("shaders"))
+        .and_then(Value::as_object)
+        .into_iter()
+        .flat_map(|shaders| shaders.values())
+        .filter_map(|shader| shader.get("file")?.as_str())
+        .filter_map(|file| relative_path(file, "").ok())
+        .collect();
+    let shader_pack = !shaders.is_empty() && dupin.and_then(|dupin| dupin.get("keyword")).is_none();
     Ok(PackageInfo {
         name,
         main,
         source,
         icon,
+        shaders,
+        shader_pack,
     })
 }
 

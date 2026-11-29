@@ -66,7 +66,8 @@ pub(super) fn page(s: &Prefs, k: &Kit, dark: bool) -> Vec<El> {
 }
 
 /// The backdrop menu: the built-in shader, none, an example (copied beside config.toml to
-/// be edited) or a file in the shaders folder. A file elsewhere that config.toml names shows
+/// be edited), a file in the shaders folder or a shader an installed package contributes. A
+/// file elsewhere, or a package's shader no longer installed, that config.toml names shows
 /// checked with them.
 fn pick_backdrop(s: &mut Prefs, tx: &mut Tx) {
     let current = &s.config.backdrop;
@@ -77,11 +78,16 @@ fn pick_backdrop(s: &mut Prefs, tx: &mut Tx) {
             Some(name) => format!("{EXAMPLE}{name}"),
             None => format!("{FILE}{path}"),
         },
+        Backdrop::Package { .. } => String::from(b.clone()),
     };
     let selected = id(current);
-    let item = |b: Backdrop| {
+    let titled = |b: Backdrop, title: String| {
         let id = id(&b);
-        PopupItem::new(id.clone(), backdrop_title(&b)).checked(id == selected)
+        PopupItem::new(id.clone(), title).checked(id == selected)
+    };
+    let item = |b: Backdrop| {
+        let title = backdrop_title(&b);
+        titled(b, title)
     };
     let mut files = crate::shader::user_shaders();
     if let Backdrop::File(path) = current
@@ -104,6 +110,17 @@ fn pick_backdrop(s: &mut Prefs, tx: &mut Tx) {
             .separator()
             .items(files.into_iter().map(|f| item(Backdrop::File(f))));
     }
+    let mut packages = crate::shader::package_picks();
+    if let Backdrop::Package { .. } = current
+        && !packages.iter().any(|(pick, _)| pick == current)
+    {
+        packages.push((current.clone(), backdrop_title(current)));
+    }
+    if !packages.is_empty() {
+        menu = menu
+            .separator()
+            .items(packages.into_iter().map(|(pick, title)| titled(pick, title)));
+    }
     tx.popup_menu(
         menu.selected(selected),
         anchor(BACKDROP),
@@ -120,6 +137,8 @@ fn pick_backdrop(s: &mut Prefs, tx: &mut Tx) {
                 }
             } else if let Some(path) = picked.strip_prefix(FILE) {
                 Backdrop::File(path.to_owned())
+            } else if let pick @ Backdrop::Package { .. } = Backdrop::from(picked.to_owned()) {
+                pick
             } else {
                 return;
             };
@@ -162,6 +181,9 @@ fn backdrop_title(backdrop: &Backdrop) -> String {
                 name.strip_suffix(".wgsl").unwrap_or(name).to_owned()
             }
         },
+        Backdrop::Package { package, shader } => {
+            crate::shader::package_title(package, shader).unwrap_or_else(|| format!("{shader} ({package})"))
+        }
     }
 }
 

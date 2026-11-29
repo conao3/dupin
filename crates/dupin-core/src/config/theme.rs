@@ -2,7 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::item::{SYMBOL_PREFIX, is_symbol_name};
 
-/// What animates behind the query field. In config.toml: `"flow"`, `"off"`, or the path to a
+/// What animates behind the query field. In config.toml: `"flow"`, `"off"`,
+/// `"ext:<package>/<shader>"` for a shader an installed package contributes, or the path to a
 /// WGSL file (`~/` is the home directory; a relative path is relative to config.toml).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(from = "String", into = "String")]
@@ -14,14 +15,29 @@ pub enum Backdrop {
     Off,
     /// A user's WGSL file.
     File(String),
+    /// A shader a package in the extensions folder contributes, by the package's `name` and the
+    /// shader's.
+    Package { package: String, shader: String },
 }
+
+const PACKAGE_PREFIX: &str = "ext:";
 
 impl From<String> for Backdrop {
     fn from(value: String) -> Self {
         match value.as_str() {
             "flow" => Backdrop::Flow,
             "off" => Backdrop::Off,
-            _ => Backdrop::File(value),
+            _ => match value
+                .strip_prefix(PACKAGE_PREFIX)
+                .and_then(|pick| pick.split_once('/'))
+                .filter(|(package, shader)| !package.is_empty() && !shader.is_empty())
+            {
+                Some((package, shader)) => Backdrop::Package {
+                    package: package.to_owned(),
+                    shader: shader.to_owned(),
+                },
+                None => Backdrop::File(value),
+            },
         }
     }
 }
@@ -32,6 +48,7 @@ impl From<Backdrop> for String {
             Backdrop::Flow => "flow".into(),
             Backdrop::Off => "off".into(),
             Backdrop::File(path) => path,
+            Backdrop::Package { package, shader } => format!("{PACKAGE_PREFIX}{package}/{shader}"),
         }
     }
 }
@@ -256,6 +273,15 @@ mod tests {
             read("~/shaders/waves.wgsl"),
             Backdrop::File("~/shaders/waves.wgsl".into())
         );
+        let grid = Backdrop::Package {
+            package: "neon".into(),
+            shader: "grid".into(),
+        };
+        assert_eq!(read("ext:neon/grid"), grid);
+        assert_eq!(String::from(grid), "ext:neon/grid");
+        for file in ["ext:neon", "ext:neon/", "ext:/grid"] {
+            assert_eq!(read(file), Backdrop::File(file.into()));
+        }
     }
 
     #[test]

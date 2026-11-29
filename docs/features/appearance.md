@@ -40,7 +40,7 @@ Open **Settings → Appearance** (<kbd>⌘,</kbd> in the panel), or set `[theme]
 ## Configuration
 
 ```toml
-backdrop = "off" # "off", "flow", or the path to a WGSL shader
+backdrop = "off" # "off", "flow", "ext:<package>/<shader>", or the path to a WGSL shader
 
 [theme]
 panel_width = 680
@@ -59,16 +59,16 @@ background = "#142734"
 accent = "#176EA6"
 ```
 
-| Key                                                                                                                 | Range or values                                                                                       |
-| ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `backdrop`                                                                                                          | `"off"` (default), `"flow"`, or the path to a WGSL file; see [Shaders](./shaders.md)                  |
-| `panel_width`                                                                                                       | 400–1200 points                                                                                       |
-| `row_height`                                                                                                        | 52–100 points, and at least `3 * font_size + 7`                                                       |
-| `corner_radius`                                                                                                     | 0–32 points; applies after a relaunch                                                                 |
-| `font_family`                                                                                                       | `"system"` (San Francisco), `"monospace"` (SF Mono), or an installed family                           |
-| `font_size`                                                                                                         | 12–20 points                                                                                          |
-| `search_icon`                                                                                                       | `"sf:magnifyingglass"` (default), `"sf:"` and another SF Symbol's name, or up to 8 characters of text |
-| `[theme.light]`, `[theme.dark]`: `background`, `text`, `secondary`, `accent`, `selected_text`, `hover`, `separator` | `#RRGGBB`; an omitted colour uses the system palette                                                  |
+| Key                                                                                                                 | Range or values                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `backdrop`                                                                                                          | `"off"` (default), `"flow"`, a package's shader as `"ext:<package>/<shader>"`, or the path to a WGSL file; see [Shaders](./shaders.md) |
+| `panel_width`                                                                                                       | 400–1200 points                                                                                                                        |
+| `row_height`                                                                                                        | 52–100 points, and at least `3 * font_size + 7`                                                                                        |
+| `corner_radius`                                                                                                     | 0–32 points; applies after a relaunch                                                                                                  |
+| `font_family`                                                                                                       | `"system"` (San Francisco), `"monospace"` (SF Mono), or an installed family                                                            |
+| `font_size`                                                                                                         | 12–20 points                                                                                                                           |
+| `search_icon`                                                                                                       | `"sf:magnifyingglass"` (default), `"sf:"` and another SF Symbol's name, or up to 8 characters of text                                  |
+| `[theme.light]`, `[theme.dark]`: `background`, `text`, `secondary`, `accent`, `selected_text`, `hover`, `separator` | `#RRGGBB`; an omitted colour uses the system palette                                                                                   |
 
 ## Backdrop
 
