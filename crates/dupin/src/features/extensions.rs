@@ -151,7 +151,7 @@ pub fn add_extensions(configured: &mut ConfiguredCommands, extensions: &[Arc<Ext
                 command.clone(),
                 50,
                 presentation(
-                    &format!("Ask {}", extension.name),
+                    &format!("Search {}", extension.name),
                     Some(&extension.name),
                     Some(&format!("Type for {}  ·  ⌫ back to apps", extension.name)),
                     Some("No results"),
