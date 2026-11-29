@@ -1,0 +1,9 @@
+{
+	"name": "dupin-changelogithub",
+	"private": true,
+	"description": "Pins changelogithub, which writes the stable release's notes",
+	"dependencies": {
+		"changelogithub": "15.0.5"
+	},
+	"packageManager": "pnpm@12.9.0"
+}

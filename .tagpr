@@ -2,6 +2,6 @@
 	releaseBranch = main
 	vPrefix = true
 	changelog = false
-	release = true
+	release = false
 	versionFile = VERSION
 	template = .github/tagpr-template.md

@@ -11,7 +11,7 @@ in
   perSystem =
     { config, pkgs, ... }:
     let
-      inherit (config.packages) dupin;
+      inherit (config.packages) dupin changelogithub;
       # A check that runs the Nushell `script` over the repository's tracked files.
       repoCheck =
         name: inputs: script:
@@ -23,7 +23,9 @@ in
     in
     {
       checks = {
-        inherit dupin;
+        # Builds the release notes tool, so a dependency bump with a stale hash fails here, not
+        # at release time.
+        inherit dupin changelogithub;
         e2e-assets =
           repoCheck "dupin-e2e-assets" [ pkgs.coreutils pkgs.jq pkgs.bash pkgs.zip pkgs.unzip ]
             ''

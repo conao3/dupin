@@ -82,9 +82,12 @@ jobs:
       - name: Publish the stable release
         if: inputs.channel == 'stable'
         env:
-          GH_TOKEN: ${{ github.token }}
+          # changelogithub reads GITHUB_TOKEN, and gh falls back to it.
+          GITHUB_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.ref }}
-        run: gh release upload "$TAG" dist/Dupin.zip dist/Dupin.dmg dist/update.json --clobber --repo "$GITHUB_REPOSITORY"
+        run: |
+          nix run .#changelogithub -- --to "$TAG"
+          gh release upload "$TAG" dist/Dupin.zip dist/Dupin.dmg dist/update.json --clobber --repo "$GITHUB_REPOSITORY"
 
       # A scheduled nightly skips the commit update.json names, so the feed goes up after the
       # zip: a failed upload leaves the old feed and the next run retries, and the feed never

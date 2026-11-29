@@ -7,6 +7,7 @@
         cargoVendorDir = import ./cargo-vendor.nix { craneLib = inputs.crane.mkLib pkgs; };
       };
       rolldown = pkgs.callPackage ./rolldown.nix { };
+      changelogithub = pkgs.callPackage ./changelogithub { };
       dupin = import ./cargo-artifacts.nix {
         inherit pkgs;
         inherit (inputs) crane;
@@ -35,6 +36,7 @@
           dupin
           dmg-background
           blacksmith
+          changelogithub
           rolldown
           ;
         dupin-latency = dupin.latencyBinary;

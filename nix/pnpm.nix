@@ -12,6 +12,7 @@
       projects = [
         "website"
         "telemetry"
+        "nix/changelogithub"
       ];
       pinned = project: (lib.importJSON ../${project}/package.json).packageManager;
     in
