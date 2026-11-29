@@ -1,0 +1,28 @@
+# A separate workflow because Nightly's concurrency group would let a skipped run for every
+# closed pull request or label event replace a queued scheduled run.
+name: Nightly on merge
+
+on:
+  # pull_request_target runs this workflow as the base branch defines it, with a token that can
+  # dispatch Nightly for forks' pull requests too. It checks out no pull request code.
+  pull_request_target: # zizmor: ignore[dangerous-triggers]
+    types: [closed, labeled]
+
+permissions: {}
+
+jobs:
+  dispatch:
+    if: >-
+      github.event.pull_request.merged
+      && github.event.pull_request.base.ref == github.event.repository.default_branch
+      && ((github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'nightly'))
+        || (github.event.action == 'labeled' && github.event.label.name == 'nightly'))
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ github.event.repository.default_branch }}
+        run: gh workflow run nightly.yml --repo "$GITHUB_REPOSITORY" --ref "$REF"
