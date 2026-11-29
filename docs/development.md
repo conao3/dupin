@@ -62,7 +62,7 @@ Every workflow step that builds, tests, measures or formats calls a `just` recip
 
 ## Branch rules
 
-`main`'s ruleset lives in `.github/rulesets/main.json`, the body GitHub's [rulesets API](https://docs.github.com/en/rest/repos/rules) takes. It requires the CI `check` and `e2e` jobs and the CLA workflow's `cla` job from GitHub Actions, and nobody can bypass it, so auto-merge waits for all three. Every pull request reports each of them: `check` and `cla` always run, and `e2e` is skipped when only prose changed, which GitHub counts as passing. A required check that never reports blocks the merge, so gate a job behind a path filter the way `e2e` is, not with `paths-ignore`.
+`main`'s ruleset lives in `.github/rulesets/main.json`, the body GitHub's [rulesets API](https://docs.github.com/en/rest/repos/rules) takes. It requires the CI `check` and `e2e` jobs and the CLA workflow's `cla` job from GitHub Actions, and nobody can bypass it, so auto-merge waits for all three. Every pull request reports each of them: `check` and `cla` always run, and `e2e` is skipped when only prose changed, which GitHub counts as passing. To run every job anyway, add the `ci:full` label and push or use **Re-run all jobs** on the CI run (re-running only failed jobs keeps the old `changes` result); the `changes` job reads the label when it runs. A required check that never reports blocks the merge, so gate a job behind a path filter the way `e2e` is, not with `paths-ignore`.
 
 Edit the file, then, with a token that can administer the repository:
 

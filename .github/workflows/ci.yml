@@ -38,7 +38,9 @@ jobs:
   # filesets name what the Rust builds see) and neither do CI's scripts, so the Rust jobs and
   # telemetry skip. telemetry/ alone skips the Rust jobs, except the collector's ping schema,
   # which dupin-telemetry's test holds to the Rust type. Skipped jobs still satisfy required
-  # checks, which paths-ignore would not. Any other path, CI's own files included, runs both.
+  # checks, which paths-ignore would not. Any other path, CI's own files included, runs both. The
+  # `ci:full` label runs everything; it is read from the API, not the event, so re-running the
+  # jobs after adding it is enough.
   changes:
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 15
@@ -62,7 +64,11 @@ jobs:
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          let paths = if $env.EVENT == 'pull_request' {
+          let full = $env.EVENT == 'pull_request' and (
+            gh api $"repos/($env.GITHUB_REPOSITORY)/pulls/($env.PR)" --jq '.labels[].name'
+            | lines | any {|label| $label == 'ci:full' }
+          )
+          let paths = if $env.EVENT == 'pull_request' and not $full {
             # A rename counts by both paths, so moving a file into docs/ still builds.
             (gh api --paginate $"repos/($env.GITHUB_REPOSITORY)/pulls/($env.PR)/files"
               --jq '.[] | .filename, (.previous_filename // empty)')
