@@ -63,6 +63,13 @@ fn collect_items(
             if let Some(item) = apps.get(path) {
                 return Some(item.clone());
             }
+            if path.is_dir() && path.extension().is_some_and(|extension| extension == "app") {
+                let title = path.file_stem()?.to_string_lossy().into_owned();
+                return Some(Item {
+                    icon: Some(dupin_core::Icon::File(path.to_owned())),
+                    ..kinds.app(path.to_owned(), title, Vec::new())
+                });
+            }
             let title = path.file_name()?.to_string_lossy().into_owned();
             Some(crate::kinds::file(kinds, path.to_owned(), title, Vec::new()))
         })
@@ -98,6 +105,19 @@ mod tests {
         );
         assert_eq!(collect_items(&kinds, &ids, &apps, 1, || false).len(), 1);
         assert!(collect_items(&kinds, &ids, &apps, 2, || true).is_empty());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn an_app_outside_the_apps_index_is_still_an_app_row() {
+        let root = std::env::temp_dir().join(format!("dupin-recent-stray-{}", std::process::id()));
+        let app = root.join("Downloaded.app");
+        std::fs::create_dir_all(&app).unwrap();
+        let kinds = crate::kinds::native();
+        let ids = [app.to_string_lossy().into_owned()];
+        let items = collect_items(&kinds, &ids, &HashMap::new(), 1, || false);
+        assert_eq!(items[0].display_title(), "Downloaded");
+        assert!(items[0].item_action("unpin").is_some(), "{:?}", items[0].actions);
         std::fs::remove_dir_all(root).unwrap();
     }
 

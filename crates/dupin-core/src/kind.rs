@@ -32,7 +32,7 @@ pub(crate) const FILE_ACTIONS: [&str; 12] = [
 ];
 
 /// The IDs of the app kind's own actions, in the order its rows list them.
-pub(crate) const APP_ACTIONS: [&str; 3] = ["open", "reveal", QUICK_LOOK];
+pub(crate) const APP_ACTIONS: [&str; 5] = ["open", "reveal", QUICK_LOOK, "pin", "unpin"];
 
 /// The kinds Dupin registers: `text`, `url`, `file` and `app`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -523,6 +523,28 @@ impl Kind for AppKind {
         };
         let mut resolved = opening(path);
         resolved.actions.push(quick_look(path));
+        resolved.actions.extend([
+            ItemAction::new(
+                "pin",
+                "Pin to Recent Items",
+                Action::SetPinned {
+                    app: path.to_owned(),
+                    pinned: true,
+                },
+            )
+            .when(Condition::Unpinned(path.to_owned()))
+            .keep_open(),
+            ItemAction::new(
+                "unpin",
+                "Unpin from Recent Items",
+                Action::SetPinned {
+                    app: path.to_owned(),
+                    pinned: false,
+                },
+            )
+            .when(Condition::Pinned(path.to_owned()))
+            .keep_open(),
+        ]);
         resolved
     }
 
@@ -783,7 +805,7 @@ mod tests {
     fn apps_open_reveal_and_preview() {
         let path = PathBuf::from("/Applications/Safari.app");
         let item = kinds().app(path.clone(), "Safari".into(), vec![0]);
-        assert_eq!(ids(&item.actions), ["open", "reveal", QUICK_LOOK]);
+        assert_eq!(ids(&item.actions), APP_ACTIONS);
         assert_eq!(item.action(QUICK_LOOK), Some(&Action::Preview(path.clone())));
         assert_eq!(
             (item.primary.as_deref(), item.alternate.as_deref()),
@@ -926,6 +948,8 @@ order = ["open", "running-apps/quit"]
                 "provided-app-running-apps-quit",
                 "reveal",
                 QUICK_LOOK,
+                "pin",
+                "unpin",
                 "provided-app-running-apps-quit_forcibly"
             ],
             "`hide` and `order` arrange a default action as they do a native one"
@@ -1021,7 +1045,7 @@ url = "https://web.archive.org/save/{url}"
             Action::OpenUrl("https://web.archive.org/save/https%3A%2F%2Fexample.com%2F%3Fa%3D1".into())
         );
         let app = source.app("/Applications/Safari.app".into(), "Safari".into(), vec![]);
-        assert_eq!(ids(&app.actions), ["open", "reveal", QUICK_LOOK]);
+        assert_eq!(ids(&app.actions), APP_ACTIONS);
         let text = source.resolve(&Subject::Text("x".into()), "x");
         assert_eq!(ids(&text.actions), ["copy"]);
 
@@ -1140,7 +1164,10 @@ order = ["quick-look"]
             ["trash", "reveal", "browse", "open-with"]
         );
         let app = kinds.app("/Applications/Safari.app".into(), "Safari".into(), vec![]);
-        assert_eq!(listed(&app.actions), [QUICK_LOOK, "open", "reveal"]);
+        assert_eq!(
+            listed(&app.actions),
+            [QUICK_LOOK, "open", "reveal", "pin", "unpin"]
+        );
         assert_eq!(
             listed(&kinds.resolve(&Subject::Text("x".into()), "x").actions),
             ["copy"]
@@ -1187,6 +1214,8 @@ url = "https://search.example/?q={name}"
                 "reveal",
                 "open",
                 QUICK_LOOK,
+                "pin",
+                "unpin",
                 &configured_id("app", 0),
                 &configured_id("app", 3),
             ]

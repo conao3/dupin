@@ -262,14 +262,14 @@ impl Prefs {
 
     /// Keep a launched app at the top of the empty-query app list, or remove its pin.
     pub(crate) fn set_app_pinned(&mut self, path: std::path::PathBuf, pinned: bool) {
-        let path = path.to_string_lossy().into_owned();
         self.set(move |config| {
+            let is_path = |app: &String| std::path::Path::new(app) == path;
             if pinned {
-                if !config.pinned_apps.contains(&path) {
-                    config.pinned_apps.push(path);
+                if !config.pinned_apps.iter().any(is_path) {
+                    config.pinned_apps.push(path.to_string_lossy().into_owned());
                 }
             } else {
-                config.pinned_apps.retain(|app| app != &path);
+                config.pinned_apps.retain(|app| !is_path(app));
             }
         });
     }

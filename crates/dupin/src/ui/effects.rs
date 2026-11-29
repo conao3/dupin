@@ -105,6 +105,7 @@ impl Ui {
                     Action::Extension { extension, request } => {
                         self.run_extension_request(extension, request, tx)
                     }
+                    Action::SetPinned { app, pinned } => self.set_app_pinned(app, pinned),
                     Action::Duplicate(path) => self.duplicate_file(path),
                     Action::Compress(path) => self.compress_file(path),
                     Action::OpenWith { path, application } => self

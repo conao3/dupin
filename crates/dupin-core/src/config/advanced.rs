@@ -522,7 +522,7 @@ order = ["quick-look"]
             ),
             (
                 "[advanced.kinds.app]\norder = [\"trash\"]",
-                "advanced.kinds.app.order names `trash`, which isn't one of the app kind's actions (open, reveal, quick-look)",
+                "advanced.kinds.app.order names `trash`, which isn't one of the app kind's actions (open, reveal, quick-look, pin, unpin)",
             ),
             (
                 "[advanced.kinds.file]\norder = [\"configured-file-0\"]",

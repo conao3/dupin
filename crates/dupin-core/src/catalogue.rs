@@ -586,7 +586,8 @@ fn action_bytes(action: &Action) -> usize {
         | Action::Compress(p)
         | Action::Reveal(p)
         | Action::Preview(p)
-        | Action::ScriptArguments(p) => path(p),
+        | Action::ScriptArguments(p)
+        | Action::SetPinned { app: p, .. } => path(p),
         Action::OpenWith { path: p, application } => path(p) + path(application),
         Action::ChooseDestination { path: p, .. } => path(p),
         Action::OpenUrl(text) | Action::Copy(text) | Action::Keyword(text) | Action::Snippet { text, .. } => {

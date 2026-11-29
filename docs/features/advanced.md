@@ -200,6 +200,8 @@ The IDs are stable: they name the same action in every release.
 | `app`  | `open`       | Open, which <kbd>↩</kbd> runs              |
 | `app`  | `reveal`     | Reveal in Finder, which <kbd>⌘↩</kbd> runs |
 | `app`  | `quick-look` | Quick Look, which <kbd>⌘Y</kbd> runs       |
+| `app`  | `pin`        | Pin to Recent Items                        |
+| `app`  | `unpin`      | Unpin from Recent Items                    |
 
 A file row lists them in this order by default. `rename` to `compress` appear only on a name that is valid UTF-8, and `browse` only on a folder; naming one a row lacks changes nothing on that row.
 

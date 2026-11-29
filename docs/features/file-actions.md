@@ -9,7 +9,7 @@ The action screen opens, moves, renames, copies or shares the selected file, fol
 ## What you see
 
 - The result's actions in this order: Open, Browse (folders), Open with…, Reveal in Finder, Quick Look, Copy name, Rename…, Move to…, Copy to…, Duplicate, Compress, Move to Trash and Send to….
-- App results offer Open, Reveal in Finder, Quick Look and Send to….
+- App results offer Open, Reveal in Finder, Quick Look, Pin to Recent Items or Unpin from Recent Items, and Send to….
 - File search, content search, [folder browsing](./folder-browsing.md), [recent items](./recent-items.md) and a renamed result all offer the same file actions in the same order.
 
 <picture>

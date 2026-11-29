@@ -209,13 +209,6 @@ pub struct Ui {
 }
 
 impl Ui {
-    pub(crate) fn app_is_pinned(&self, app: &str) -> bool {
-        self.apps_provider
-            .pinned()
-            .iter()
-            .any(|pinned| pinned.as_os_str() == app)
-    }
-
     pub(crate) fn set_app_pinned(&self, path: std::path::PathBuf, pinned: bool) {
         self.prefs
             .update(move |settings, _| settings.set_app_pinned(path, pinned));

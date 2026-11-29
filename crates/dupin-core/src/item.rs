@@ -60,6 +60,11 @@ pub enum Action {
     },
     /// Show the path in the platform's native preview UI.
     Preview(PathBuf),
+    /// Pin the app to the top of the recent items, or unpin it.
+    SetPinned {
+        app: PathBuf,
+        pinned: bool,
+    },
     /// Open the host application's preferences.
     OpenPreferences,
     /// Open the Snapshots window, showing the saved snapshot with this ID if there is one.
@@ -196,6 +201,10 @@ pub struct Confirmation {
 pub enum Condition {
     /// The app bundle at this path has a running process.
     Running(PathBuf),
+    /// The app bundle at this path is pinned.
+    Pinned(PathBuf),
+    /// The app bundle at this path is not pinned.
+    Unpinned(PathBuf),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
