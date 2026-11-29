@@ -98,6 +98,7 @@ in
               touch $out
             '';
         renovate = repoCheck "dupin-renovate" [ ] "nu scripts/tests/renovate.nu";
+        commit-title = repoCheck "dupin-commit-title" [ ] "nu scripts/tests/commit-title.nu";
         # ImageMagick draws the composites again, to check they match their sources.
         docs-images = repoCheck "dupin-docs-images" [ pkgs.imagemagick ] ''
           nu scripts/tests/docs-images.nu

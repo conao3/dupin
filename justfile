@@ -153,3 +153,7 @@ ruleset-apply *args:
 # Show how the live rulesets differ from .github/rulesets (scripts/ruleset.nu diff)
 ruleset-diff *args:
     nu --no-config-file scripts/ruleset.nu diff "$@"
+
+# Hold a pull request title to Conventional Commits (scripts/commit-title.nu title)
+pr-title-check title:
+    nu --no-config-file scripts/commit-title.nu title -- {{ quote(title) }}

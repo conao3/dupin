@@ -1,0 +1,29 @@
+name: PR title
+
+# The title becomes the squash commit on main, so it is checked again whenever it is edited.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  # setup-nix's Hestia cache checks for evicted packs up front.
+  actions: read
+
+jobs:
+  pr-title:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-nix-cache
+      - run: nix profile install --inputs-from . nixpkgs#just nixpkgs#nushell
+      - env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: just pr-title-check "$TITLE"

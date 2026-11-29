@@ -59,6 +59,13 @@
                 stages = [ "pre-commit" ];
                 priority = 20;
               };
+              commit-title = {
+                enable = true;
+                name = "commit title";
+                entry = "${lib.getExe pkgs.nushell} --no-config-file ${../scripts/commit-title.nu} message";
+                pass_filenames = true;
+                stages = [ "commit-msg" ];
+              };
               treefmt-check = {
                 enable = true;
                 name = "treefmt";
