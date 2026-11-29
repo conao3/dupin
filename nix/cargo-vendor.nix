@@ -5,8 +5,8 @@ let
   # Without a hash crane clones a Git source with builtins.fetchGit while evaluating, so every
   # evaluation would clone it, even when the binary cache has every output.
   outputHashes = {
-    "git+https://github.com/anomalyco/rune?rev=dacf5d89ba56939c5ff2565c7e6a2983f7f7e276#dacf5d89ba56939c5ff2565c7e6a2983f7f7e276" =
-      "sha256-atUXPY9sLwdeoTm0yrl80LrIT+gQfSJ36eeX3P5yAmc=";
+    "git+https://github.com/anomalyco/rune?rev=c8486cef90fde9a1e06bd3c13e1e76b31e0ec701#c8486cef90fde9a1e06bd3c13e1e76b31e0ec701" =
+      "sha256-V9pHrRxPGnryWlxJ/QgyDdHrOAsVbzvJEIFKN01Z6hI=";
   };
   lockedGitSources = builtins.filter (source: builtins.substring 0 4 source == "git+") (
     map (package: package.source or "") (builtins.fromTOML (builtins.readFile ../Cargo.lock)).package

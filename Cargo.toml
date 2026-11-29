@@ -22,17 +22,17 @@ dupin-sync = { path = "crates/dupin-sync" }
 
 # Rune is pre-release: pin a `dev` rev (`dev` is never rewritten) and patch every crate
 # Rune's own workspace patches, at the same rev. Cargo doesn't inherit a dependency's patches.
-rune = { git = "https://github.com/anomalyco/rune", rev = "dacf5d89ba56939c5ff2565c7e6a2983f7f7e276", default-features = false, features = [
+rune = { git = "https://github.com/anomalyco/rune", rev = "c8486cef90fde9a1e06bd3c13e1e76b31e0ec701", default-features = false, features = [
 	"accessibility",
 	"metal-backend",
 	# The settings window's icons are SVG.
 	"svg",
 ] }
-rune-kit = { git = "https://github.com/anomalyco/rune", rev = "dacf5d89ba56939c5ff2565c7e6a2983f7f7e276", default-features = false }
-rune-notify = { git = "https://github.com/anomalyco/rune", rev = "dacf5d89ba56939c5ff2565c7e6a2983f7f7e276" }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "c8486cef90fde9a1e06bd3c13e1e76b31e0ec701", default-features = false }
+rune-notify = { git = "https://github.com/anomalyco/rune", rev = "c8486cef90fde9a1e06bd3c13e1e76b31e0ec701" }
 # OpenCode's colours and icons for the settings window, as Hex draws its own. Its fonts are a
 # const the app never reads, so they stay out of the binary.
-rune-theme-opencode = { git = "https://github.com/anomalyco/rune", rev = "dacf5d89ba56939c5ff2565c7e6a2983f7f7e276" }
+rune-theme-opencode = { git = "https://github.com/anomalyco/rune", rev = "c8486cef90fde9a1e06bd3c13e1e76b31e0ec701" }
 
 libc = "0.2"
 objc2 = "0.6"
@@ -60,14 +60,14 @@ wgpu = { version = "30.0.2", default-features = false }
 naga = { version = "30.0.1", default-features = false, features = ["wgsl-in", "msl-out"] }
 
 [patch.crates-io]
-winit = { git = "https://github.com/anomalyco/rune", rev = "dacf5d89ba56939c5ff2565c7e6a2983f7f7e276" }
-sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "dacf5d89ba56939c5ff2565c7e6a2983f7f7e276" }
-parley_engine = { git = "https://github.com/anomalyco/rune", rev = "dacf5d89ba56939c5ff2565c7e6a2983f7f7e276" }
-wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "dacf5d89ba56939c5ff2565c7e6a2983f7f7e276" }
-naga = { git = "https://github.com/anomalyco/rune", rev = "dacf5d89ba56939c5ff2565c7e6a2983f7f7e276" }
-accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "dacf5d89ba56939c5ff2565c7e6a2983f7f7e276" }
-accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "dacf5d89ba56939c5ff2565c7e6a2983f7f7e276" }
-accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "dacf5d89ba56939c5ff2565c7e6a2983f7f7e276" }
+winit = { git = "https://github.com/anomalyco/rune", rev = "c8486cef90fde9a1e06bd3c13e1e76b31e0ec701" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "c8486cef90fde9a1e06bd3c13e1e76b31e0ec701" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "c8486cef90fde9a1e06bd3c13e1e76b31e0ec701" }
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "c8486cef90fde9a1e06bd3c13e1e76b31e0ec701" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "c8486cef90fde9a1e06bd3c13e1e76b31e0ec701" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "c8486cef90fde9a1e06bd3c13e1e76b31e0ec701" }
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "c8486cef90fde9a1e06bd3c13e1e76b31e0ec701" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "c8486cef90fde9a1e06bd3c13e1e76b31e0ec701" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
