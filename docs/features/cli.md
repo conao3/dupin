@@ -1,6 +1,6 @@
 # Command line
 
-The `dupin` binary inside Dupin.app is also its command-line client. With the Nix package or the home-manager module it is on `PATH`; otherwise run `/Applications/Dupin.app/Contents/MacOS/dupin`.
+The `dupin` binary inside Dupin.app is also its command-line client. The Homebrew casks, the Nix package and the home-manager module put it on `PATH`. For a direct download, link it yourself, for example `ln -s /Applications/Dupin.app/Contents/MacOS/dupin ~/.local/bin/dupin`.
 
 It is how tools outside Dupin drive it: a terminal, a shell script or an AI agent opens the panel, asks you to pick, reads snapshots or changes the configuration. [Extensions](./extensions.md) are different: they run inside Dupin, sandboxed, and answer a keyword in the panel.
 

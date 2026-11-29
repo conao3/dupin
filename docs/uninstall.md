@@ -8,12 +8,12 @@ Removing the app leaves your configuration and your [encrypted data](./features/
 2. Turn **Launch at login** off in Settings → General (<kbd>⌘,</kbd> in the panel), then press <kbd>⌘Q</kbd> in the panel to quit.
 3. Remove the app the way you installed it:
 
-| Installed with          | Remove it with                                                         |
-| ----------------------- | ---------------------------------------------------------------------- |
-| Homebrew                | `brew uninstall --cask dupin@nightly` (or `dupin`)                     |
-| `nix profile install`   | `nix profile remove dupin` (`nix profile list` shows its name)         |
-| The home-manager module | Remove `programs.dupin` and switch; its `launchd` agent goes with it   |
-| A zip or disk image     | Move `Dupin.app` from `/Applications` (or `~/Applications`) to the Bin |
+| Installed with          | Remove it with                                                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Homebrew                | `brew uninstall --cask dupin@nightly` (or `dupin`)                                                                  |
+| `nix profile install`   | `nix profile remove dupin` (`nix profile list` shows its name)                                                      |
+| The home-manager module | Remove `programs.dupin` and switch; its `launchd` agent goes with it                                                |
+| A zip or disk image     | Move `Dupin.app` from `/Applications` (or `~/Applications`) to the Bin, and delete the `dupin` link if you made one |
 
 ## Remove your data
 

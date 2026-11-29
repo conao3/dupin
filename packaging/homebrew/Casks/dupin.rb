@@ -18,6 +18,7 @@ cask "dupin" do
   depends_on macos: ">= :sonoma"
 
   app "Dupin.app"
+  binary "#{appdir}/Dupin.app/Contents/MacOS/dupin"
 
   zap trash: [
     "~/.config/dupin",
