@@ -525,10 +525,20 @@ mod tests {
     }
 
     #[test]
-    fn recent_is_the_only_blank_search_provider_and_can_be_disabled() {
+    fn recent_is_off_by_default_and_the_only_blank_search_provider_when_on() {
         use dupin_core::{Effect, Session};
 
-        let mut config = Config::default();
+        let mut blank = Session::new(
+            History::default(),
+            configured(&Config::default()).unwrap().registry,
+        )
+        .unwrap();
+        assert!(blank.refresh().is_empty());
+
+        let mut config = Config {
+            show_recent: true,
+            ..Config::default()
+        };
         let mut session = Session::new(History::default(), configured(&config).unwrap().registry).unwrap();
         assert!(matches!(
             session.refresh().as_slice(),

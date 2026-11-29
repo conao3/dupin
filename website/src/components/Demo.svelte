@@ -22,7 +22,7 @@
 			recording: {
 				src: '/docs/images/home/files-dark.mp4',
 				poster: '/docs/images/home/files-dark-poster.webp',
-				label: 'Recent items lists the Reports folder; Tab browses into it and the arrows move through its files.',
+				label: 'With recent items on, the Reports folder is listed before you type; Tab browses into it and the arrows move through its files.',
 			},
 		},
 		{

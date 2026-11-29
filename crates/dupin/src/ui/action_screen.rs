@@ -8,18 +8,18 @@ use super::{ICON_SIZE, Ui};
 pub const SEND_TO: &str = "Send to…";
 
 /// Leave out the actions whose condition doesn't hold now: an app's that need it running, by
-/// `running`, or pinned or not, by `pinned`. They are checked as the action screen opens, never
-/// as rows are built.
+/// `running`, or pinned or not, by `pinned`, which is `None` while pins show nowhere. They are
+/// checked as the action screen opens, never as rows are built.
 fn offered(
     actions: &mut Vec<ItemAction>,
     running: impl Fn(&std::path::Path) -> bool,
-    pinned: impl Fn(&std::path::Path) -> bool,
+    pinned: Option<impl Fn(&std::path::Path) -> bool>,
 ) {
     actions.retain(|action| match action.condition() {
         None => true,
         Some(dupin_core::Condition::Running(path)) => running(path),
-        Some(dupin_core::Condition::Pinned(path)) => pinned(path),
-        Some(dupin_core::Condition::Unpinned(path)) => !pinned(path),
+        Some(dupin_core::Condition::Pinned(path)) => pinned.as_ref().is_some_and(|pinned| pinned(path)),
+        Some(dupin_core::Condition::Unpinned(path)) => pinned.as_ref().is_some_and(|pinned| !pinned(path)),
     });
 }
 
@@ -238,7 +238,8 @@ impl Ui {
                         path,
                     )
                 },
-                |path| pinned.iter().any(|pin| pin == path),
+                self.pins_shown
+                    .then_some(|path: &std::path::Path| pinned.iter().any(|pin| pin == path)),
             );
         }
         if let Some(screen) = ActionScreen::new(id, item, confirmation) {
@@ -656,15 +657,19 @@ mod action_screen_tests {
         };
         let ids = |actions: Vec<ItemAction>| actions.into_iter().map(|action| action.id).collect::<Vec<_>>();
         let mut running = actions();
-        offered(&mut running, |path| path == safari, |_| false);
+        offered(
+            &mut running,
+            |path| path == safari,
+            Some(|_: &std::path::Path| false),
+        );
         assert_eq!(ids(running), ["open", "hide"]);
         let mut quit = actions();
-        offered(&mut quit, |_| false, |_| false);
+        offered(&mut quit, |_| false, Some(|_: &std::path::Path| false));
         assert_eq!(ids(quit), ["open"]);
     }
 
     #[test]
-    fn an_app_offers_pin_or_unpin_by_whether_it_is_pinned() {
+    fn an_app_offers_pin_or_unpin_by_whether_it_is_pinned_only_while_pins_show() {
         use dupin_core::{Action, Condition, ItemAction};
         let safari = PathBuf::from("/Applications/Safari.app");
         let actions = || {
@@ -677,11 +682,18 @@ mod action_screen_tests {
         };
         let ids = |actions: Vec<ItemAction>| actions.into_iter().map(|action| action.id).collect::<Vec<_>>();
         let mut pinned = actions();
-        offered(&mut pinned, |_| false, |path| path == safari);
+        offered(
+            &mut pinned,
+            |_| false,
+            Some(|path: &std::path::Path| path == safari),
+        );
         assert_eq!(ids(pinned), ["unpin"]);
         let mut unpinned = actions();
-        offered(&mut unpinned, |_| false, |_| false);
+        offered(&mut unpinned, |_| false, Some(|_: &std::path::Path| false));
         assert_eq!(ids(unpinned), ["pin"]);
+        let mut hidden = actions();
+        offered(&mut hidden, |_| false, None::<fn(&std::path::Path) -> bool>);
+        assert!(hidden.is_empty());
     }
 
     #[test]

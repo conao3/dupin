@@ -583,25 +583,28 @@ order = ["reveal"]
                 .collect();
             (providers, configured.notice)
         };
-        let (before, notice) = defaults("");
+        let (before, notice) = defaults("show_recent = true");
         assert_eq!(notice, None);
-        let (after, notice) =
-            defaults("[advanced.commands.default]\nappend_sources = [\"files.contents\", \"files\"]");
+        let (after, notice) = defaults(
+            "show_recent = true\n[advanced.commands.default]\nappend_sources = [\"files.contents\", \"files\"]",
+        );
         assert_eq!(notice, None);
         assert_eq!(after[..before.len()], before[..]);
         assert_eq!(after[before.len()..], ["files.contents", "files.names"]);
-        let (shown, _) = defaults("[advanced.commands.default]\nappend_sources = [\"recent\"]");
+        let (shown, notice) =
+            defaults("show_recent = true\n[advanced.commands.default]\nappend_sources = [\"recent\"]");
+        assert_eq!(notice, None);
         assert_eq!(shown, before, "recent items are already part of the main search");
-        let (around, _) = defaults(
-            "[advanced.commands.default]\nappend_sources = [\"files.contents\", \"recent\", \"files\"]",
+        let (around, notice) = defaults(
+            "show_recent = true\n[advanced.commands.default]\nappend_sources = [\"files.contents\", \"recent\", \"files\"]",
         );
+        assert_eq!(notice, None);
         assert_eq!(
             around[before.len()..],
             ["files.contents", "files.names"],
             "a source the main search already has leaves the order alone"
         );
-        let (off, notice) =
-            defaults("show_recent = false\n[advanced.commands.default]\nappend_sources = [\"recent\"]");
+        let (off, notice) = defaults("[advanced.commands.default]\nappend_sources = [\"recent\"]");
         assert!(!off.iter().any(|id| id == "recent.items"));
         assert!(notice.unwrap().contains("names `recent`, whose feature is off"));
     }

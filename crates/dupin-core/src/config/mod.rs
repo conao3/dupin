@@ -115,7 +115,7 @@ impl Default for Config {
             hotkey: hotkeys::DEFAULT_HOTKEY.into(),
             selection_hotkey: String::new(),
             bindings: BTreeMap::new(),
-            show_recent: true,
+            show_recent: false,
             pinned_apps: Vec::new(),
             file_limit: files::DEFAULT_LIMIT,
             file_demotions: files::default_demotions(),
@@ -201,9 +201,9 @@ mod tests {
 
     #[test]
     fn a_retired_key_loads_and_is_never_written() {
-        let config = Config::parse("window_management = true\nshow_recent = false").unwrap();
-        assert!(!config.show_recent);
-        assert_eq!(config, Config::parse("show_recent = false").unwrap());
+        let config = Config::parse("window_management = true\nshow_recent = true").unwrap();
+        assert!(config.show_recent);
+        assert_eq!(config, Config::parse("show_recent = true").unwrap());
         assert!(!toml::to_string(&config).unwrap().contains("window_management"));
     }
 

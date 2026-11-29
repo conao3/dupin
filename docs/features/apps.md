@@ -19,14 +19,14 @@ Show the panel and type part of an app's name.
 
 ## What you can do
 
-| Key / action                                 | What it does                                                                                                   |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| <kbd>↩</kbd>                                 | Open the app                                                                                                   |
-| <kbd>⌘↩</kbd>                                | Reveal it in Finder                                                                                            |
-| <kbd>⌘Y</kbd>                                | Preview it with Quick Look                                                                                     |
-| <kbd>→</kbd>, <kbd>⌘K</kbd> or <kbd>⌃K</kbd> | Show its actions: Open, Reveal in Finder, Quick Look, Pin to Recent Items or Unpin from Recent Items, Send to… |
+| Key / action                                 | What it does                                                                                                                          |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| <kbd>↩</kbd>                                 | Open the app                                                                                                                          |
+| <kbd>⌘↩</kbd>                                | Reveal it in Finder                                                                                                                   |
+| <kbd>⌘Y</kbd>                                | Preview it with Quick Look                                                                                                            |
+| <kbd>→</kbd>, <kbd>⌘K</kbd> or <kbd>⌃K</kbd> | Show its actions: Open, Reveal in Finder, Quick Look, Pin to Recent Items or Unpin from Recent Items (with recent items on), Send to… |
 
-Pinned apps lead the [recent items](./recent-items.md) shown before you type. With `show_recent = false` there is no such list, so pins don't show. They are saved in `pinned_apps` in `config.toml` and stay on this Mac. Typing a search keeps the normal match and usage ranking.
+Pinned apps lead the [recent items](./recent-items.md) shown before you type. Recent items are off by default, and while they are off no app offers a pin, since there is nowhere to show it. Pins are saved in `pinned_apps` in `config.toml` and stay on this Mac. Typing a search keeps the normal match and usage ranking.
 
 With [Running Apps](./running-apps.md) on, the actions of an app that runs add **Hide**, **Quit** and **Force Quit…**.
 

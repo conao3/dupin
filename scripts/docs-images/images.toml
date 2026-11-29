@@ -8,7 +8,8 @@
 # that window, `width` points wide, instead of the panel.
 #
 # Spotlight indexes nothing in the scratch home, and on some Macs not even a fresh disk image, so
-# no image shows a Spotlight search; the files scenarios start from Recent items instead.
+# no image shows a Spotlight search; the files scenarios start from Recent items instead, which
+# they turn on with `config = "scripts/docs-images/recent.toml"`, since it is off by default.
 
 # What the scratch home opened before, the first most often and most recently.
 recent = [
@@ -65,16 +66,19 @@ scenario = "scripts/headless/keywords-ca.json"
 page = "recent-items"
 name = "recent"
 scenario = "scripts/docs-images/recent-items.json"
+config = "scripts/docs-images/recent.toml"
 
 [[images]]
 page = "file-actions"
 name = "actions"
 scenario = "scripts/docs-images/file-actions.json"
+config = "scripts/docs-images/recent.toml"
 
 [[images]]
 page = "folder-browsing"
 name = "browse"
 scenario = "scripts/docs-images/folder-browsing.json"
+config = "scripts/docs-images/recent.toml"
 
 [[images]]
 page = "web-searches"
@@ -259,8 +263,8 @@ scenario = "scripts/headless/running-apps-actions.json"
 # `backdrop` in its place, and the website says so.
 #
 # A clip never types into a Spotlight search (Files after Space, or `in`): Spotlight answers
-# from this Mac's index, whatever the scratch home holds. Files clips start from Recent items and
-# folder browsing, which read only the scratch home.
+# from this Mac's index, whatever the scratch home holds. Files clips start from Recent items, turned
+# on by their `config`, and folder browsing, which read only the scratch home.
 
 [[clips]]
 page = "tutorial"
@@ -270,6 +274,7 @@ steps = [{ type = "maps" }, { key = "k", cmd = true }]
 [[clips]]
 page = "tutorial"
 name = "files"
+config = "scripts/docs-images/recent.toml"
 steps = [{ wait = 1.2 }, { key = "tab" }, { type = "ann" }]
 
 [[clips]]
@@ -375,11 +380,13 @@ steps = [
 [[clips]]
 page = "recent-items"
 name = "clip"
+config = "scripts/docs-images/recent.toml"
 steps = [{ wait = 1.2 }, { key = "down" }, { key = "down" }, { key = "down" }]
 
 [[clips]]
 page = "folder-browsing"
 name = "clip"
+config = "scripts/docs-images/recent.toml"
 steps = [
 	{ wait = 1.2 },
 	{ key = "tab" },
@@ -392,6 +399,7 @@ steps = [
 [[clips]]
 page = "file-actions"
 name = "clip"
+config = "scripts/docs-images/recent.toml"
 steps = [
 	{ wait = 1.2 },
 	{ key = "down" },
@@ -482,7 +490,8 @@ steps = [
 	{ type = "e" },
 ]
 
-# The home page's tabs, each one use of Dupin over Liquid Glass, as it opens by default.
+# The home page's tabs, each one use of Dupin over Liquid Glass, as it opens by default, except
+# that Files turns on Recent items to start from them.
 
 [[clips]]
 page = "home"
@@ -497,6 +506,7 @@ steps = [{ type = "maps" }, { wait = 0.4 }, { key = "k", cmd = true }, { key = "
 [[clips]]
 page = "home"
 name = "files"
+config = "scripts/docs-images/recent.toml"
 glass = true
 backdrop = "flow"
 themes = ["dark"]

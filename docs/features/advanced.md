@@ -126,7 +126,7 @@ A browsed folder keeps its folders first under either sorter.
 <details>
 <summary>What can't be appended</summary>
 
-`apps` is the main search's own source and `folder` lists only a folder being browsed, so neither can be appended. A source whose feature is off, such as `recent` with `show_recent = false`, is left out with a notice. Extensions aren't sources here: a package's catalogue joins the main search only when its manifest asks to (`defaultSearch`).
+`apps` is the main search's own source and `folder` lists only a folder being browsed, so neither can be appended. A source whose feature is off, such as `recent` while recent items are off, as they are by default, is left out with a notice. Extensions aren't sources here: a package's catalogue joins the main search only when its manifest asks to (`defaultSearch`).
 
 </details>
 
@@ -203,7 +203,7 @@ The IDs are stable: they name the same action in every release.
 | `app`  | `pin`        | Pin to Recent Items                        |
 | `app`  | `unpin`      | Unpin from Recent Items                    |
 
-A file row lists them in this order by default. `rename` to `compress` appear only on a name that is valid UTF-8, and `browse` only on a folder; naming one a row lacks changes nothing on that row.
+A file row lists them in this order by default. `rename` to `compress` appear only on a name that is valid UTF-8, `browse` only on a folder, and `pin` and `unpin` only while [recent items](./recent-items.md) are on; naming one a row lacks changes nothing on that row.
 
 </details>
 

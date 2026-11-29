@@ -15,7 +15,7 @@ Press ⌘Space, type a few letters of an app's name and press ↩.
 
 ## Find a file
 
-With nothing typed, the panel lists what you opened recently. Tab on a folder lists what is in it, and typing filters it.
+With nothing typed, the panel is empty. Turn on Settings → Search → **Show recent items** and it lists what you opened recently instead ([Recent items](./features/recent-items.md)). Tab on a folder lists what is in it, and typing filters it.
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="images/tutorial/files-dark.webp" />

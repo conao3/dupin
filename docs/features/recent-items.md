@@ -1,10 +1,10 @@
 # Recent items
 
-Before you type, Dupin lists the apps and files you use most.
+With recent items on, Dupin lists the apps and files you use most before you type. They are off by default, so the panel stays empty until you type, as in Alfred.
 
 ## Open it
 
-Show the panel with an empty query.
+Turn on Settings → Search → **Show recent items** (`show_recent = true`), then show the panel with an empty query.
 
 ## What you see
 
@@ -27,9 +27,9 @@ These rows have the regular app and [file actions](./file-actions.md); see [Keys
 ## Configuration
 
 ```toml
-show_recent = true # show recently and frequently used apps and files before typing
+show_recent = true # show recently and frequently used apps and files before typing; off by default
 ```
 
-| Key           | Default | Meaning                                                                                |
-| ------------- | ------- | -------------------------------------------------------------------------------------- |
-| `show_recent` | `true`  | `false` keeps the panel empty before typing. Settings → Search → **Show recent items** |
+| Key           | Default | Meaning                                                                                                           |
+| ------------- | ------- | ----------------------------------------------------------------------------------------------------------------- |
+| `show_recent` | `false` | `true` lists recent items before typing; `false` keeps the panel empty. Settings → Search → **Show recent items** |
