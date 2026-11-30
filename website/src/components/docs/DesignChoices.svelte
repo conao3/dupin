@@ -17,8 +17,8 @@
 		},
 		{
 			id: 'extensions',
-			title: 'Grows by extensions',
-			text: 'What falls outside a launcher’s job can be an extension, not part of the core.',
+			title: 'Extensions agents can write',
+			text: 'What falls outside a launcher’s job is an extension that you or an agent can write, not part of the core.',
 		},
 	] as const;
 </script>

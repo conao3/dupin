@@ -10,6 +10,11 @@ It owes its shape to LaunchBar, Quicksilver, Alfred, Spotlight and Raycast, and 
 
 <DesignChoices>
 
+- **A doorway, not a replacement.** The launcher gets you to your desktop; the desktop is where work happens.
+- **The panel is transient.** It appears, you act, it vanishes. Windows keep what you want to keep.
+- **Same keys everywhere.** What you learn once works in every search and every extension.
+- **Extensions agents can write.** What falls outside a launcher's job is an extension that you or an agent can write, not part of the core.
+
 </DesignChoices>
 
 ## Back to basics
@@ -51,13 +56,15 @@ Hotkey, a few letters, ↩, gone.
 
 ## The panel is transient
 
-The panel starts the work and a window keeps it: a [snapshot](./features/snapshots.md) opens on its own page in Settings to read later, and a script's output in the [Script Output window](./features/scripts.md#output-and-cancellation).
+The panel starts the work and a window keeps it: a [snapshot](./features/snapshots.md) you save with <kbd>⇧⌘S</kbd> waits in Dupin's own window, on the Snapshots page beside its settings, to read later, and a script's output streams to the [Script Output window](./features/scripts.md#output-and-cancellation).
+
+There are two kinds of speed. One is how fast you start something, which is the launcher's job. The other is how efficiently you finish the whole task: interrupting it, coming back to it, working on several things at once. That is what desktop windows are for. They hold your work in place, show several things at once, let you pause and return, and keep contexts apart. A panel that appears and vanishes can't do that, so Dupin doesn't try: it gets you started, then hands off. The panel suits quick, one-shot results: look something up, act, done.
 
 <div class="doc-pair">
 
 <PanelHandoff>
 
-The panel starts the work and a window keeps it: a result goes to the Snapshots page in Settings, a script's output to the Script Output window.
+The panel starts the work and a window keeps it: a saved result waits on the Snapshots page of Dupin's window, a script's output in the Script Output window.
 
 </PanelHandoff>
 
@@ -67,13 +74,6 @@ The panel starts the work and a window keeps it: a result goes to the Snapshots 
 </picture>
 
 </div>
-
-<details>
-<summary>Two kinds of speed</summary>
-
-One is how fast you start something, which is the launcher's job. The other is how efficiently you finish the whole task: interrupting it, coming back to it, working on several things at once. That is what desktop windows are for. They hold your work in place, show several things at once, let you pause and return, and keep contexts apart. A panel that appears and vanishes can't do that, so Dupin doesn't try: it gets you started, then hands off. The panel suits quick, one-shot results: look something up, act, done.
-
-</details>
 
 ## Same keys everywhere
 
