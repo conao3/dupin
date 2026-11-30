@@ -78,6 +78,12 @@ Both take `--repo <owner>/<name>`, which defaults to the repository of the git r
 
 Commit subjects and pull request titles are [Conventional Commits](https://www.conventionalcommits.org/): `<type>(<scope>): <description>` or `<type>: <description>`, with an optional `!` before the colon for a breaking change. The type is one of `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style` and `test`, and a scope is lowercase letters, digits and hyphens. Pull requests are squash-merged, so the title becomes the commit on `main`. `scripts/commit-title.nu` holds both to this: the `commit-msg` hook checks each commit's subject, skipping the ones Git writes itself for a merge, a revert or an autosquash, and the PR title workflow checks the title whenever a pull request opens, its title changes or it gets new commits.
 
+### Verifying before a pull request
+
+Before opening a pull request that could change the app (see the `changes` job in `.github/workflows/ci.yml`), run the change on a [Testbox](#remote-development-with-testbox) and put a video of it working in the pull request body. Prose-only changes are exempt. Passing unit tests, clippy or CI does not replace this. The [verify-on-testbox skill](../.agents/skills/verify-on-testbox/SKILL.md) has the steps.
+
+E2E is the evidence that counts. Extend it first, and add a unit test only for what E2E can't reach or pin down, never to repeat what it already shows.
+
 ## Remote development with Testbox
 
 The development shell includes Blacksmith CLI 0.5.3. The manually dispatched
@@ -100,16 +106,22 @@ from the root of the worktree you want to test:
 
 ```sh
 blacksmith auth status
-blacksmith --org <account> testbox warmup .github/workflows/testbox-dev.yml \
+blacksmith --org dupinapp testbox warmup .github/workflows/testbox-dev.yml \
   --ref <pushed-branch> --job dev --idle-timeout 15
-blacksmith --org <account> testbox run --id <id> \
-  "nix develop --command cargo clippy --workspace --all-targets --config 'build.warnings=\"deny\"'"
-blacksmith --org <account> testbox run --id <id> \
-  'nix develop --command cargo test --workspace'
-blacksmith --org <account> testbox stop --id <id>
+tmux='~/.nix-profile/bin/tmux -S /tmp/testbox.sock run-shell -c $PWD'
+blacksmith --org dupinapp testbox run --id <id> \
+  "$tmux 'nix develop --command cargo clippy --workspace --all-targets -- -D warnings'"
+blacksmith --org dupinapp testbox run --id <id> \
+  "$tmux 'nix develop --command cargo test --workspace'"
+blacksmith --org dupinapp testbox stop --id <id>
 ```
 
-Use the Blacksmith account connected to this repository. Each agent or worktree
+Commands arrive over SSH without Nix on `PATH` or the screen recording grant the runner
+image gives the job. `run-shell` runs them in a tmux server the job started, with the job's
+environment and grants, and returns their exit status.
+
+The CLI finds the repository from `origin`, which must name `dupinapp/dupin`; with the old
+`x-ryoppippi/dupin` URL, warmup is refused. Each agent or worktree
 gets its own box and ID. Run commands from the worktree root: the CLI mirrors
 that directory with `rsync --delete`, including tracked and untracked files
 that Git does not ignore. Ignored build directories stay on the runner. Check
@@ -121,13 +133,12 @@ not added to the remote Git index, so a Git flake build can omit them. Cargo
 reads them directly and reuses the box's ignored `target/` between runs. Push
 new Nix inputs before warming a ref that needs them.
 
-The box holds its own configuration and build outputs. Native E2E additionally
-needs agent-desktop and the disposable runner's accessibility, automation and
-screen recording grants; this workflow does not configure or verify those.
+The box holds its own configuration and build outputs. `just e2e` works there through
+`run-shell`: the workflow installs agent-desktop and ffmpeg, and `just e2e` checks the grants
+first and stops if one is missing.
 
 Stop a box when finished; the idle timeout is a fallback and the workflow has a
-four-hour limit. CLI builds and workflow checks do not prove that remote
-authentication, warmup or native E2E succeeded.
+four-hour limit.
 
 ## Dependency builds
 

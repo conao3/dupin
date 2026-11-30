@@ -38,5 +38,14 @@ jobs:
         continue-on-error: true
         run: nix develop --command just warm-tests
 
+      # Commands sent to the box arrive over SSH, without the screen recording grant and Nix
+      # environment this job has. They run inside the job through this tmux server.
+      - name: Start a tmux server in the job's session
+        run: |
+          nix profile install --inputs-from . llm-agents#agent-desktop nixpkgs#tmux nixpkgs#ffmpeg nixpkgs#coreutils nixpkgs#just \
+            --option extra-substituters https://cache.numtide.com \
+            --option extra-trusted-public-keys niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=
+          tmux -S /tmp/testbox.sock new-session -d -s testbox
+
       - uses: useblacksmith/run-testbox@9b976c32aa3bcbffb348889673585a5deee1b2f3 # v2
         if: always()
