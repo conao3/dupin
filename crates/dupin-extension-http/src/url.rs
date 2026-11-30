@@ -163,11 +163,13 @@ impl Url {
         Self::parse(&format!("{}{tail}", self.origin), allow_http)
     }
 
+    #[cfg(test)]
     fn allows_http(&self) -> bool {
-        #[cfg(test)]
-        if self.origin.scheme == Scheme::Http {
-            return true;
-        }
+        self.origin.scheme == Scheme::Http
+    }
+
+    #[cfg(not(test))]
+    fn allows_http(&self) -> bool {
         false
     }
 }

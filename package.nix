@@ -154,8 +154,7 @@ let
   '';
 
   # What every Rust derivation of the workspace shares (the package here, clippy and the
-  # tests in nix/checks.nix). The toolchain is nixpkgs' own, which matches the version
-  # Rune's rust-toolchain.toml pins.
+  # tests in nix/checks.nix).
   commonArgs = {
     pname = "dupin";
     inherit version src cargoDeps;

@@ -31,7 +31,7 @@ jobs:
       - uses: ./.github/actions/setup-nix-cache
         with:
           cache-scope: autofix
-      - run: nix profile install --inputs-from . nixpkgs#just nixpkgs#nushell nixpkgs#cargo
+      - run: nix profile install --inputs-from . nixpkgs#just nixpkgs#nushell .#rust-toolchain
 
       # Apart from nix fmt below, so a formatter that no longer builds for Linux fails the job
       # instead of hiding behind its continue-on-error.

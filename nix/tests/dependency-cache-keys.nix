@@ -2,6 +2,7 @@
 # store path, including ones buildPackage creates when given no cargoArtifacts.
 {
   pkgs,
+  rustToolchain,
   crane,
   native,
   cargo-hawk,
@@ -13,6 +14,7 @@ let
     (import ../cargo-artifacts.nix {
       inherit
         pkgs
+        rustToolchain
         crane
         cargo-hawk
         rolldown

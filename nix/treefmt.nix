@@ -11,6 +11,7 @@ let
         statix.enable = true;
         rustfmt = {
           enable = true;
+          package = import ./rust-toolchain.nix { rust-bin = inputs.rust-overlay.lib.mkRustBin { } pkgs; };
           edition = "2024";
         };
         typos = {

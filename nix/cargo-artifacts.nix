@@ -1,5 +1,6 @@
 {
   pkgs,
+  rustToolchain,
   crane,
   native,
   rolldown,
@@ -19,12 +20,12 @@ let
       # stay 0.0.0 (see Cargo.toml). buildPackage calls this too when given no cargoArtifacts.
       buildDepsOnly = args: prev.buildDepsOnly (args // { version = "0.0.0"; });
       cargo = pkgs.buildPackages.cargo-auditable-cargo-wrapper.override {
-        cargo = pkgs.rustPlatform.rust.cargo;
+        cargo = rustToolchain;
         inherit (pkgs) cargo-auditable;
       };
-      rustc = pkgs.rustPlatform.rust.rustc;
-      inherit (pkgs) clippy;
-      inherit (pkgs) rustfmt;
+      rustc = rustToolchain;
+      clippy = rustToolchain;
+      rustfmt = rustToolchain;
     }
   );
   # Match cargoSetupHook's target defaults so cached and baseline code generation agree.
@@ -77,7 +78,7 @@ let
   debugArgs = baseArgs // {
     CARGO_PROFILE = "dev";
     cargoExtraArgs = "--offline --locked --workspace";
-    nativeBuildInputs = [ pkgs.clippy ];
+    nativeBuildInputs = [ ];
   };
   latencyArgs = baseArgs // {
     pname = "dupin-latency";

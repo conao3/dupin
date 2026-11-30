@@ -1,15 +1,31 @@
 { inputs, ... }:
 {
+  # The autofix.ci workflow relocks Cargo.lock on a Linux runner.
+  flake.packages.x86_64-linux.rust-toolchain = import ./rust-toolchain.nix {
+    rust-bin = inputs.rust-overlay.lib.mkRustBin { } inputs.nixpkgs.legacyPackages.x86_64-linux;
+  };
+
   perSystem =
-    { config, pkgs, ... }:
+    {
+      config,
+      pkgs,
+      rustToolchain,
+      ...
+    }:
     let
       native = pkgs.callPackage ../package.nix {
-        cargoVendorDir = import ./cargo-vendor.nix { craneLib = inputs.crane.mkLib pkgs; };
+        rustPlatform = pkgs.makeRustPlatform {
+          cargo = rustToolchain;
+          rustc = rustToolchain;
+        };
+        cargoVendorDir = import ./cargo-vendor.nix {
+          craneLib = (inputs.crane.mkLib pkgs).overrideToolchain rustToolchain;
+        };
       };
       rolldown = pkgs.callPackage ./rolldown.nix { };
       changelogithub = pkgs.callPackage ./changelogithub { };
       dupin = import ./cargo-artifacts.nix {
-        inherit pkgs;
+        inherit pkgs rustToolchain;
         inherit (inputs) crane;
         inherit native rolldown;
         inherit (config.packages) cargo-hawk;
@@ -31,6 +47,9 @@
           '';
     in
     {
+      _module.args.rustToolchain = import ./rust-toolchain.nix {
+        rust-bin = inputs.rust-overlay.lib.mkRustBin { } pkgs;
+      };
       packages = {
         inherit
           dupin
@@ -39,6 +58,7 @@
           changelogithub
           rolldown
           ;
+        rust-toolchain = rustToolchain;
         dupin-latency = dupin.latencyBinary;
         dupin-search-quality = dupin.searchQualityBinary;
         # What scripts/package-app.nu signs: the one build that can send the usage ping.
