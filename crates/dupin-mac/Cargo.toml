@@ -92,6 +92,20 @@ objc2-event-kit = { version = "0.3", default-features = false, features = [
 	"EKObject",
 	"EKTypes",
 ] }
+objc2-core-bluetooth = { version = "0.3", default-features = false, features = [
+	"std",
+	"CBCentralManager",
+	"CBManager",
+] }
+objc2-io-bluetooth = { version = "0.3", default-features = false, features = [
+	"std",
+	"objc2",
+	"objc2-foundation",
+	"Bluetooth",
+	"BluetoothAssignedNumbers",
+	"IOBluetoothDevice",
+	"IOBluetoothObject",
+] }
 objc2-service-management = { workspace = true, features = [
 	"objc2",
 	"objc2-foundation",
@@ -100,11 +114,14 @@ objc2-service-management = { workspace = true, features = [
 
 objc2-core-foundation = { workspace = true, features = [
 	"std",
+	"block2",
 	"CFArray",
 	"CFData",
+	"CFDate",
 	"CFDictionary",
 	"CFNumber",
 	"CFPreferences",
+	"CFRunLoop",
 	"CFString",
 	"CFURL",
 ] }

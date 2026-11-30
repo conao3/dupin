@@ -28,6 +28,8 @@
 	<true/>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Dupin needs Bluetooth to list and connect your paired devices when an extension you allowed asks.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Dupin needs to read your calendars to find events when you use Calendar search.</string>
 	<key>NSAppleEventsUsageDescription</key>

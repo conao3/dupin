@@ -48,6 +48,8 @@ fn scope_keys_round_trip_through_their_written_form() {
         "context:document",
         "apps:read",
         "apps:control",
+        "bluetooth:read",
+        "bluetooth:connect",
     ] {
         assert_eq!(key(written).to_string(), written);
     }
@@ -62,6 +64,9 @@ fn scope_keys_round_trip_through_their_written_form() {
         "context:Frontmost",
         "apps",
         "apps:quit",
+        "bluetooth",
+        "bluetooth:pair",
+        "bluetooth:Read",
         "windows",
         "network",
         "storage:x",
@@ -248,6 +253,40 @@ fn apps_scopes_need_no_macos_access_and_only_control_needs_an_activation() {
     );
     assert!(!Request::Apps(AppsAccess::Read).needs_activation(&scope(AppsAccess::Read)));
     assert!(Request::Apps(AppsAccess::Control).needs_activation(&scope(AppsAccess::Control)));
+}
+
+#[test]
+fn bluetooth_scopes_need_bluetooth_access_and_only_connect_needs_an_activation() {
+    let bluetooth = caps(json!({ "bluetooth": ["read", "connect"] }));
+    let described: Vec<_> = bluetooth
+        .scopes()
+        .map(|scope| (scope.key().to_string(), scope.to_string(), scope.os_permission()))
+        .collect();
+    assert_eq!(
+        described,
+        [
+            (
+                "bluetooth:read".to_string(),
+                "see your paired Bluetooth devices and whether each is connected".to_string(),
+                Some(OsPermission::Bluetooth)
+            ),
+            (
+                "bluetooth:connect".to_string(),
+                "connect and disconnect your paired Bluetooth devices".to_string(),
+                Some(OsPermission::Bluetooth)
+            ),
+        ]
+    );
+    assert_eq!(OsPermission::Bluetooth.name(), "Bluetooth");
+    assert!(OsPermission::ALL.contains(&OsPermission::Bluetooth));
+    let scope = |access| Scope::Bluetooth { access };
+    assert!(
+        !scope(BluetoothAccess::Read).covers(&scope(BluetoothAccess::Connect)),
+        "seeing the devices never lets a package connect one"
+    );
+    assert!(!scope(BluetoothAccess::Connect).covers(&scope(BluetoothAccess::Read)));
+    assert!(!Request::Bluetooth(BluetoothAccess::Read).needs_activation(&scope(BluetoothAccess::Read)));
+    assert!(Request::Bluetooth(BluetoothAccess::Connect).needs_activation(&scope(BluetoothAccess::Connect)));
 }
 
 #[test]

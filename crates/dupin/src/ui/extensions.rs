@@ -795,6 +795,10 @@ impl Ui {
                         crate::extensions::access::request_accessibility();
                         Ok(String::new())
                     }
+                    Some(dupin_extension_bridge::OsPermission::Bluetooth) => {
+                        crate::extensions::access::request_bluetooth();
+                        Ok(String::new())
+                    }
                     None => Ok(String::new()),
                 }
             }

@@ -11,8 +11,9 @@ use super::controls::{card, note, setting};
 use crate::features::{Capability, PermissionUse, permission_uses};
 use crate::icons;
 
-const ROW_ORDER: [Permission; 3] = [
+const ROW_ORDER: [Permission; 4] = [
     Permission::Accessibility,
+    Permission::Bluetooth,
     Permission::Calendars,
     Permission::Pasteboard,
 ];
@@ -48,6 +49,7 @@ pub(super) fn read(calendar: &CalendarAccess) -> Vec<PermissionStatus> {
                 Permission::Accessibility | Permission::Pasteboard => {
                     PermissionStatus::Access(permission.status())
                 }
+                Permission::Bluetooth => dupin_mac::bluetooth::status(),
                 Permission::Calendars => calendar.status(),
             }
         })
@@ -57,6 +59,7 @@ pub(super) fn read(calendar: &CalendarAccess) -> Vec<PermissionStatus> {
 fn glyph(permission: Permission) -> &'static Icon {
     match permission {
         Permission::Accessibility => &icons::ACCESSIBILITY,
+        Permission::Bluetooth => &icons::BLUETOOTH,
         Permission::Calendars => &icons::CALENDAR,
         Permission::Pasteboard => &icons::CLIPBOARD,
     }
@@ -105,6 +108,7 @@ fn request_access(calendar: &CalendarAccess, capability: Capability) {
                 std::thread::spawn(dupin_mac::clipboard::request_access);
             }
         }
+        Capability::Permission(Permission::Bluetooth) => dupin_mac::bluetooth::request_access(),
         Capability::PostEvent => {
             if !dupin_mac::paste::allowed() {
                 dupin_mac::paste::request_once();
@@ -174,6 +178,7 @@ fn entry_row(s: &Prefs, k: &Kit, index: usize, permission: Permission, status: P
             }
             Permission::Calendars => detail = "Turn on Calendar search in Search to use it.".into(),
             Permission::Pasteboard => detail = "Turn on Clipboard history in Search to use it.".into(),
+            Permission::Bluetooth => detail = "Turn on the extensions folder in Extensions to use it.".into(),
         }
     }
     let extensions = s.extension_consumers(permission);
@@ -300,6 +305,10 @@ mod tests {
                         "selected-text search",
                         "snippet pasting",
                     ],
+                ),
+                (
+                    Permission::Bluetooth,
+                    vec!["extensions that use Bluetooth devices"],
                 ),
                 (
                     Permission::Calendars,

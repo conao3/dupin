@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use dupin_extension_http as http;
-use dupin_host_services::{apps, calendar, exec, windows};
+use dupin_host_services::{apps, bluetooth, calendar, exec, windows};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -227,6 +227,20 @@ pub trait Apps: Send + Sync {
     fn quit(&self, target: &apps::Target, force: bool) -> Result<Value, Failure>;
 }
 
+pub trait Bluetooth: Send + Sync {
+    /// The paired devices, as a JSON array.
+    fn devices(&self) -> Result<Value, Failure>;
+    /// Connects the paired device at `address`, or with `connect` false disconnects it: what it
+    /// did, or `null` when no paired device has that address. `proceed` is asked just before the
+    /// device is changed, and its error leaves the device as it was.
+    fn set_connected(
+        &self,
+        address: &bluetooth::Address,
+        connect: bool,
+        proceed: &mut dyn FnMut() -> Result<(), Failure>,
+    ) -> Result<Value, Failure>;
+}
+
 /// What a host service is missing, such as one a headless run has no use for.
 pub struct Unavailable(pub &'static str);
 
@@ -355,6 +369,20 @@ impl Apps for Unavailable {
     }
 }
 
+impl Bluetooth for Unavailable {
+    fn devices(&self) -> Result<Value, Failure> {
+        Err(self.failure())
+    }
+    fn set_connected(
+        &self,
+        _address: &bluetooth::Address,
+        _connect: bool,
+        _proceed: &mut dyn FnMut() -> Result<(), Failure>,
+    ) -> Result<Value, Failure> {
+        Err(self.failure())
+    }
+}
+
 impl From<dupin_host_services::ServiceError> for Failure {
     fn from(error: dupin_host_services::ServiceError) -> Self {
         Failure {
@@ -377,6 +405,7 @@ pub struct Services {
     pub windows: Box<dyn Windows>,
     pub context: Box<dyn Context>,
     pub apps: Box<dyn Apps>,
+    pub bluetooth: Box<dyn Bluetooth>,
 }
 
 impl Services {
@@ -394,6 +423,7 @@ impl Services {
             windows: Box::new(Unavailable("windows aren't available")),
             context: Box::new(Unavailable("what you were using isn't available")),
             apps: Box::new(Unavailable("the running apps aren't available")),
+            bluetooth: Box::new(Unavailable("Bluetooth devices aren't available")),
         }
     }
 }
@@ -653,6 +683,109 @@ pub(crate) mod fixture {
         }
         fn quit(&self, target: &super::apps::Target, force: bool) -> Result<Value, Failure> {
             Ok(serde_json::to_value(self.0.quit(target, force)).unwrap())
+        }
+    }
+
+    /// Headphones that are paired but not connected, and a keyboard that is connected and
+    /// refuses to disconnect. While `hold` is set, connecting or disconnecting returns only
+    /// once it is sent to or dropped, after the device has changed.
+    pub(crate) struct Bluetooth {
+        service: super::bluetooth::Service<HeldDevices>,
+        pub(crate) hold: Arc<Mutex<Option<mpsc::Receiver<()>>>>,
+        /// Whether each attempt that reached a device connects it.
+        pub(crate) attempts: Arc<Mutex<Vec<bool>>>,
+        /// The requests that reached the service, past the bridge's checks.
+        pub(crate) requests: AtomicUsize,
+    }
+
+    struct HeldDevices {
+        devices: super::bluetooth::Fixture,
+        hold: Arc<Mutex<Option<mpsc::Receiver<()>>>>,
+        attempts: Arc<Mutex<Vec<bool>>>,
+    }
+
+    impl super::bluetooth::Bluetooth for HeldDevices {
+        fn access(&self) -> dupin_broker::OsAccess {
+            self.devices.access()
+        }
+        fn paired(&self) -> Vec<super::bluetooth::Device> {
+            self.devices.paired()
+        }
+        fn set_connected(
+            &self,
+            address: &super::bluetooth::Address,
+            connect: bool,
+            proceed: &mut dyn FnMut() -> bool,
+        ) {
+            let mut asked = false;
+            self.devices.set_connected(address, connect, &mut || {
+                asked = proceed();
+                asked
+            });
+            if !asked {
+                return;
+            }
+            self.attempts.lock().unwrap().push(connect);
+            if let Some(hold) = &*self.hold.lock().unwrap() {
+                let _ = hold.recv();
+            }
+        }
+    }
+
+    impl Default for Bluetooth {
+        fn default() -> Self {
+            let address = |text: &str| super::bluetooth::Address::parse(text).unwrap();
+            let device = |name: &str, text: &str, connected, kind| super::bluetooth::Device {
+                name: name.into(),
+                address: address(text),
+                connected,
+                kind,
+            };
+            let devices = super::bluetooth::Fixture::new(
+                vec![
+                    device(
+                        "Headphones",
+                        "AA:BB:CC:DD:EE:01",
+                        false,
+                        super::bluetooth::Kind::Headphones,
+                    ),
+                    device(
+                        "Keyboard",
+                        "AA:BB:CC:DD:EE:02",
+                        true,
+                        super::bluetooth::Kind::Keyboard,
+                    ),
+                ],
+                vec![address("AA:BB:CC:DD:EE:02")],
+            );
+            let hold = Arc::default();
+            let attempts = Arc::default();
+            Self {
+                service: super::bluetooth::Service::new(HeldDevices {
+                    devices,
+                    hold: Arc::clone(&hold),
+                    attempts: Arc::clone(&attempts),
+                }),
+                hold,
+                attempts,
+                requests: AtomicUsize::default(),
+            }
+        }
+    }
+
+    impl super::Bluetooth for Arc<Bluetooth> {
+        fn devices(&self) -> Result<Value, Failure> {
+            Ok(serde_json::to_value(self.service.devices()?).unwrap())
+        }
+        fn set_connected(
+            &self,
+            address: &super::bluetooth::Address,
+            connect: bool,
+            proceed: &mut dyn FnMut() -> Result<(), Failure>,
+        ) -> Result<Value, Failure> {
+            self.requests.fetch_add(1, Ordering::Relaxed);
+            let outcome = self.service.set_connected(address, connect, proceed)?;
+            Ok(serde_json::to_value(outcome).unwrap())
         }
     }
 

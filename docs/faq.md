@@ -86,7 +86,7 @@ Yes, through a folder another tool already syncs, such as iCloud Drive, end-to-e
 <details>
 <summary>Which macOS permissions does it ask for, and when?</summary>
 
-Accessibility, Calendars and Paste from Other Apps, only when a feature that needs one is turned on or used. Starting Dupin, opening Settings and reloading never ask ([Permissions](./features/permissions.md)).
+Accessibility, Bluetooth, Calendars and Paste from Other Apps, only when a feature that needs one is turned on or used. Starting Dupin, opening Settings and reloading never ask ([Permissions](./features/permissions.md)).
 
 </details>
 

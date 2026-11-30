@@ -22,6 +22,7 @@ pub enum Permission {
     Calendars,
     /// Pasting from other apps without the system's prompt: the pasteboard access policy.
     Pasteboard,
+    Bluetooth,
 }
 
 /// What macOS reports for a permission.
@@ -47,6 +48,7 @@ impl Permission {
             Permission::Accessibility => "Accessibility",
             Permission::Calendars => "Calendars",
             Permission::Pasteboard => "Paste from Other Apps",
+            Permission::Bluetooth => "Bluetooth",
         }
     }
 
@@ -56,6 +58,7 @@ impl Permission {
             OsPermission::Calendars => Self::Calendars,
             OsPermission::Pasteboard => Self::Pasteboard,
             OsPermission::Accessibility => Self::Accessibility,
+            OsPermission::Bluetooth => Self::Bluetooth,
         }
     }
 
@@ -67,6 +70,7 @@ impl Permission {
             Permission::Accessibility => Access::NotDetermined,
             Permission::Calendars => calendar_access(calendar_authorization().0),
             Permission::Pasteboard => crate::clipboard::policy_access(),
+            Permission::Bluetooth => crate::bluetooth::access(),
         }
     }
 
@@ -77,6 +81,7 @@ impl Permission {
             Permission::Calendars => CALENDARS_SETTINGS_URL,
             // The per-app pasteboard list has no documented anchor.
             Permission::Pasteboard => PRIVACY_SETTINGS_URL,
+            Permission::Bluetooth => crate::bluetooth::SETTINGS_URL,
         }
     }
 
@@ -360,6 +365,7 @@ mod tests {
             (Permission::Accessibility, "Privacy_Accessibility"),
             (Permission::Calendars, "?Privacy_Calendars"),
             (Permission::Pasteboard, "com.apple.preference.security"),
+            (Permission::Bluetooth, "?Privacy_Bluetooth"),
         ] {
             let url = permission.settings_url();
             assert!(url.starts_with("x-apple.systempreferences:com.apple.preference.security"));
@@ -375,6 +381,7 @@ mod tests {
             Permission::of(OsPermission::Accessibility),
             Permission::Accessibility
         );
+        assert_eq!(Permission::of(OsPermission::Bluetooth), Permission::Bluetooth);
         for permission in OsPermission::ALL {
             assert_eq!(Permission::of(permission).name(), permission.name());
         }

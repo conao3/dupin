@@ -130,6 +130,7 @@ line_icon!(
     "accessibility",
     r#"<circle cx="12" cy="4.5" r="1.5"/><path d="M5 8.5l7 1.5 7-1.5M12 10v4.5M12 14.5L9 20M12 14.5l3 5.5"/>"#
 );
+line_icon!(BLUETOOTH, "bluetooth", r#"<path d="M7 7l10 10-5 5V2l5 5L7 17"/>"#);
 line_icon!(
     CALENDAR,
     "calendar",

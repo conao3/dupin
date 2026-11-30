@@ -4,8 +4,8 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::scope::{
-    AppsAccess, ClipboardAccess, ContextAccess, DeclaredPath, FilesAccess, FilesKind, MAX_EXEC_OUTPUT_BYTES,
-    Method, Origin, RowKind, Scope, ScopeKey, ScopeName, WindowsAccess,
+    AppsAccess, BluetoothAccess, ClipboardAccess, ContextAccess, DeclaredPath, FilesAccess, FilesKind,
+    MAX_EXEC_OUTPUT_BYTES, Method, Origin, RowKind, Scope, ScopeKey, ScopeName, WindowsAccess,
 };
 
 const MAX_HTTP: usize = 32;
@@ -56,6 +56,7 @@ impl Capabilities {
                     "windows" => parser.windows(value, &field),
                     "context" => parser.context(value, &field),
                     "apps" => parser.apps(value, &field),
+                    "bluetooth" => parser.bluetooth(value, &field),
                     "rows" => parser.rows(value, &field),
                     "query" => parser.query(value, &field),
                     _ => {
@@ -64,7 +65,7 @@ impl Capabilities {
                             field,
                             format!("`{name}` isn't a capability"),
                             Some(
-                                "Use http, files, exec, storage, clipboard, dictionary, calculator, snippets, calendar, windows, context, apps, rows or query.",
+                                "Use http, files, exec, storage, clipboard, dictionary, calculator, snippets, calendar, windows, context, apps, bluetooth, rows or query.",
                             ),
                         );
                         Vec::new()
@@ -833,6 +834,26 @@ impl Parser {
         .into_iter()
         .flatten()
         .map(|access| Scope::Apps { access })
+        .collect()
+    }
+
+    fn bluetooth(&mut self, value: &Value, field: &str) -> Vec<Scope> {
+        self.set(value, field, |parser, text, field| match text {
+            "read" => Some(BluetoothAccess::Read),
+            "connect" => Some(BluetoothAccess::Connect),
+            _ => {
+                parser.report(
+                    "invalid-value",
+                    field,
+                    format!("`{text}` isn't a bluetooth access"),
+                    Some("Use read or connect."),
+                );
+                None
+            }
+        })
+        .into_iter()
+        .flatten()
+        .map(|access| Scope::Bluetooth { access })
         .collect()
     }
 

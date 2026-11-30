@@ -4,6 +4,7 @@
 pub mod accessibility;
 mod accessibility_window;
 pub mod apps;
+pub mod bluetooth;
 pub mod bundle;
 mod bundle_names;
 mod calendar;

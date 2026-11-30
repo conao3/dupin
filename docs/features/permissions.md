@@ -8,7 +8,7 @@ Open **Settings → Permissions** (<kbd>⌘,</kbd> in the panel). An extension's
 
 ## What you see
 
-- One row each for Accessibility, Calendars and Paste from Other Apps.
+- One row each for Accessibility, Bluetooth, Calendars and Paste from Other Apps. Bluetooth is used only by extensions.
 - Under each, the features and installed extensions that use it, with extensions you haven't allowed marked.
 - Its status, such as **Allowed**, **Not asked yet**, **Denied**, **Restricted** or **Add only**.
 
@@ -68,11 +68,11 @@ macOS grants access to Dupin as a whole, but that never lets an extension use it
 <details>
 <summary>Extensions and macOS access</summary>
 
-An extension that reads calendar events needs Calendars access, one that reads or watches the clipboard needs Dupin allowed to paste from other apps, and one that pastes or reads and moves windows needs Accessibility. Until macOS allows it, the extension's request fails and asks for it with **Request Access**. An extension allowed to see the file you were viewing ([`context:document`](./extension-permissions.md#context)) uses Accessibility only once another feature has it, and never asks for it.
+An extension that reads calendar events needs Calendars access, one that reads or watches the clipboard needs Dupin allowed to paste from other apps, one that pastes or reads and moves windows needs Accessibility, and one that lists or connects your paired Bluetooth devices needs Bluetooth. Until macOS allows it, the extension's request fails and asks for it with **Request Access**. An extension allowed to see the file you were viewing ([`context:document`](./extension-permissions.md#context)) uses Accessibility only once another feature has it, and never asks for it.
 
 Besides **Request Access**, only turning on a bundled extension that ships off asks macOS, and only for what its grants need, since its switch is the feature's switch; Running Apps, the one that ships off, needs no macOS access. Turning on any other extension, Calendar or Clipboard history among them, never asks; their features' own settings do. Turning on the extensions folder itself never asks macOS for any of them.
 
-Settings → Permissions lists extensions among the uses of Accessibility, Calendars and Paste from Other Apps, and names each installed extension that declares them, marked when you haven't allowed it. [Capability broker](../capability-broker.md) describes the rules.
+Settings → Permissions lists extensions among the uses of Accessibility, Bluetooth, Calendars and Paste from Other Apps, and names each installed extension that declares them, marked when you haven't allowed it. [Capability broker](../capability-broker.md) describes the rules.
 
 </details>
 

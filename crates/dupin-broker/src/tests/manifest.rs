@@ -373,6 +373,31 @@ fn apps_declares_read_and_control_only() {
 }
 
 #[test]
+fn bluetooth_declares_read_and_connect_only() {
+    for (declared, expected) in [
+        (
+            json!({ "bluetooth": ["pair"] }),
+            ("invalid-value", "capabilities.bluetooth[0]"),
+        ),
+        (json!({ "bluetooth": [] }), ("empty", "capabilities.bluetooth")),
+        (
+            json!({ "bluetooth": ["connect", "connect"] }),
+            ("duplicate", "capabilities.bluetooth[1]"),
+        ),
+        (
+            json!({ "bluetooth": "read" }),
+            ("invalid-type", "capabilities.bluetooth"),
+        ),
+    ] {
+        assert_eq!(
+            problem(declared.clone()),
+            (expected.0, expected.1.into()),
+            "{declared}"
+        );
+    }
+}
+
+#[test]
 fn context_declares_frontmost_and_document_only() {
     for (declared, expected) in [
         (

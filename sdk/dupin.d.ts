@@ -661,6 +661,11 @@ declare module 'dupin' {
 		 */
 		apps?: ('read' | 'control')[];
 		/**
+		 * `read` lists the Mac's paired Bluetooth devices; `connect` connects or disconnects one,
+		 * from an action the user chose. Both need macOS Bluetooth access.
+		 */
+		bluetooth?: ('read' | 'connect')[];
+		/**
 		 * The fields of each kind of row Dupin's own sources find that the package's filters and
 		 * kind actions may receive. Another extension's rows never reach them.
 		 */
@@ -1110,5 +1115,63 @@ declare module 'dupin' {
 		quit(app: AppTarget): Promise<AppOutcome | null>;
 		/** Needs `control`, and an action the user chose. */
 		forceQuit(app: AppTarget): Promise<AppOutcome | null>;
+	};
+
+	/** A Bluetooth device paired with the Mac. */
+	export interface BluetoothDevice {
+		/** The device's name, or its address when it has none. */
+		readonly name: string;
+		/** Upper case and colon separated, such as `AA:BB:CC:DD:EE:FF`. */
+		readonly address: string;
+		readonly connected: boolean;
+		/** What the device is, from its Bluetooth class. */
+		readonly kind:
+			| 'computer'
+			| 'phone'
+			| 'headphones'
+			| 'speaker'
+			| 'audio'
+			| 'keyboard'
+			| 'mouse'
+			| 'trackpad'
+			| 'gamepad'
+			| 'wearable'
+			| 'peripheral'
+			| 'other';
+	}
+
+	/**
+	 * What connecting or disconnecting did: `device` as it is after the attempt, and `done`
+	 * whether it ended connected, or disconnected, as asked.
+	 */
+	export interface BluetoothOutcome {
+		readonly device: BluetoothDevice;
+		readonly done: boolean;
+	}
+
+	/**
+	 * `bluetooth` capability: the Mac's paired Bluetooth devices. A request reaches only a device
+	 * `devices()` lists, and resolves to `null` when no paired device has the address, which may
+	 * be written in either case with `:` or `-` between its octets. Every call needs macOS
+	 * Bluetooth access, which you grant in Settings → Permissions.
+	 */
+	export const bluetooth: {
+		/**
+		 * Needs `read`; may run while the user types. Lists paired Bluetooth Classic devices: a
+		 * Bluetooth Low Energy-only device paired in System Settings may be missing.
+		 */
+		devices(): Promise<BluetoothDevice[]>;
+		/**
+		 * Needs `connect`, and an action the user chose. Resolves once the device shows as
+		 * connected, or a few seconds after the attempt returns.
+		 */
+		connect(device: { address: string }): Promise<BluetoothOutcome | null>;
+		/**
+		 * Needs `connect`, and an action the user chose. Resolves once the device shows as
+		 * disconnected, or a few seconds after the attempt returns. A link macOS keeps open
+		 * itself, as it does to an iPhone, iPad, Mac or Apple Watch, stays connected: `done` is
+		 * `false`.
+		 */
+		disconnect(device: { address: string }): Promise<BluetoothOutcome | null>;
 	};
 }

@@ -9,11 +9,11 @@ use std::time::{Duration, Instant};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use dupin_broker::{
-    AppsAccess, ClipboardAccess, ConsentState, ContextAccess, FilesAccess, FilesKind, Method, Permit,
-    Request, Scope, ScopeKey, ScopeName, StorageOp, WindowsAccess,
+    AppsAccess, BluetoothAccess, ClipboardAccess, ConsentState, ContextAccess, FilesAccess, FilesKind,
+    Method, Permit, Request, Scope, ScopeKey, ScopeName, StorageOp, WindowsAccess,
 };
 use dupin_extension_http as http;
-use dupin_host_services::{apps, calendar, exec, files, windows};
+use dupin_host_services::{apps, bluetooth, calendar, exec, files, windows};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -236,6 +236,13 @@ impl AppArgs {
 }
 
 const MAX_APP_PATH_BYTES: usize = 4096;
+
+/// The paired device a guest names by its address.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DeviceArgs {
+    address: String,
+}
 
 /// A frame as the guest sends it; the windows service checks its bounds.
 #[derive(Deserialize)]
@@ -502,6 +509,38 @@ impl Session {
                     "apps.hide" => services.hide(&target)?,
                     _ => services.quit(&target, op == "apps.forceQuit")?,
                 };
+                Ok(json!({ "outcome": outcome }))
+            }
+            "bluetooth.devices" => {
+                let Nothing {} = decode(args)?;
+                let permit = self.permit(&Request::Bluetooth(BluetoothAccess::Read), asker)?;
+                let devices = self.bridge.services.bluetooth.devices()?;
+                self.release(&permit, asker)?;
+                Ok(json!({ "devices": devices }))
+            }
+            "bluetooth.connect" | "bluetooth.disconnect" => {
+                let DeviceArgs { address } = decode(args)?;
+                let address = bluetooth::Address::parse(&address)?;
+                let permit = self.permit(&Request::Bluetooth(BluetoothAccess::Connect), asker)?;
+                // Connecting is the effect, so the permit is checked again just before it, once
+                // any connect queued ahead of this one has finished.
+                let mut proceed = || {
+                    // `release` can wait on the broker, so the deadline is read after it.
+                    self.release(&permit, asker)?;
+                    if Instant::now() >= deadline {
+                        return Err(Failure::new(
+                            "timeout",
+                            "the call has no time left to connect or disconnect",
+                        ));
+                    }
+                    Ok(())
+                };
+                let outcome = self.bridge.services.bluetooth.set_connected(
+                    &address,
+                    op == "bluetooth.connect",
+                    &mut proceed,
+                )?;
+                self.release(&permit, asker)?;
                 Ok(json!({ "outcome": outcome }))
             }
             "context.frontmost" => {

@@ -1,0 +1,8 @@
+{
+	"name": "startup-allocation-after-await",
+	"version": "0.1.0",
+	"dupin": {
+		"title": "startup-allocation-after-await",
+		"keyword": "startup-allocation-after-await"
+	}
+}

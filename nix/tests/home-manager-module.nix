@@ -188,6 +188,14 @@ assert rejects {
   extensions = [
     {
       src = fixture;
+      grants = [ "bluetooth:pair" ];
+    }
+  ];
+};
+assert rejects {
+  extensions = [
+    {
+      src = fixture;
       grants = [ "http:http://api.example.com" ];
     }
   ];
@@ -204,6 +212,8 @@ assert
           "storage"
           "rows:file"
           "query"
+          "bluetooth:read"
+          "bluetooth:connect"
         ];
       }
     ];

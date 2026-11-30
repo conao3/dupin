@@ -40,7 +40,7 @@ tccutil reset All app.dupin.Dupin
 | `~/Library/Logs/Dupin`                | `dupin.log`                                                                                                         |
 | Keychain: `app.dupin.Dupin.storage`   | The data key, account `data-key`, named "Dupin storage key"                                                         |
 | `defaults` domain `app.dupin.Dupin`   | Whether Dupin has asked for Accessibility, and where you left the Settings and script output windows                |
-| `tccutil reset`                       | The Accessibility, Automation, Calendars and Paste from Other Apps answers macOS keeps for Dupin                    |
+| `tccutil reset`                       | The Accessibility, Automation, Bluetooth, Calendars and Paste from Other Apps answers macOS keeps for Dupin         |
 
 With `XDG_CONFIG_HOME`, `XDG_DATA_HOME` or `XDG_CACHE_HOME` set, the configuration is in `$XDG_CONFIG_HOME/dupin`, the store in `$XDG_DATA_HOME/dupin` and the cache in `$XDG_CACHE_HOME/dupin`; remove those as well.
 

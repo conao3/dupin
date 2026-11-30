@@ -3,7 +3,7 @@ use std::sync::{Arc, RwLock};
 
 use dupin_core::{CommandId, CommandSpec, Config, Provider, QueryEligibility};
 use dupin_extension_bridge::OsPermission;
-use dupin_host_services::{calendar, clipboard};
+use dupin_host_services::{bluetooth, calendar, clipboard};
 use dupin_mac::privacy::Permission;
 
 use super::apps::APPS;
@@ -32,6 +32,12 @@ pub(super) const FEATURE: Feature = Feature {
         PermissionUse {
             capability: Capability::Permission(Permission::of(OsPermission::Accessibility)),
             label: "extensions that paste or arrange windows",
+            enabled: |config| config.extensions,
+            request_on_enable: false,
+        },
+        PermissionUse {
+            capability: Capability::Permission(Permission::of(bluetooth::PERMISSION)),
+            label: "extensions that use Bluetooth devices",
             enabled: |config| config.extensions,
             request_on_enable: false,
         },

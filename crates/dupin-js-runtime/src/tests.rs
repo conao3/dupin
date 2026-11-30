@@ -260,9 +260,11 @@ fn top_level_code_meets_the_same_deadline_and_heap_limit_as_search() {
         let diagnostic = failure(result.map(|()| Vec::new()));
         assert_eq!(diagnostic.code, "deadline", "{diagnostic:?}");
     }
-    let allocating = load(&fixture("startup-allocation")).unwrap();
-    let diagnostic = failure(allocating.check(&engine(), timeout(DEADLINE)).map(|_| Vec::new()));
-    assert_eq!(diagnostic.code, "memory-limit", "{diagnostic:?}");
+    for name in ["startup-allocation", "startup-allocation-after-await"] {
+        let allocating = load(&fixture(name)).unwrap();
+        let diagnostic = failure(allocating.check(&engine(), timeout(DEADLINE)).map(|_| Vec::new()));
+        assert_eq!(diagnostic.code, "memory-limit", "{name}: {diagnostic:?}");
+    }
 }
 
 #[test]

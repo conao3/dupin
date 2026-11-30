@@ -67,6 +67,7 @@ let
             "windows"
             "context"
             "apps"
+            "bluetooth"
           ]
         then
           map (access: "${kind}:${access}") declared
