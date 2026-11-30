@@ -770,13 +770,11 @@ impl Storage {
         }
 
         let State { blobs, kept, .. } = &mut state;
-        blobs.retain(|handle, entry| {
-            let unused = entry.refs == 0 && !kept.contains(handle);
-            if unused {
-                stray_blobs.push(paths.blobs.join(handle.file_name()));
-            }
-            !unused
-        });
+        stray_blobs.extend(
+            blobs
+                .extract_if(|handle, entry| entry.refs == 0 && !kept.contains(handle))
+                .map(|(handle, _)| paths.blobs.join(handle.file_name())),
+        );
         report.orphan_blobs = stray_blobs.len();
         for path in stray_blobs {
             remove_if_exists(&path)?;

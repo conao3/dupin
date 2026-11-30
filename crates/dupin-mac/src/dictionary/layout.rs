@@ -490,7 +490,7 @@ fn item_sense(blocks: &[Block]) -> Sense {
         match block {
             Block::Paragraph(text) if parent.is_none() => parent = Some(sense(text)),
             Block::List { items, .. } => {
-                let parent = parent.get_or_insert_with(Sense::default);
+                let parent = parent.get_or_insert_default();
                 for item in items {
                     nest(parent, item_sense(item));
                 }
@@ -498,7 +498,7 @@ fn item_sense(blocks: &[Block]) -> Sense {
             other => {
                 let mut lines = Vec::new();
                 plain_text(other, &mut lines);
-                let parent = parent.get_or_insert_with(Sense::default);
+                let parent = parent.get_or_insert_default();
                 parent.definition = [std::mem::take(&mut parent.definition), lines.join(" ")]
                     .join(" ")
                     .trim()

@@ -354,7 +354,7 @@ mod tests {
         *front.lock() = Captured::new(Vec::new(), Some(editor.clone()));
         let reads = std::cell::Cell::new(0);
         let read = |pid| {
-            reads.set(reads.get() + 1);
+            reads.update(|n| n + 1);
             assert_eq!(pid, 4242);
             Some("/Users/me/notes.md".to_owned())
         };

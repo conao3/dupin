@@ -944,22 +944,22 @@ impl Inner {
         let mut withdrawn = Vec::new();
         {
             let mut state = self.lock();
-            state.askers.retain(|question, askers| {
-                askers.running.retain(|request| {
-                    if request.run != run {
-                        return true;
-                    }
-                    askers.settled |= answered.contains(&request.call);
-                    false
-                });
-                if !askers.running.is_empty() {
-                    return true;
-                }
-                if !askers.settled {
-                    withdrawn.push(question.clone());
-                }
-                false
-            });
+            withdrawn.extend(
+                state
+                    .askers
+                    .extract_if(|_, askers| {
+                        askers.running.retain(|request| {
+                            if request.run != run {
+                                return true;
+                            }
+                            askers.settled |= answered.contains(&request.call);
+                            false
+                        });
+                        askers.running.is_empty()
+                    })
+                    .filter(|(_, askers)| !askers.settled)
+                    .map(|(question, _)| question),
+            );
             for (id, ask) in &withdrawn {
                 match ask {
                     Ask::Consent(key) => state

@@ -143,18 +143,16 @@ impl Extensions {
             && (self.registered.contains_key(current) || self.ports.contains_key(current));
         let ports = &self.ports;
         let mut dropped = Vec::new();
-        self.registered.retain(|id, (extension, _)| {
-            let keep = registered
+        for (id, _) in self.registered.extract_if(|id, (extension, _)| {
+            !registered
                 .get(id)
-                .is_some_and(|(next, _)| Arc::ptr_eq(next, extension));
-            if !keep {
-                match ports.get(id) {
-                    Some(port) => port.set(None),
-                    None => dropped.push(id.clone()),
-                }
+                .is_some_and(|(next, _)| Arc::ptr_eq(next, extension))
+        }) {
+            match ports.get(&id) {
+                Some(port) => port.set(None),
+                None => dropped.push(id),
             }
-            keep
-        });
+        }
         let mut searchers = Vec::new();
         for (id, (extension, role)) in registered {
             if self.registered.contains_key(&id) {

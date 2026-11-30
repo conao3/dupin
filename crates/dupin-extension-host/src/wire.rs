@@ -224,8 +224,7 @@ impl<T> Held<T> {
     pub fn run(&mut self, name: u64) -> Option<&T> {
         let at = self.packages.iter().position(|(held, ..)| *held == name)?;
         let held = self.packages.remove(at);
-        self.packages.push(held);
-        self.packages.last().map(|(_, package, _)| package)
+        Some(&self.packages.push_mut(held).1)
     }
 
     /// Holds `package`, of `bytes` of bytecode, under `name`, letting the least recently run go

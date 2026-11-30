@@ -89,9 +89,7 @@ pub(super) fn too_deep(source: &[u8]) -> Option<usize> {
                     _ if open.last() == Some(&Open::Interpolation) => Open::Interpolation,
                     _ => Open::Brace,
                 };
-                if open.last() == Some(&closes) {
-                    open.pop();
-                }
+                open.pop_if(|top| *top == closes);
                 if closes == Open::Interpolation {
                     let (end, interpolation) = template_text(source, at + 1);
                     at = end;
@@ -107,9 +105,7 @@ pub(super) fn too_deep(source: &[u8]) -> Option<usize> {
                 ends_operand = true;
             }
             b'>' => {
-                if open.last() == Some(&Open::Angle) {
-                    open.pop();
-                }
+                open.pop_if(|top| *top == Open::Angle);
             }
             // None of these is in a type that `<` opens, unless as the default of a type
             // parameter, which only ends the count early.

@@ -175,7 +175,7 @@ mod tests {
             let calls = calls.clone();
             move || {
                 assert!(!pending.upgrade().unwrap().is_pending());
-                calls.set(calls.get() + 1);
+                calls.update(|n| n + 1);
             }
         }));
 

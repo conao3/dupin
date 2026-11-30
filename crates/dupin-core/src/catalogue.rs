@@ -414,14 +414,11 @@ impl Catalogue {
             let section = entry.section.as_deref().map(str::to_owned);
             let batch = match batches.last_mut() {
                 Some(batch) if batch.section == section => batch,
-                _ => {
-                    batches.push(Batch {
-                        section,
-                        details_when_selected: true,
-                        ..Batch::default()
-                    });
-                    batches.last_mut().expect("just pushed")
-                }
+                _ => batches.push_mut(Batch {
+                    section,
+                    details_when_selected: true,
+                    ..Batch::default()
+                }),
             };
             let (item, detail) = shown(entry, now);
             if let Some(detail) = detail {

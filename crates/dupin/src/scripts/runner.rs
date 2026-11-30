@@ -532,9 +532,8 @@ struct ShellOutput {
 impl ShellOutput {
     fn feed(&mut self, bytes: &[u8]) {
         let bytes = &bytes[bytes.len().saturating_sub(SHELL_TAIL_BYTES)..];
-        let overflow = (self.tail.len() + bytes.len()).saturating_sub(SHELL_TAIL_BYTES);
-        self.tail.drain(..overflow);
         self.tail.extend(bytes);
+        self.tail.retain_back(SHELL_TAIL_BYTES);
     }
 
     fn result(&mut self, status: Status) -> Result<(), String> {

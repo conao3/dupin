@@ -250,9 +250,7 @@ fn read_line(input: &mut impl BufRead, cap: usize) -> io::Result<Option<Line>> {
         let consumed = end.map_or(buffer.len(), |end| end + 1);
         input.consume(consumed);
         if end.is_some() {
-            if line.last() == Some(&b'\r') {
-                line.pop();
-            }
+            line.pop_if(|byte| *byte == b'\r');
             return Ok(Some(if oversized {
                 Line::Oversized
             } else {

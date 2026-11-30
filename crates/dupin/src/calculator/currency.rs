@@ -407,7 +407,7 @@ mod tests {
         let path = dir.path();
         let attempts = Cell::new(0);
         let fetch = || {
-            attempts.set(attempts.get() + 1);
+            attempts.update(|n| n + 1);
             None
         };
         let state = State::default();
@@ -475,7 +475,7 @@ mod tests {
                 path,
                 &state,
                 &|| {
-                    attempts.set(attempts.get() + 1);
+                    attempts.update(|n| n + 1);
                     Some(bad.clone())
                 },
                 &|| {},

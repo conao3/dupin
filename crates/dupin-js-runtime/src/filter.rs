@@ -180,7 +180,7 @@ pub(crate) fn read(
                         })
                         .transpose()?;
                     let length = input.titles[index as usize].chars().count() as u64;
-                    let ascending = found.positions.windows(2).all(|pair| pair[0] < pair[1]);
+                    let ascending = found.positions.is_sorted_by(|a, b| a < b);
                     if found.positions.len() > MAX_POSITIONS
                         || !ascending
                         || found.positions.last().is_some_and(|&last| last >= length)

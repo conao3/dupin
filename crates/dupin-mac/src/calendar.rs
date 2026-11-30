@@ -346,8 +346,7 @@ impl Times {
                 formatter.setCalendar(Some(&self.calendar));
                 formatter.setLocale(self.locale.as_deref());
                 formatter.setDateTemplate(Some(&NSString::from_str(template)));
-                formatters.push((template, formatter));
-                &formatters.last().expect("just pushed").1
+                &formatters.push_mut((template, formatter)).1
             }
         };
         formatter.stringFromDate_toDate(from, to).to_string()

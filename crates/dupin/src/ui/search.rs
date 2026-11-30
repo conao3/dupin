@@ -92,13 +92,14 @@ impl Ui {
         let spec = self.session.provider_spec(&command).expect("registered provider");
         let limit = spec.candidate_limit();
         let due = tx.clock() + spec.deadline.as_secs_f64();
-        self.deadlines.retain(|id, (g, _)| {
-            let keep = self.session.pending(id, *g);
-            if !keep && let Some(worker) = self.searchers.get(id) {
+        for (id, _) in self
+            .deadlines
+            .extract_if(|id, (g, _)| !self.session.pending(id, *g))
+        {
+            if let Some(worker) = self.searchers.get(&id) {
                 worker.cancel();
             }
-            keep
-        });
+        }
         for (id, worker) in &self.searchers {
             if !self.session.pending(id, generation) {
                 worker.cancel();

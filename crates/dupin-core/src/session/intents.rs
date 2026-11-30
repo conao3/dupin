@@ -204,9 +204,7 @@ impl Session {
             return;
         }
         self.queries.push_back((self.search.command.clone(), query));
-        if self.queries.len() > QUERY_HISTORY_LIMIT {
-            self.queries.pop_front();
-        }
+        self.queries.retain_back(QUERY_HISTORY_LIMIT);
     }
 
     fn recall(&mut self, backwards: bool) -> Vec<Effect> {

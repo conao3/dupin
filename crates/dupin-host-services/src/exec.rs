@@ -265,8 +265,8 @@ impl Profile {
             .map(|arg| parse_arg(arg, &inputs))
             .collect::<Result<Vec<_>, _>>()?;
         let mut after_separator = false;
-        for pair in args.windows(2) {
-            after_separator |= matches!(&pair[0], Arg::Literal(text) if text == "--");
+        for pair @ [first, _] in args.array_windows() {
+            after_separator |= matches!(first, Arg::Literal(text) if text == "--");
             if let [Arg::Literal(option), Arg::Input { prefix, name, .. }] = pair
                 && !after_separator
                 && option.starts_with('-')

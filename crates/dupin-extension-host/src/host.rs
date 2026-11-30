@@ -1424,7 +1424,7 @@ impl<'a> Meter<'a> {
 
     fn read(&self) -> Duration {
         if let Some(time) = processor_time(self.pid) {
-            self.last.set(time.max(self.last.get()));
+            self.last.update(|last| last.max(time));
         }
         self.last.get()
     }

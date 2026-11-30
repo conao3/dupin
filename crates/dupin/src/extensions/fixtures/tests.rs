@@ -777,7 +777,7 @@ fn render_scripts_type_each_query_and_move_to_each_selection() {
         .iter()
         .map(|event| event["t"].as_f64().unwrap())
         .collect();
-    assert!(times.windows(2).all(|pair| pair[0] < pair[1]), "{times:?}");
+    assert!(times.is_sorted_by(|a, b| a < b), "{times:?}");
     assert_eq!(
         script_for(&replayed.steps[..1], &[], QUICK).0["events"]
             .as_array()

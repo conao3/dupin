@@ -455,15 +455,20 @@ fn detail_body(id: &str, body: &str, t: &ResolvedTheme) -> El {
         .w_full()
         .gap(12.0)
         .selection_group(true)
-        .children(boundaries.windows(2).enumerate().map(|(index, range)| {
-            text(body[range[0]..range[1]].trim_end())
-                .key(format!("{}-paragraph-{index}", row_key(id)))
-                .w_full()
-                .font(t.font(TextStyle::new(16.0, 400.0).lh(25.0)))
-                .color(t.text)
-                .wrap()
-                .selectable(true)
-        }))
+        .children(
+            boundaries
+                .array_windows()
+                .enumerate()
+                .map(|(index, &[start, end])| {
+                    text(body[start..end].trim_end())
+                        .key(format!("{}-paragraph-{index}", row_key(id)))
+                        .w_full()
+                        .font(t.font(TextStyle::new(16.0, 400.0).lh(25.0)))
+                        .color(t.text)
+                        .wrap()
+                        .selectable(true)
+                }),
+        )
 }
 
 fn result_row(

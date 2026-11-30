@@ -553,7 +553,7 @@ mod tests {
         assert_eq!(shared.count, 16);
         assert_eq!(shared.visits.len(), VISITS_KEPT);
         assert_eq!(shared.visits.last(), Some(&(NOW - 43)));
-        assert!(shared.visits.windows(2).all(|pair| pair[0] <= pair[1]));
+        assert!(shared.visits.is_sorted());
         assert_eq!(shared.queries["sha"], NOW - 93, "a query keeps its latest pick");
         assert_eq!(shared.queries["shared"], NOW - 43);
         assert!(merged.items.contains_key("only-a"));

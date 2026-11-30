@@ -335,14 +335,11 @@ fn sectioned(rows: impl Iterator<Item = Shown>) -> Vec<Batch> {
         } = shown;
         let batch = match batches.last_mut() {
             Some(batch) if batch.section == section => batch,
-            _ => {
-                batches.push(Batch {
-                    section,
-                    details_when_selected: true,
-                    ..Batch::default()
-                });
-                batches.last_mut().expect("just pushed")
-            }
+            _ => batches.push_mut(Batch {
+                section,
+                details_when_selected: true,
+                ..Batch::default()
+            }),
         };
         if let Some(detail) = detail {
             batch.details.insert(item.id.clone(), detail);
