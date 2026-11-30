@@ -33,6 +33,14 @@ check: build lint test
 deploy: install
     pnpm run deploy
 
+# Build and upload the site as a Worker Preview named `name`, beside production
+deploy-preview name: install
+    pnpm exec cf previews deploy --preview-name {{ quote(name) }}
+
+# Delete the Worker Preview named `name`
+delete-preview name: install
+    pnpm exec cf previews delete {{ quote(name) }} --worker dupin --force
+
 # Regenerate the Japanese display-font subset from the characters in docs/
 font:
     nu scripts/subset-ja-font.nu

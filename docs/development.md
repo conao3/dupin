@@ -553,7 +553,7 @@ just website::lint    # oxlint, type-aware and type-checked through tsrs
 just website::deploy  # build and deploy the static site
 ```
 
-Building and deploying go through `cf`, with the Cloudflare Vite plugin producing the Build Output. The `Website` workflow builds and lints the site on every pull request that changes `website/`, `docs/`, `assets/logo/` or `VERSION`, and deploys it with `just website::deploy` (the `dupin` Worker on `dupin.app`) when such a change reaches `main`; see [Deployment](#deployment). The site is static assets only, with no Worker code: HTTP reaches HTTPS through the `dupin.app` zone's Always Use HTTPS setting, and `dupin.app/gh` redirects to the repository through `_redirects`, declared in `website/vite.config.ts`.
+Building and deploying go through `cf`, with the Cloudflare Vite plugin producing the Build Output. The `Website` workflow builds and lints the site on every pull request that changes what it serves (`website/`, `docs/`, `assets/logo/`, `VERSION`, and the crates, fixtures and toolchain the wasm demos are built from; `.github/workflows/website.yml` lists them), uploads it as that pull request's Preview, and deploys it with `just website::deploy` (the `dupin` Worker on `dupin.app`) when such a change reaches `main`; see [Deployment](#deployment). The site is static assets only, with no Worker code: HTTP reaches HTTPS through the `dupin.app` zone's Always Use HTTPS setting, and `dupin.app/gh` redirects to the repository through `_redirects`, declared in `website/vite.config.ts`.
 
 Icons are `icon-[set--name]` classes that ox-content turns into one self-hosted stylesheet from the `@iconify-json/*` collections installed in `website/`; add the collection before using a new set. For agents and crawlers the site also serves `/llms.txt`, a Markdown twin of each page (`/index.md`, `/download.md`), `sitemap.xml` and `robots.txt`; the Markdown is built in `website/src/markdown.ts` from the same data as the pages, and `website/public/_headers` sets their content types.
 
@@ -564,12 +564,14 @@ Every page gets its own 1200 × 630 social image, drawn at build time by Takumi 
 
 GitHub Actions deploys both Cloudflare Workers from `main`, never from a developer's Mac:
 
-| Workflow    | Runs when `main` changes                       | Deploys                                                              |
-| ----------- | ---------------------------------------------- | -------------------------------------------------------------------- |
-| `Website`   | `website/`, `docs/`, `assets/logo/`, `VERSION` | `dupin.app`, with `cf deploy` (`just website::deploy`)               |
-| `Telemetry` | `telemetry/`, `assets/logo/dupin.svg`          | `telemetry.dupin.app`, with `void deploy` (`just telemetry::deploy`) |
+| Workflow    | Runs when `main` changes                                                | Deploys                                                              |
+| ----------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `Website`   | `website/`, `docs/`, `assets/logo/`, `VERSION`, the wasm demos' sources | `dupin.app`, with `cf deploy` (`just website::deploy`)               |
+| `Telemetry` | `telemetry/`, `assets/logo/dupin.svg`                                   | `telemetry.dupin.app`, with `void deploy` (`just telemetry::deploy`) |
 
-Both can also be run by hand from **Actions**. One run of each deploys at a time, and a deployment that started finishes. Until the credentials below exist, a run builds and tests as usual, skips the deployment and says so in a notice, so CI stays green.
+Both can also be run by hand from **Actions**. One run of each deploys at a time, and a deployment that started finishes.
+
+A pull request that changes the site also gets a Worker Preview named `pr-<number>` (`just website::deploy-preview`), whose URL the `Website` run shows in a notice and its summary. Each push updates it, and closing the pull request deletes it (`Website Preview Cleanup`, with `just website::delete-preview`). Pull requests from forks get no secrets, so they get no Preview. Until the credentials below exist, a run builds and tests as usual, skips the deployment and says so in a notice, so CI stays green.
 
 They read these from the repository's **Settings → Secrets and variables → Actions**:
 
@@ -577,4 +579,4 @@ They read these from the repository's **Settings → Secrets and variables → A
 - `CLOUDFLARE_ACCOUNT_ID` (secret): the account ID `website/cloudflare.config.ts` and `telemetry/void.config.ts` name.
 - `DUPIN_TELEMETRY_KV_NAMESPACE_ID` (variable, not secret): the ID of a KV namespace named `dupin-telemetry-rollups`, created once under **Storage & Databases → Workers KV**. The collector's daily rollups live there.
 
-The Analytics Engine dataset `dupin_telemetry` is created by the Worker's first write and needs no setup. Workers Builds is no longer needed for `dupin.app`: disconnect it in the `dupin` Worker's **Settings → Build** once the `Website` workflow has deployed, so the two don't both deploy each merge.
+The Analytics Engine dataset `dupin_telemetry` is created by the Worker's first write and needs no setup. Workers Builds is not used for `dupin.app`: it cannot build the wasm demos, so it stays disabled in the `dupin` Worker's **Settings → Build**, and the `Website` workflow deploys production and Previews alike.

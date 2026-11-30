@@ -1,0 +1,66 @@
+name: Website Preview Cleanup
+
+# Deletes a closed pull request's dupin.app Preview. It has no path filter, unlike Website,
+# because a pull request can drop the changes that gave it a Preview before it closes, and it
+# runs on pull_request_target because pull_request skips a pull request that conflicts with its
+# base. It checks out the base branch, never the pull request's code.
+
+on:
+  pull_request_target: # zizmor: ignore[dangerous-triggers]
+    types: [closed]
+
+permissions: {}
+
+concurrency:
+  # Website's group for the same pull request, so a Preview upload still running is cancelled
+  # before its deletion.
+  group: website-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  delete-preview:
+    # A pull request from a fork gets no secrets, so it never had a Preview.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # setup-nix's Hestia cache checks for evicted packs up front.
+      actions: read
+    steps:
+      - name: Check for Cloudflare credentials
+        id: credentials
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          if [ "$HAS_TOKEN" = true ] && [ "$HAS_ACCOUNT" = true ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.credentials.outputs.ready == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: steps.credentials.outputs.ready == 'true'
+        uses: ./.github/actions/setup-nix-cache
+      - if: steps.credentials.outputs.ready == 'true'
+        run: nix profile install --inputs-from . nixpkgs#nodejs nixpkgs#pnpm_12 nixpkgs#just
+      # Most pull requests never changed the site, so a Preview that isn't there is not an error.
+      - name: Delete the pull request's Preview
+        if: steps.credentials.outputs.ready == 'true'
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PREVIEW: pr-${{ github.event.pull_request.number }}
+        run: |
+          if just website::delete-preview "$PREVIEW" > delete.log 2>&1; then
+            cat delete.log
+          elif grep -Fq '[10025] Preview not found' delete.log; then
+            echo "No Preview $PREVIEW to delete."
+          else
+            cat delete.log
+            exit 1
+          fi
