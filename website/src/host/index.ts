@@ -10,7 +10,7 @@ import type { Component } from 'svelte';
 import Docs from '../pages/Docs.svelte';
 import NotFound from '../pages/NotFound.svelte';
 import { pages, type PageName, type PageProps } from '../pages/index.ts';
-import { downloadMarkdown, homeMarkdown } from '../markdown.ts';
+import { downloadMarkdown, homeMarkdown, sponsorsMarkdown } from '../markdown.ts';
 import { docComponents } from '../docs/components.ts';
 import { keepSidebarScroll } from '../docs/sidebar-scroll.ts';
 import { imageRoute, imageTypes, linkedImages } from '../docs/links.ts';
@@ -37,6 +37,10 @@ import { ogImage, ogPath, type OgCard, type OgImage } from './og.ts';
 
 const homeCard = { title: siteName, subtitle: tagline, wordmark: true } satisfies OgCard;
 const downloadCard = { title: `Download ${siteName}`, subtitle: 'For Apple silicon Macs' };
+const sponsorsCard = {
+	title: `${siteName} sponsors`,
+	subtitle: 'Who keeps Dupin free and open source',
+};
 
 // The card of a docs page: its title over the section it sits in.
 const docCard = (page: DocPath, title: string): OgCard => ({
@@ -324,7 +328,7 @@ const staticRoutes: OxContentCustomHostRoute[] = [
 					},
 					{},
 				),
-				lastUpdatedPaths: ['src/pages/Home.svelte', 'src/site.ts'],
+				lastUpdatedPaths: ['src/pages/Home.svelte', 'src/sponsors.ts', 'src/site.ts'],
 			};
 		},
 	},
@@ -349,8 +353,29 @@ const staticRoutes: OxContentCustomHostRoute[] = [
 			};
 		},
 	},
+	{
+		path: '/sponsors',
+		async render(context) {
+			return {
+				...renderPage(
+					context,
+					{
+						name: 'sponsors',
+						title: `${siteName} sponsors`,
+						description: 'The companies and people who sponsor Dupin, and how to become one.',
+						pathname: '/sponsors/',
+						markdown: sponsorsMarkdown,
+						image: await ogImage('/sponsors/', sponsorsCard),
+					},
+					{},
+				),
+				lastUpdatedPaths: ['src/pages/Sponsors.svelte', 'src/sponsors.ts', 'src/site.ts'],
+			};
+		},
+	},
 	cardRoute('/', homeCard),
 	cardRoute('/download/', downloadCard),
+	cardRoute('/sponsors/', sponsorsCard),
 	{
 		path: '/favicon.svg',
 		async render(context) {

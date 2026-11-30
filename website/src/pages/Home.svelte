@@ -6,6 +6,7 @@
 	import { steps } from '../components/docs/LauncherLoop.svelte';
 	import Footer from '../components/Footer.svelte';
 	import Nav from '../components/Nav.svelte';
+	import SponsorLogos from '../components/SponsorLogos.svelte';
 	import { channels, downloadChannel, repo, setupPrompt, stableReleased } from '../site.ts';
 
 	type Still = { src: string; width: number; height: number };
@@ -141,6 +142,13 @@
 					<span>GPL-3.0-or-later. Read it, build it with Nix, change it.</span>
 				</li>
 			</ul>
+		</div>
+	</section>
+	<section class="sponsors" aria-labelledby="sponsors-title">
+		<div class="container">
+			<h2 id="sponsors-title" class="sponsors-label">Sponsored by</h2>
+			<SponsorLogos width={200} />
+			<a class="link-arrow" href="/sponsors/">All sponsors <span class="arrow">→</span></a>
 		</div>
 	</section>
 	<section class="philosophy">
@@ -376,6 +384,26 @@
 	.philosophy,
 	.features {
 		padding: 0 0 112px;
+	}
+
+	.sponsors {
+		padding: 0 0 96px;
+	}
+
+	.sponsors .container {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 24px;
+	}
+
+	.sponsors-label {
+		margin: 0;
+		font-size: 13px;
+		font-weight: 500;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--fg-dim);
 	}
 
 	.philosophy .container,

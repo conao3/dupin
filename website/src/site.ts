@@ -2,6 +2,7 @@ export const repo = 'https://github.com/dupinapp/dupin';
 export const docsUrl = '/docs/';
 export const releasesUrl = `${repo}/releases`;
 export const sponsorUrl = 'https://github.com/sponsors/ryoppippi';
+export const sponsorsImage = 'https://sponsors.ryoppippi.com/sponsors.png';
 export const siteUrl = 'https://dupin.app';
 export const siteName = 'Dupin';
 export const tagline = 'type a keyword, reach anything';

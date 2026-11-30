@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { docsUrl, releasesUrl, repo, sponsorUrl } from '../site.ts';
+	import { docsUrl, releasesUrl, repo } from '../site.ts';
 	import Logo from './Logo.svelte';
 </script>
 
@@ -14,7 +14,7 @@
 			<a href={docsUrl}>Docs</a>
 			<a href="/download/">Download</a>
 			<a href={releasesUrl}>Releases</a>
-			<a href={sponsorUrl}>Sponsor</a>
+			<a href="/sponsors/">Sponsors</a>
 		</nav>
 	</div>
 </footer>

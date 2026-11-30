@@ -10,8 +10,11 @@ import {
 	siteDescription,
 	siteName,
 	siteUrl,
+	sponsorsImage,
+	sponsorUrl,
 	stableReleased,
 } from './site.ts';
+import { sponsors } from './sponsors.ts';
 
 // Markdown twins of the pages, for agents and other readers that prefer text. The home page's
 // follows the llms.txt convention (a title, a one-line summary, then sections) and is also /llms.txt.
@@ -54,6 +57,7 @@ ${freeHotkeySteps.map((step, i) => `${i + 1}. ${step}`).join('\n')}
 
 - [Homepage](${siteUrl}/)
 - [Download](${siteUrl}/download/)
+- [Sponsors](${siteUrl}/sponsors/)
 - [Source on GitHub](${repo})
 - [Documentation](${siteUrl}${docsUrl})
 - [Releases](${releasesUrl})
@@ -90,4 +94,15 @@ All builds are on the [GitHub releases page](${releasesUrl}). The signed builds 
 macOS gives a shortcut to only one app, so take ⌘Space back before you open Dupin.
 
 ${freeHotkeySteps.map((step, i) => `${i + 1}. ${step}`).join('\n')}
+`;
+
+export const sponsorsMarkdown = `# ${siteName} sponsors
+
+${siteName} is free and open source. These sponsors keep it that way.
+
+${sponsors.map((sponsor) => `- [${sponsor.name}](${sponsor.href})`).join('\n')}
+
+![GitHub Sponsors](${sponsorsImage})
+
+Support ${siteName} through GitHub Sponsors: ${sponsorUrl}
 `;
