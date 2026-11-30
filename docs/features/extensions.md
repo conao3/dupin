@@ -19,7 +19,7 @@ Type an extension's keyword and Space in the panel; `?` lists every keyword. Man
 - The extension's title on a keyword chip, then its rows, and a selected row's detail when it has one.
 - Pages and forms the extension opens above the list.
 - **Turn on _Name_?** or **Allow _Name_ to …?** above the rows when it needs your answer.
-- In Settings → Extensions: every extension with its keyword, switch, source and scopes, and every skipped folder with the reason.
+- In Settings → Extensions: every extension listed with its keyword and whether it is on, searchable by name, keyword or package (<kbd>⌘F</kbd>, <kbd>↑</kbd> and <kbd>↓</kbd>); beside the list, the selected one's switch, source, scopes and any requests waiting for you; and every skipped folder with the reason.
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="../images/extensions/keyword-dark.png" />

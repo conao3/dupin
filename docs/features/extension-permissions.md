@@ -78,7 +78,7 @@ Dupin checks every request against the declaration, the version you allowed and 
 <details>
 <summary>Allowing, denying and revoking</summary>
 
-Settings → Extensions lists the same requests as the panel, and every scope each extension declares with whether it is allowed, with **Allow**, **Revoke** and **Request Access**. A files or exec scope whose file, folder or program the extension doesn't name is allowed from Settings, where you pick it. Allowing runs nothing the extension asked for before; use it again. **Deny** revokes the scope until you allow it in Settings.
+Settings → Extensions marks an extension with a request waiting as **Waiting**. Select it to see the same requests as the panel, and every scope it declares with whether it is allowed, with **Allow**, **Revoke** and **Request Access**. A files or exec scope whose file, folder or program the extension doesn't name is allowed from Settings, where you pick it. Allowing runs nothing the extension asked for before; use it again. **Deny** revokes the scope until you allow it in Settings.
 
 Revoking a scope or turning an extension off takes effect at once: a request in flight finishes, but its result is dropped, the query's rows are dropped with it, and allowing again doesn't bring them back.
 

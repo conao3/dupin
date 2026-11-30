@@ -805,7 +805,7 @@ impl Ui {
                 .map(|()| format!("Turned on {}.", extension.name))
                 .map_err(|error| error.to_string()),
             ExtensionRequest::Review => {
-                self.prefs.update(|prefs, _| prefs.show_extensions());
+                self.prefs.update(move |prefs, tx| prefs.show_extensions(id, tx));
                 self.prepare_settings();
                 self.hide(tx);
                 return;

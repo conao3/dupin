@@ -48,6 +48,17 @@ impl Keywords {
         keywords
     }
 
+    /// The keywords config.toml gives the built-in command `id`.
+    pub(super) fn command_keywords(&self, id: &str) -> Vec<String> {
+        self.entries
+            .iter()
+            .filter(
+                |entry| matches!(&entry.target, KeywordTarget::Command(command) if command.as_str() == id),
+            )
+            .flat_map(|entry| entry.keywords.iter().cloned())
+            .collect()
+    }
+
     /// Lists `config`'s keywords again, and puts its keyword lists in their fields where
     /// they differ from `previous`'s, so a draft survives an unrelated edit.
     pub(super) fn reflect(&mut self, config: &Config, previous: Option<&Config>) {

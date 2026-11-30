@@ -147,6 +147,7 @@ pub struct Prefs {
     access: Option<dupin_extension_bridge::Bridge>,
     /// Why the last Allow, Revoke or switch on Extensions didn't apply.
     extension_problem: Option<String>,
+    extension_browser: extensions::Browser,
     keywords: keywords::Keywords,
     snippets: snippets::Snippets,
     /// Settings itself, which a change written on a worker thread reports back to.
@@ -209,6 +210,7 @@ impl Prefs {
             extensions: Default::default(),
             access: None,
             extension_problem: None,
+            extension_browser: extensions::Browser::new(),
             hotkey_problem: None,
             scripts_notice: None,
             login: LoginPreference::current(),
@@ -283,9 +285,15 @@ impl Prefs {
         call.finish(Ok(serde_json::Value::Null));
     }
 
-    /// Keys no focused element took, which the Snapshots page uses while it shows.
+    /// Keys no focused element took, which the Snapshots and Extensions pages use while they
+    /// show.
     pub fn key(&mut self, ev: &rune::KeyEvent, tx: &mut Tx) -> bool {
-        self.welcome.is_none() && self.page == Page::Snapshots && self.snapshots.key(ev, tx)
+        self.welcome.is_none()
+            && match self.page {
+                Page::Snapshots => self.snapshots.key(ev, tx),
+                Page::Extensions => self.extensions_key(ev, tx),
+                _ => false,
+            }
     }
 
     pub fn reflect_extensions(
@@ -531,9 +539,16 @@ pub fn view(s: &Prefs, cx: &mut Cx<Prefs>) -> El {
                 }),
         )
         .children(rows);
-    let accessory = snapshots.is_some().then(|| s.snapshots.count(k)).flatten();
+    let accessory = match (s.welcome, s.page) {
+        (None, Page::Snapshots) => s.snapshots.count(k),
+        (None, Page::Extensions) => extensions::count(s, k),
+        _ => None,
+    };
+    // Extensions, like Snapshots, scrolls its list and its detail apart.
+    let fills = s.welcome.is_none() && s.page == Page::Extensions && s.access.is_some();
     let body = match snapshots {
         Some(page) => body.child(page.mb(GUTTER - ROW_PX)),
+        None if fills => body.pb(GUTTER - ROW_PX),
         None => body.scroll(ScrollSpec { stick_bottom: false }),
     };
     let panel = col()
@@ -1247,6 +1262,48 @@ mod tests {
     }
 
     #[test]
+    fn a_built_in_extension_is_found_by_its_commands_configured_keywords() {
+        use dupin_extension_bridge::{Bridge, Broker, PackageId, Services};
+
+        let config = Config {
+            dictionary_keywords: vec!["lookup".into()],
+            ..Config::default()
+        };
+        let current = Rc::new(RefCell::new(config));
+        let settings = Arc::new(crate::settings::Service::new(Default::default(), |_| {}));
+        let mut state = state(current, settings, false);
+        state.reflect_extensions(
+            vec![crate::extensions::packages::Listed {
+                package: PackageId::new("bundled:dictionary").unwrap(),
+                title: "Dictionary".into(),
+                keyword: Some("define".into()),
+                icon: None,
+                kind: crate::extensions::packages::Kind::Bundled,
+                registered: true,
+                main_search: false,
+                built_in: true,
+            }],
+            Vec::new(),
+        );
+        state.reflect_extension_access(Bridge::new(
+            Broker::new(Default::default(), Default::default()),
+            None,
+            Services::none(),
+        ));
+        state.extension_browser.query = rune::TextEdit::new("lookup");
+        state.page = Page::Extensions;
+        let mut runtime = rune::Runtime::new(state, view, SIZE, rune::Env::default());
+        runtime.frame(0.0);
+        let labels: Vec<_> = runtime
+            .accessibility_tree()
+            .nodes
+            .iter()
+            .filter_map(|(_, node)| node.label().map(str::to_owned))
+            .collect();
+        assert!(labels.iter().any(|label| label == "Dictionary"), "{labels:?}");
+    }
+
+    #[test]
     fn the_extensions_page_lists_each_extension_with_its_switch_and_problems() {
         use crate::extensions::packages::{Kind, Listed};
         use dupin_extension_bridge::{Bridge, Broker, Capabilities, PackageId, Revision, Services};
@@ -1290,29 +1347,73 @@ mod tests {
         // Not `show`, which reads macOS access.
         state.page = Page::Extensions;
         let mut runtime = rune::Runtime::new(state, view, SIZE, rune::Env::default());
+        runtime.on_key = Some(Prefs::key);
         runtime.frame(0.0);
 
-        let keys: Vec<_> = runtime
-            .elements()
-            .iter()
-            .filter_map(|element| element.key.clone())
-            .collect();
-        for key in ["extension-0", "extension-1", "extension-problems"] {
-            assert!(keys.iter().any(|k| k == key), "{key}");
+        let keys = |runtime: &rune::Runtime<Prefs>| -> Vec<String> {
+            runtime
+                .elements()
+                .iter()
+                .filter_map(|element| element.key.clone())
+                .collect()
+        };
+        for key in [
+            "extension-0",
+            "extension-1",
+            "extension-problems",
+            "extension-search",
+        ] {
+            assert!(keys(&runtime).iter().any(|k| k == key), "{key}");
         }
-        let tree = runtime.accessibility_tree();
-        for (label, on) in [("Dupin", true), ("Words", false), ("Extensions folder", false)] {
-            let (_, switch) = tree
+        let switch = |runtime: &rune::Runtime<Prefs>, label: &str| {
+            runtime
+                .accessibility_tree()
                 .nodes
                 .iter()
                 .find(|(_, node)| node.role() == Role::Switch && node.label() == Some(label))
-                .unwrap_or_else(|| panic!("missing switch {label}"));
-            assert_eq!(
-                switch.toggled() == Some(rune::accesskit::Toggled::True),
-                on,
-                "{label}"
-            );
-        }
+                .map(|(_, switch)| switch.toggled() == Some(rune::accesskit::Toggled::True))
+        };
+        // Only the selected extension's switch shows, beside the folder's.
+        assert_eq!(switch(&runtime, "Extensions folder"), Some(false));
+        assert_eq!(switch(&runtime, "Dupin"), Some(true));
+        assert_eq!(switch(&runtime, "Words"), None);
+
+        runtime.key(rune::KeyEvent {
+            key: rune::Key::Down,
+            mods: Default::default(),
+        });
+        runtime.frame(0.0);
+        assert_eq!(switch(&runtime, "Words"), Some(false));
+        assert_eq!(switch(&runtime, "Dupin"), None);
+
+        // A search that leaves the selected one out shows the first it finds.
+        runtime.update(|s, _| s.extension_browser.query = rune::TextEdit::new("DUP"));
+        runtime.frame(0.0);
+        // A row the search left out lingers for its exit transition.
+        runtime.frame(1.0);
+        assert!(!keys(&runtime).iter().any(|k| k == "extension-1"));
+        assert_eq!(switch(&runtime, "Dupin"), Some(true));
+
+        // What a search finds stays selected once ⎋ clears it.
+        runtime.update(|s, _| s.extension_browser.query = rune::TextEdit::new(""));
+        runtime.frame(0.0);
+        let key = |key| rune::KeyEvent {
+            key,
+            mods: Default::default(),
+        };
+        runtime.key(key(rune::Key::Up));
+        runtime.frame(0.0);
+        assert_eq!(switch(&runtime, "Dupin"), Some(true));
+        runtime.key(key(rune::Key::Command('f')));
+        runtime.frame(0.0);
+        runtime.paste("wo");
+        runtime.frame(0.0);
+        assert_eq!(switch(&runtime, "Words"), Some(false));
+        runtime.key(key(rune::Key::Escape));
+        runtime.frame(0.0);
+        runtime.frame(1.0);
+        assert!(keys(&runtime).iter().any(|k| k == "extension-0"));
+        assert_eq!(switch(&runtime, "Words"), Some(false));
     }
 
     #[test]

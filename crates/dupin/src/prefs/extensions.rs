@@ -1,13 +1,13 @@
-//! Settings → Extensions: the extensions folder's switch, then each loaded package, bundled or
-//! the user's, with its switch, its declared capabilities and where each stands, with Allow,
-//! Revoke, Request Access and, for storage, Delete Data. Opening the page only reads; macOS is
-//! asked only when the user presses Request Access.
+//! Settings → Extensions: the extensions folder's switch above a search over the loaded packages,
+//! bundled or the user's, listed on the left; the selected one's switch, its declared capabilities
+//! and where each stands, with Allow, Revoke, Request Access and, for storage, Delete Data, on the
+//! right. Opening the page only reads; macOS is asked only when the user presses Request Access.
 
 use dupin_extension_bridge::{
     Bridge, ConsentReason, ConsentRequest, ConsentState, GrantSource, OsAccess, OsPermission, PackageId,
     Scope, ScopeEntry,
 };
-use rune::{El, Icon, col, el, row, text};
+use rune::{El, Icon, Key, KeyEvent, ScrollSpec, TextEdit, Tx, col, el, icon, row, text, text_input};
 use rune_kit::{Badge, BadgeVariant, Button, ButtonVariant, Kit, Switch};
 
 use super::Prefs;
@@ -15,64 +15,405 @@ use super::controls::{DESCRIPTION, ROW_PX, card, note, setting, setting_with_loc
 use crate::extensions::packages::{Kind, Listed};
 use crate::icons;
 
+/// How wide the list of extensions is, beside the selected one.
+const LIST_WIDTH: f32 = 240.0;
+
+/// The page's search and which extension it shows, kept while Dupin runs.
+pub(super) struct Browser {
+    pub(super) query: TextEdit,
+    selected: Option<PackageId>,
+}
+
+impl Browser {
+    pub(super) fn new() -> Self {
+        Self {
+            query: TextEdit::new(""),
+            selected: None,
+        }
+    }
+}
+
+/// The keywords that reach `extension`: its own, or those config.toml gives the built-in
+/// command it answers.
+fn keywords(s: &Prefs, extension: &Listed) -> Vec<String> {
+    if !extension.built_in {
+        return extension.keyword.iter().cloned().collect();
+    }
+    let name = extension
+        .package
+        .as_str()
+        .trim_start_matches(crate::extensions::BUNDLED_PREFIX);
+    crate::features::ported_command(name)
+        .map(|command| s.keywords.command_keywords(command))
+        .unwrap_or_default()
+}
+
+/// Whether `query` finds `extension` by its name, keywords or package.
+fn matches(s: &Prefs, extension: &Listed, query: &str) -> bool {
+    let query = query.trim().to_lowercase();
+    query.is_empty()
+        || [extension.title.as_str(), extension.package.as_str()]
+            .into_iter()
+            .map(str::to_owned)
+            .chain(keywords(s, extension))
+            .any(|field| field.to_lowercase().contains(&query))
+}
+
+/// The extensions the search finds, each with its place in the full list, which keys its rows.
+fn shown(s: &Prefs) -> Vec<(usize, &Listed)> {
+    s.extensions
+        .0
+        .iter()
+        .enumerate()
+        .filter(|(_, extension)| matches(s, extension, &s.extension_browser.query.text))
+        .collect()
+}
+
+/// The extension the detail shows: the one picked while the search still finds it, else the
+/// first found.
+fn selected<'a>(s: &Prefs, shown: &[(usize, &'a Listed)]) -> Option<(usize, &'a Listed)> {
+    let picked = s.extension_browser.selected.as_ref();
+    shown
+        .iter()
+        .find(|(_, extension)| Some(&extension.package) == picked)
+        .or_else(|| shown.first())
+        .copied()
+}
+
 pub(super) fn page(s: &Prefs, k: &Kit) -> Vec<El> {
-    let mut rows = vec![card(k, vec![folder_setting(s, k)])];
-    rows.extend(skipped(s, k));
+    let folder = card(k, vec![folder_setting(s, k)]);
     let Some(bridge) = &s.access else {
-        return rows;
+        return std::iter::once(folder).chain(skipped(s, k)).collect();
     };
-    let pending = bridge.pending(None);
-    if !pending.is_empty() {
-        rows.push(heading(k, "waiting", "Waiting for you"));
-        rows.push(card(
-            k,
-            pending
-                .iter()
-                .enumerate()
-                .map(|(index, request)| pending_row(s, k, index, request))
-                .collect(),
-        ));
-    }
-    let (listed, _) = &s.extensions;
-    for (index, extension) in listed.iter().enumerate() {
-        rows.push(package_heading(
-            k,
-            index,
-            extension.icon.as_ref(),
-            &format!(
-                "{} ({}{})",
-                extension.title,
-                match &extension.keyword {
-                    Some(keyword) if !extension.built_in => keyword,
-                    _ => "a built-in command",
-                },
-                if extension.main_search {
-                    ", in the main search"
-                } else {
-                    ""
-                }
-            ),
-        ));
-        rows.push(card(k, package_rows(bridge, k, index, extension)));
-    }
+    // Reports of any length scroll with the detail, so they never squeeze the panes.
+    let mut notices: Vec<El> = skipped(s, k).into_iter().collect();
     for problem in bridge.problems() {
-        rows.push(note(k, &problem));
+        notices.push(note(k, &problem));
     }
-    rows.push(note(
-        k,
-        "An extension can use only what it declares and you allow here or when it asks. \
-         Allowing runs nothing it asked for before. Revoking takes effect at once and drops \
-         work it was doing.",
-    ));
-    rows.push(note(
-        k,
-        "Bundled extensions ship with Dupin and are on until you turn them off, except Window \
-         Management, which waits for you to turn it on. \
-         One that answers a built-in command needs both that command's setting and its switch \
-         here on. Run dupin ext eject NAME to copy one into the extensions folder and edit it \
-         there; delete the copy to go back to the bundled one.",
-    ));
-    rows
+    let pending = bridge.pending(None);
+    let listed = &s.extensions.0;
+    let orphans: Vec<_> = pending
+        .iter()
+        .enumerate()
+        .filter(|(_, request)| {
+            !listed
+                .iter()
+                .any(|extension| extension.package == request.package)
+        })
+        .collect();
+    if !orphans.is_empty() {
+        notices.push(heading(k, "waiting-other", "Waiting for you"));
+        notices.push(
+            card(
+                k,
+                orphans
+                    .into_iter()
+                    .map(|(index, request)| pending_row(s, k, index, request))
+                    .collect(),
+            )
+            .key("waiting-other-card"),
+        );
+    }
+    let shown = shown(s);
+    let current = selected(s, &shown);
+    vec![
+        folder,
+        row()
+            .key("extensions")
+            .w_full()
+            .grow(1.0)
+            .min_h(0.0)
+            .mt(4.0)
+            .gap(20.0)
+            .child(list(
+                s,
+                k,
+                bridge,
+                &shown,
+                current.map(|(index, _)| index),
+                &pending,
+            ))
+            .child(detail(s, k, bridge, current, &pending, notices)),
+    ]
+}
+
+/// How many extensions are loaded and how many wait for the user, for the page's title band.
+pub(super) fn count(s: &Prefs, k: &Kit) -> Option<El> {
+    let bridge = s.access.as_ref()?;
+    let loaded = s.extensions.0.len();
+    let pending = bridge.pending(None);
+    let waiting = s
+        .extensions
+        .0
+        .iter()
+        .filter(|extension| pending.iter().any(|request| request.package == extension.package))
+        .count();
+    let mut words = format!("{loaded} loaded");
+    if waiting > 0 {
+        words.push_str(&format!(" · {waiting} waiting"));
+    }
+    Some(
+        text(words)
+            .key("extension-count")
+            .font(k.ty.small)
+            .color(k.c.text_muted),
+    )
+}
+
+fn list(
+    s: &Prefs,
+    k: &Kit,
+    bridge: &Bridge,
+    shown: &[(usize, &Listed)],
+    current: Option<usize>,
+    pending: &[ConsentRequest],
+) -> El {
+    let c = &k.c;
+    let mut list = col()
+        .key("extension-list")
+        .role("list")
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .gap(2.0)
+        .scroll(ScrollSpec { stick_bottom: false });
+    for &(index, extension) in shown {
+        let on = current == Some(index);
+        let id = extension.package.clone();
+        let waiting = pending.iter().any(|request| request.package == extension.package);
+        let state = if bridge.is_turned_off(&extension.package) || !bridge.is_enabled(&extension.package) {
+            "Off"
+        } else {
+            "On"
+        };
+        list = list.child(
+            col()
+                .key(format!("extension-{index}"))
+                .role("listitem")
+                .label(&extension.title)
+                .focusable(true)
+                .focus_selected(on)
+                .focus_ring(2.0, 0.0, c.border_focus)
+                .w_full()
+                .px(10.0)
+                .py(8.0)
+                .gap(2.0)
+                .radius(k.radius.sm)
+                .hover(c.hover)
+                .press(c.pressed)
+                .fill(if on { c.layer_02 } else { c.bg_base })
+                .on_press(move |p: &mut Prefs| p.extension_browser.selected = Some(id.clone()))
+                .child(
+                    row()
+                        .w_full()
+                        .gap(6.0)
+                        .center_y()
+                        .child(extension_icon(k, format!("extension-{index}-icon"), extension))
+                        .child(
+                            text(&extension.title)
+                                .font(k.ty.ui_medium)
+                                .color(c.text_base)
+                                .truncate(),
+                        )
+                        .child(el().grow(1.0))
+                        .children(waiting.then(|| {
+                            Badge::new("Waiting")
+                                .variant(BadgeVariant::Accent)
+                                .build(k)
+                                .key(format!("extension-{index}-waiting"))
+                        })),
+                )
+                .child(
+                    row()
+                        .w_full()
+                        .gap(8.0)
+                        .child(
+                            text(trigger(s, extension))
+                                .font(k.ty.small)
+                                .color(c.text_muted)
+                                .truncate(),
+                        )
+                        .child(el().grow(1.0))
+                        .child(text(state).font(k.ty.small).color(c.text_muted)),
+                ),
+        );
+    }
+    if shown.is_empty() {
+        let words = if s.extension_browser.query.text.trim().is_empty() {
+            "No extensions are loaded."
+        } else {
+            "No matches for this search."
+        };
+        list = list.child(
+            text(words)
+                .px(10.0)
+                .py(8.0)
+                .font(k.ty.small)
+                .color(c.text_muted)
+                .wrap(),
+        );
+    }
+    col()
+        .key("extension-sidebar")
+        .w(LIST_WIDTH)
+        .h_full()
+        .gap(8.0)
+        .child(
+            text_input(&s.extension_browser.query, k.ty.ui)
+                .key("extension-search")
+                .label("Search extensions")
+                .single_line()
+                .placeholder("Search extensions", c.text_muted)
+                .color(c.text_base)
+                .px(8.0)
+                .py(6.0)
+                .radius(k.radius.sm)
+                .fill(c.layer_02)
+                .on_edit(|p: &mut Prefs| &mut p.extension_browser.query)
+                .on_input_change(|p: &mut Prefs, tx: &mut Tx| p.reveal_extension(tx))
+                .on_input_key(|p: &mut Prefs, ev: &KeyEvent, tx: &mut Tx| p.extensions_key(ev, tx)),
+        )
+        .child(list)
+}
+
+/// What reaches an extension: its keywords, or that it answers a built-in command that has none.
+fn trigger(s: &Prefs, extension: &Listed) -> String {
+    let keywords = keywords(s, extension);
+    let reached = if keywords.is_empty() {
+        "Built-in command".into()
+    } else {
+        keywords.join(", ")
+    };
+    if extension.main_search {
+        format!("{reached} · main search")
+    } else {
+        reached
+    }
+}
+
+fn detail(
+    s: &Prefs,
+    k: &Kit,
+    bridge: &Bridge,
+    current: Option<(usize, &Listed)>,
+    pending: &[ConsentRequest],
+    notices: Vec<El>,
+) -> El {
+    let c = &k.c;
+    // Keyed by the selection, so each extension opens at its top, not where the last was left.
+    let detail = col()
+        .key(match current {
+            Some((_, extension)) => format!("extension-detail-{}", extension.package),
+            None => "extension-detail".into(),
+        })
+        .grow(1.0)
+        .min_w(0.0)
+        .h_full()
+        .gap(12.0)
+        .scroll(ScrollSpec { stick_bottom: false })
+        .children(notices);
+    let Some((index, extension)) = current else {
+        return detail.child(
+            col()
+                .key("extension-empty")
+                .w_full()
+                .grow(1.0)
+                .center()
+                .gap(6.0)
+                .child(
+                    text("Select an extension.")
+                        .font(k.ty.small)
+                        .color(c.text_muted)
+                        .wrap(),
+                ),
+        );
+    };
+    let waiting: Vec<_> = pending
+        .iter()
+        .enumerate()
+        .filter(|(_, request)| request.package == extension.package)
+        .collect();
+    let waiting = (!waiting.is_empty()).then(|| {
+        [
+            heading(k, "waiting", "Waiting for you"),
+            card(
+                k,
+                waiting
+                    .into_iter()
+                    .map(|(position, request)| pending_row(s, k, position, request))
+                    .collect(),
+            )
+            .key("waiting-card"),
+        ]
+    });
+    detail
+        .child(
+            row()
+                .key(format!("extension-{index}-heading"))
+                .gap(8.0)
+                .center_y()
+                .mx(ROW_PX)
+                .child(extension_icon(
+                    k,
+                    format!("extension-{index}-detail-icon"),
+                    extension,
+                ))
+                .child(
+                    text(&extension.title)
+                        .key(format!("extension-{index}-title"))
+                        .role("heading")
+                        .font(rune::TextStyle {
+                            size: 20.0,
+                            ..k.ty.ui_medium
+                        })
+                        .color(c.text_base)
+                        .wrap(),
+                ),
+        )
+        .child(
+            text(
+                if extension.keyword.as_deref() == Some(extension.package.as_str()) {
+                    trigger(s, extension)
+                } else {
+                    format!("{} · {}", trigger(s, extension), extension.package)
+                },
+            )
+            .font(k.ty.small)
+            .color(c.text_muted)
+            .mx(ROW_PX)
+            .wrap()
+            .selectable(true),
+        )
+        .children(waiting.into_iter().flatten())
+        .child(card(k, package_rows(bridge, k, index, extension)).key("extension-card"))
+        .child(note(
+            k,
+            "An extension can use only what it declares and you allow here or when it asks. \
+             Allowing runs nothing it asked for before. Revoking takes effect at once and drops \
+             work it was doing.",
+        ))
+        .child(note(
+            k,
+            "Bundled extensions ship with Dupin and are on until you turn them off, except Window \
+             Management, which waits for you to turn it on. \
+             One that answers a built-in command needs both that command's setting and its switch \
+             here on. Run dupin ext eject NAME to copy one into the extensions folder and edit it \
+             there; delete the copy to go back to the bundled one.",
+        ))
+}
+
+/// An extension's own icon, or the puzzle piece when it has none, so names line up.
+fn extension_icon(k: &Kit, key: String, extension: &Listed) -> El {
+    let size = crate::symbols::INLINE;
+    extension
+        .icon
+        .as_ref()
+        .and_then(|icon| crate::symbols::icon(icon, size, k.c.text_base))
+        .map_or_else(
+            || icon(&icons::PUZZLE, size.square).color(k.c.icon_muted),
+            |pixels| el().size(size.square, size.square).pixels(&pixels),
+        )
+        .key(key)
 }
 
 fn folder_setting(s: &Prefs, k: &Kit) -> El {
@@ -132,32 +473,6 @@ fn heading(k: &Kit, key: &str, title: &str) -> El {
         .mt(8.0)
 }
 
-/// An extension's heading: its name, after its own icon when it has one.
-fn package_heading(k: &Kit, index: usize, icon: Option<&dupin_core::Icon>, title: &str) -> El {
-    let size = crate::symbols::INLINE;
-    let icon = icon
-        .and_then(|icon| crate::symbols::icon(icon, size, k.c.text_base))
-        .map(|pixels| {
-            el().key(format!("extension-{index}-icon"))
-                .size(size.square, size.square)
-                .pixels(&pixels)
-        });
-    row()
-        .key(format!("extension-{index}-heading"))
-        .gap(6.0)
-        .center_y()
-        .mx(ROW_PX)
-        .mt(8.0)
-        .children(icon)
-        .child(
-            text(title.to_owned())
-                .key(format!("extension-{index}"))
-                .role("heading")
-                .font(k.ty.ui_medium)
-                .color(k.c.text_base),
-        )
-}
-
 fn name_of(s: &Prefs, id: &PackageId) -> String {
     s.extensions
         .0
@@ -199,11 +514,11 @@ fn pending_row(s: &Prefs, k: &Kit, index: usize, request: &ConsentRequest) -> El
         .on_press(move |s: &mut Prefs| s.revoke(&deny_id, &key))
         .build(k)
         .key(format!("pending-{index}-deny"));
-    setting(
+    stacked(
         k,
         glyph(&request.scope),
         &title,
-        Some(&detail),
+        &detail,
         row().gap(8.0).center_y().child(deny).child(allow),
     )
 }
@@ -307,13 +622,33 @@ fn scope_row(bridge: &Bridge, k: &Kit, key: &str, extension: &Listed, entry: Sco
     for input in dupin_extension_bridge::exec_inputs(&scope) {
         detail.push_str(&format!(" · input {{{input}}} is one line of text"));
     }
-    setting(
-        k,
-        glyph(&scope),
-        &capitalized(&description),
-        Some(&detail),
-        controls,
-    )
+    stacked(k, glyph(&scope), &capitalized(&description), &detail, controls)
+}
+
+/// A row whose controls sit under its words, since a badge and two buttons don't fit beside
+/// them in the detail pane of the narrowest window.
+fn stacked(k: &Kit, glyph: &'static Icon, label: &str, detail: &str, controls: El) -> El {
+    row()
+        .w_full()
+        .px(ROW_PX)
+        .py(10.0)
+        .gap(12.0)
+        .label(label)
+        .child(icon(glyph, 16.0).color(k.c.icon_base).mt(2.0))
+        .child(
+            col()
+                .grow(1.0)
+                .min_w(0.0)
+                .gap(2.0)
+                .child(text(label.to_owned()).font(k.ty.ui).color(k.c.text_base).wrap())
+                .child(
+                    text(detail.to_owned())
+                        .font(DESCRIPTION)
+                        .color(k.c.text_muted)
+                        .wrap(),
+                )
+                .child(controls.mt(6.0).flex_wrap()),
+        )
 }
 
 /// Where the extension came from, and whether its keyword reaches it and what it may use.
@@ -387,6 +722,47 @@ pub(super) fn shown_path(path: &std::path::Path) -> String {
 }
 
 impl Prefs {
+    /// The page's keys: ⌘F to search, ⎋ to clear it, ↑ and ↓ through the extensions found.
+    pub(super) fn extensions_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
+        match ev.key {
+            Key::Command('f') => tx.focus("extension-search", false),
+            Key::Escape if !self.extension_browser.query.text.is_empty() => {
+                self.extension_browser.query = TextEdit::new("");
+                self.extension_browser.query.focused = true;
+                self.reveal_extension(tx);
+            }
+            Key::Down | Key::Up => {
+                let shown = shown(self);
+                if shown.is_empty() {
+                    return true;
+                }
+                let at =
+                    selected(self, &shown).and_then(|(index, _)| shown.iter().position(|&(i, _)| i == index));
+                let next = match (ev.key == Key::Down, at) {
+                    (true, Some(i)) => (i + 1).min(shown.len() - 1),
+                    (false, Some(i)) => i.saturating_sub(1),
+                    _ => 0,
+                };
+                let (index, extension) = shown[next];
+                self.extension_browser.selected = Some(extension.package.clone());
+                tx.scroll_into_view(format!("extension-{index}"));
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// After the search changes, keeps the selection while the search still finds it, else
+    /// selects the first it finds, so clearing the search doesn't move the detail elsewhere, and
+    /// scrolls the list to it.
+    fn reveal_extension(&mut self, tx: &mut Tx) {
+        let Some((index, extension)) = selected(self, &shown(self)) else {
+            return;
+        };
+        self.extension_browser.selected = Some(extension.package.clone());
+        tx.scroll_into_view(format!("extension-{index}"));
+    }
+
     pub fn reflect_extension_access(&mut self, bridge: Bridge) {
         self.access = Some(bridge);
     }
@@ -415,9 +791,34 @@ impl Prefs {
         names
     }
 
-    /// Opens Settings on Extensions, as a consent row's Open Settings does.
-    pub fn show_extensions(&mut self) {
+    /// Opens Settings on Extensions with `id` selected, as a consent row's Open Settings does,
+    /// clearing a search that would hide it.
+    pub fn show_extensions(&mut self, id: PackageId, tx: &mut Tx) {
         self.show(super::Page::Extensions);
+        if let Some(extension) = self.extensions.0.iter().find(|extension| extension.package == id) {
+            if !matches(self, extension, &self.extension_browser.query.text) {
+                self.extension_browser.query = TextEdit::new("");
+            }
+            self.extension_browser.selected = Some(id.clone());
+            self.reveal_extension(tx);
+        }
+        // Show what it asks for, wherever the detail was scrolled to: the row of its first
+        // waiting request, which an unlisted package's sits among the notices, or its switch
+        // when the request was to turn it on.
+        let waiting = self.access.as_ref().and_then(|bridge| {
+            bridge
+                .pending(None)
+                .iter()
+                .position(|request| request.package == id)
+        });
+        match waiting {
+            Some(index) => tx.scroll_into_view(format!("pending-{index}-deny")),
+            None => {
+                if let Some((index, _)) = selected(self, &shown(self)) {
+                    tx.scroll_into_view(format!("extension-{index}-enabled"));
+                }
+            }
+        }
     }
 
     fn allow(&mut self, id: &PackageId, revision: &dupin_extension_bridge::Revision, scope: &Scope) {
