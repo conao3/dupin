@@ -569,7 +569,7 @@ mod tests {
             "abababababab",
             "Visual Studio Code",
             "Aperçu Résumé",
-            "x-ryoppippi/dupin issue 218",
+            "dupinapp/dupin issue 218",
             "mississippi",
             "Activity Monitor",
             "Audio MIDI Setup",

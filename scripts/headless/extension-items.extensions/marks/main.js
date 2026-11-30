@@ -7,9 +7,9 @@ export function items() {
 					{
 						id: 'dupin',
 						title: 'Dupin',
-						subtitle: 'github.com/x-ryoppippi/dupin',
+						subtitle: 'github.com/dupinapp/dupin',
 						icon: 'icons/mark.svg',
-						url: 'https://github.com/x-ryoppippi/dupin',
+						url: 'https://github.com/dupinapp/dupin',
 					},
 					{
 						id: 'rune',

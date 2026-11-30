@@ -5,7 +5,7 @@ An [example extension](./extensions.md#example-extensions) that lists the proces
 ## Install it
 
 ```sh
-git clone https://github.com/x-ryoppippi/dupin
+git clone https://github.com/dupinapp/dupin
 dupin ext install ./dupin/examples/extensions/proc
 ```
 

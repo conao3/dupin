@@ -57,7 +57,7 @@ export function items(ctx) {
     sections: [
       { title: 'Projects', items: [
         { id: 'dupin', title: 'Dupin', subtitle: `${ctx.reason} after ${ctx.cursor}`, keywords: ['launcher'], icon: 'icons/dupin.png',
-          url: 'https://github.com/x-ryoppippi/dupin', detail: { markdown: '**Fast**', metadata: [{ label: 'Stars', text: '9' }] },
+          url: 'https://github.com/dupinapp/dupin', detail: { markdown: '**Fast**', metadata: [{ label: 'Stars', text: '9' }] },
           actions: [{ title: 'Forget', run: 'forget', data: { id: 'dupin' } }] },
         { id: 'rune', title: 'Rune', url: 'https://github.com/anomalyco/rune' },
       ] },
@@ -524,7 +524,7 @@ impl Provider for NativeCatalogue {
 fn a_port_answers_like_the_native_catalogue_it_replaces() {
     dupin_extension_host::skip_inside_a_sandbox!();
     let rows = r#"[
-  { "id": "dupin", "title": "Dupin", "subtitle": "A launcher", "keywords": ["launcher"], "url": "https://github.com/x-ryoppippi/dupin", "section": "Projects" },
+  { "id": "dupin", "title": "Dupin", "subtitle": "A launcher", "keywords": ["launcher"], "url": "https://github.com/dupinapp/dupin", "section": "Projects" },
   { "id": "rune", "title": "Rune", "subtitle": "A UI toolkit", "url": "https://github.com/anomalyco/rune", "section": "Projects" },
   { "id": "book", "title": "The Rust Book", "subtitle": "Reading", "url": "https://doc.rust-lang.org/book/" },
   { "id": "nomicon", "title": "The Rustonomicon", "subtitle": "Reading", "url": "https://doc.rust-lang.org/nomicon/" }

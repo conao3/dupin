@@ -2,7 +2,7 @@ cask "dupin@nightly" do
   version :latest
   sha256 :no_check
 
-  url "https://github.com/x-ryoppippi/dupin/releases/download/nightly/Dupin.zip"
+  url "https://github.com/dupinapp/dupin/releases/download/nightly/Dupin.zip"
   name "Dupin Nightly"
   desc "Lightweight resident launcher"
   homepage "https://dupin.app/"

@@ -33,7 +33,7 @@ fn post(url: &str) -> Request {
     }
 }
 
-const API: &str = "https://api.github.com/repos/x-ryoppippi/dupin";
+const API: &str = "https://api.github.com/repos/dupinapp/dupin";
 
 fn check(broker: &Broker, package: &PackageId, request: &Request, trigger: Trigger) -> Decision {
     broker.check(package, &rev(R1), request, trigger)

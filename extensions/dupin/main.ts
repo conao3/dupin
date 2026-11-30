@@ -1,6 +1,6 @@
 import type { Item } from 'dupin';
 
-const repository = 'https://github.com/x-ryoppippi/dupin';
+const repository = 'https://github.com/dupinapp/dupin';
 const docs = 'https://dupin.app/docs';
 
 const rows: Item[] = [

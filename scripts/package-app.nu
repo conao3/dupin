@@ -19,7 +19,7 @@ def main [
 ]: nothing -> record {
     let root = $env.FILE_PWD | path dirname
     cd $root
-    let repo = "x-ryoppippi/dupin"
+    let repo = "dupinapp/dupin"
     let base = cat VERSION | str trim
     # Commits along main only grow, so the count orders builds across both channels.
     let build = ^git rev-list --count HEAD | str trim

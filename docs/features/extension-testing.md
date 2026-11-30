@@ -216,7 +216,7 @@ Symbolic links are refused, so a fixture can't make the runner read outside the 
 	"replies": {
 		"http": [
 			{
-				"request": { "url": "https://api.github.com/repos/x-ryoppippi/dupin" },
+				"request": { "url": "https://api.github.com/repos/dupinapp/dupin" },
 				"response": { "json": { "archived": false } }
 			}
 		]

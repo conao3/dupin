@@ -77,7 +77,7 @@ fn scope_keys_round_trip_through_their_written_form() {
 
 #[test]
 fn identifiers_are_validated() {
-    assert!(PackageId::new("github:x-ryoppippi/dupin-bookmarks").is_ok());
+    assert!(PackageId::new("github:dupinapp/dupin-bookmarks").is_ok());
     assert!(PackageId::new("local:/Users/me/My Extension").is_ok());
     assert!(PackageId::new("").is_err());
     assert!(PackageId::new("a\nb").is_err());

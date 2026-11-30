@@ -170,7 +170,7 @@
 	</section>
 	<footer>
 		<a href="/v1/stats">Download aggregate JSON</a>
-		<a href="https://github.com/x-ryoppippi/dupin/tree/main/telemetry">Inspect the source</a>
+		<a href="https://github.com/dupinapp/dupin/tree/main/telemetry">Inspect the source</a>
 		<a href="https://dupin.app">Dupin</a>
 	</footer>
 </main>

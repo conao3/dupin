@@ -7,7 +7,7 @@
         <a href="https://dupin.app">Website</a> ·
         <a href="https://dupin.app/docs/">Docs</a> ·
         <a href="https://dupin.app/download/">Download</a> ·
-        <a href="https://github.com/x-ryoppippi/dupin/releases">Releases</a>
+        <a href="https://github.com/dupinapp/dupin/releases">Releases</a>
     </p>
     <img src="./docs/images/readme/hero-dark.webp" alt="Six Dupin panels in Liquid Glass over a dusk landscape: the ⌘K actions for Maps, a Reports folder being filtered, the Dictionary card for serendipity, searching inside files, the ? list of commands and their keywords, and clipboard history." width="876">
 </div>
@@ -24,7 +24,7 @@
 
 ```sh
 brew install --cask x-ryoppippi/tap/dupin@nightly
-nix profile install github:x-ryoppippi/dupin
+nix profile install github:dupinapp/dupin
 ```
 
 Free ⌘Space first ([how](./docs/features/hotkeys.md#freeing-the-hotkey)). More ways to install, and everything else, are in the docs.

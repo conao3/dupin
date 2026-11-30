@@ -104,7 +104,7 @@ def "main generate" [output: path]: nothing -> nothing {
             "Third-party notices for Dupin"
             ""
             "Dupin is free software under the GNU General Public License, version 3 or later; its"
-            "source is at https://github.com/x-ryoppippi/dupin. It includes the open-source code"
+            "source is at https://github.com/dupinapp/dupin. It includes the open-source code"
             "and data below, each under the licence shown with it."
         ] | str join "\n")
         ...$crates

@@ -82,7 +82,7 @@ controlled, so these are observations, not stable speedup estimates. They do
 not establish the exact cause of each miss or show that path settings would
 resolve it. The development shell and CI keep their existing
 configuration. Sharing compiled Nix dependency outputs remains a separate
-experiment tracked by [#95](https://github.com/x-ryoppippi/dupin/issues/95).
+experiment tracked by [#95](https://github.com/dupinapp/dupin/issues/95).
 
 ## Testbox run
 

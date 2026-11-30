@@ -1,4 +1,4 @@
-export const repo = 'https://github.com/x-ryoppippi/dupin';
+export const repo = 'https://github.com/dupinapp/dupin';
 export const docsUrl = '/docs/';
 export const releasesUrl = `${repo}/releases`;
 export const sponsorUrl = 'https://github.com/sponsors/ryoppippi';
@@ -31,7 +31,7 @@ export const freeHotkeySteps = [
 	'Remove ⌘Space from any other launcher that holds it, such as Raycast or Alfred.',
 ] as const;
 
-export const nixInstall = 'nix profile install github:x-ryoppippi/dupin';
+export const nixInstall = 'nix profile install github:dupinapp/dupin';
 
 export const setupPrompt = `Install Dupin, a launcher for Apple silicon Macs, on this Mac and make ⌘Space open it.
 

@@ -305,8 +305,8 @@ For local inspection, the uploader defaults to a JSON manifest without network
 access. Explicit upload reads `GH_TOKEN` from the caller's environment:
 
 ```sh
-nu scripts/e2e-assets.nu x-ryoppippi/dupin target/e2e
-nu scripts/e2e-assets.nu x-ryoppippi/dupin target/e2e --upload
+nu scripts/e2e-assets.nu dupinapp/dupin target/e2e
+nu scripts/e2e-assets.nu dupinapp/dupin target/e2e --upload
 nu scripts/tests/e2e-assets.nu
 ```
 
@@ -435,7 +435,7 @@ The comparison goes to the job's summary, and the Latency comment workflow (`lat
 Agents working on or reviewing a pull request should read its latency comment and investigate any scenario it flags before calling the work done.
 
 ```sh
-nu scripts/latency.nu fetch-main x-ryoppippi/dupin <commit> --out target/latency/main.json   # needs gh
+nu scripts/latency.nu fetch-main dupinapp/dupin <commit> --out target/latency/main.json   # needs gh
 nu scripts/latency.nu report target/latency/results.json target/latency/main.json
 ```
 
@@ -451,7 +451,7 @@ On a pull request, `scripts/size.nu report` compares them with those of the CI r
 nix build .#dupin
 nu scripts/size.nu measure result/Applications/Dupin.app --out target/size.json
 nu scripts/size.nu report target/size.json                              # the sizes alone
-nu scripts/size.nu report target/size.json --repo x-ryoppippi/dupin    # against main's (needs gh)
+nu scripts/size.nu report target/size.json --repo dupinapp/dupin    # against main's (needs gh)
 ```
 
 There is no per-crate breakdown: the shipped binary is stripped, and `cargo bloat --crates` would need a second fat-LTO build with symbols, which takes several times the minute it could cost.
@@ -464,7 +464,7 @@ Keypress latency measures how fast the results arrive; search quality measures w
 cargo build -p dupin-search-quality                                    # or nix build .#dupin-search-quality
 nu scripts/search-quality.nu run                                       # target/search-quality/results.json
 nu scripts/search-quality.nu compare main.json target/search-quality/results.json
-nu scripts/search-quality.nu report target/search-quality/results.json --repo x-ryoppippi/dupin   # against main's (needs gh)
+nu scripts/search-quality.nu report target/search-quality/results.json --repo dupinapp/dupin   # against main's (needs gh)
 ```
 
 `scripts/search-quality/corpus.toml` holds the fixtures, none of them read from a real Mac: a stock macOS install's apps and a plausible set of third-party ones chosen for names that compete for the same letters (Arc, Ardia and Arto; AppCleaner, Activity Monitor and Alfred 6), the other names Spotlight knows an app by (System Settings as System Preferences, Music as Apple Radio), the commands keywords enter (`cal`, `d`, `clip`, `emoji`, `snap`, …), web search aliases, `[aliases]` for apps, and named histories of picks: `base`, a heavy user's month, and smaller ones for particular scenarios, such as the report of #300. The web search's own row stands in for the bundled web-search extension, which the benchmark leaves out: it only has to take the pinned first place a typed alias gives it.

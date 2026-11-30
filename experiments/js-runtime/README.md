@@ -1,7 +1,7 @@
 # Native JavaScript runtime experiment
 
 This is the adoption gate for native QuickJS-ng through `rquickjs`, the first step
-of the [extension platform rollout](https://github.com/x-ryoppippi/dupin/issues/218).
+of the [extension platform rollout](https://github.com/dupinapp/dupin/issues/218).
 It measures a pinned Dupin revision, not the current working tree, and it does not
 adopt the runtime: no Dupin crate depends on `rquickjs` after this experiment.
 

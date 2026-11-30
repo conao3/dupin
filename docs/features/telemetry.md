@@ -6,11 +6,11 @@ Official Dupin releases send one small anonymous usage ping a day, so the projec
 
 Every part of it is public, so you never have to take this page's word for it:
 
-- **Client source**: what decides whether, when and what to send is [`crates/dupin/src/telemetry.rs`](https://github.com/x-ryoppippi/dupin/blob/main/crates/dupin/src/telemetry.rs).
-- **Server source**: the collector is a small Cloudflare Worker in [`telemetry/`](https://github.com/x-ryoppippi/dupin/tree/main/telemetry), in the same repository, so you can read exactly what it validates and stores.
+- **Client source**: what decides whether, when and what to send is [`crates/dupin/src/telemetry.rs`](https://github.com/dupinapp/dupin/blob/main/crates/dupin/src/telemetry.rs).
+- **Server source**: the collector is a small Cloudflare Worker in [`telemetry/`](https://github.com/dupinapp/dupin/tree/main/telemetry), in the same repository, so you can read exactly what it validates and stores.
 - **Public statistics**: the [usage dashboard](https://telemetry.dupin.app/) publishes the daily aggregates, and so does its [JSON endpoint](https://telemetry.dupin.app/v1/stats). Neither exposes an anonymous ID.
-- **One definition of the payload**: the ping is the Rust [`Ping`](https://github.com/x-ryoppippi/dupin/blob/main/crates/dupin-telemetry/src/lib.rs) type. The collector's validation schema is generated from it, and CI fails if the two disagree, so Dupin can't quietly start sending a field the collector doesn't document.
-- **Builds**: releases are built, signed and notarized by the public [package workflow](https://github.com/x-ryoppippi/dupin/blob/main/.github/workflows/package.yml) on GitHub Actions, never on a developer's Mac.
+- **One definition of the payload**: the ping is the Rust [`Ping`](https://github.com/dupinapp/dupin/blob/main/crates/dupin-telemetry/src/lib.rs) type. The collector's validation schema is generated from it, and CI fails if the two disagree, so Dupin can't quietly start sending a field the collector doesn't document.
+- **Builds**: releases are built, signed and notarized by the public [package workflow](https://github.com/dupinapp/dupin/blob/main/.github/workflows/package.yml) on GitHub Actions, never on a developer's Mac.
 
 ## What is sent
 

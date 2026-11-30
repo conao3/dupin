@@ -5,7 +5,7 @@ An [example extension](./extensions.md#example-extensions) that moves and resize
 ## Install it
 
 ```sh
-git clone https://github.com/x-ryoppippi/dupin
+git clone https://github.com/dupinapp/dupin
 dupin ext install ./dupin/examples/extensions/window-management
 ```
 

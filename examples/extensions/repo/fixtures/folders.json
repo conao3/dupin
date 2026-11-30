@@ -18,8 +18,8 @@
 				"linked/.git": "gitdir: /Users/dupin/src/team/app/.git/worktrees/linked\n"
 			},
 			"ghq": {
-				"github.com/x-ryoppippi/dupin/.git/HEAD": "ref: refs/heads/main\n",
-				"github.com/x-ryoppippi/dupin/extensions/inner/.git/HEAD": "ref: refs/heads/main\n"
+				"github.com/dupinapp/dupin/.git/HEAD": "ref: refs/heads/main\n",
+				"github.com/dupinapp/dupin/extensions/inner/.git/HEAD": "ref: refs/heads/main\n"
 			},
 			"src": {
 				".hidden/secret/.git/HEAD": "ref: refs/heads/main\n",
@@ -92,7 +92,7 @@
 								"run": {
 									"action": "openEditor",
 									"data": {
-										"path": "/Users/dupin/ghq/github.com/x-ryoppippi/dupin"
+										"path": "/Users/dupin/ghq/github.com/dupinapp/dupin"
 									}
 								},
 								"title": "Open in Editor"
@@ -101,17 +101,17 @@
 								"run": {
 									"action": "openTerminal",
 									"data": {
-										"path": "/Users/dupin/ghq/github.com/x-ryoppippi/dupin"
+										"path": "/Users/dupin/ghq/github.com/dupinapp/dupin"
 									}
 								},
 								"title": "Open in Terminal"
 							},
 							{
-								"reveal": "/Users/dupin/ghq/github.com/x-ryoppippi/dupin",
+								"reveal": "/Users/dupin/ghq/github.com/dupinapp/dupin",
 								"title": "Reveal in Finder"
 							},
 							{
-								"copy": "/Users/dupin/ghq/github.com/x-ryoppippi/dupin",
+								"copy": "/Users/dupin/ghq/github.com/dupinapp/dupin",
 								"title": "Copy Path"
 							}
 						],
@@ -119,7 +119,7 @@
 							"metadata": [
 								{
 									"label": "Path",
-									"text": "/Users/dupin/ghq/github.com/x-ryoppippi/dupin"
+									"text": "/Users/dupin/ghq/github.com/dupinapp/dupin"
 								},
 								{
 									"label": "Status",
@@ -127,9 +127,9 @@
 								}
 							]
 						},
-						"id": "r07b423fc5da800b6",
-						"keywords": ["x-ryoppippi/dupin", "x-ryoppippi", "github.com"],
-						"subtitle": "x-ryoppippi · github.com",
+						"id": "rd68b3fd486c7352e",
+						"keywords": ["dupinapp/dupin", "dupinapp", "github.com"],
+						"subtitle": "dupinapp · github.com",
 						"title": "dupin"
 					},
 					{
@@ -184,7 +184,7 @@
 					{
 						"repos": [
 							"/Users/dupin/src/team/app",
-							"/Users/dupin/ghq/github.com/x-ryoppippi/dupin",
+							"/Users/dupin/ghq/github.com/dupinapp/dupin",
 							"/Users/dupin/Developer/linked"
 						],
 						"status": {}

@@ -4,7 +4,7 @@
 
 The owner wants a minimal core: anything that can be an extension should be one, so built-in features ship as bundled extensions and users and agents extend actions the same way. Packages already add kind actions (`provides.kinds.<kind>`, an `actions` export, gated by `rows:<kind>` and composed through `[advanced]`; [Kind](./extension-platform.md#architecture), rollout step 9). This audit lists every action the native `text`, `url`, `file` and `app` kinds offer, and the other built-ins that are still native, and decides for each whether it moves to a bundled package, stays native, or needs a host service first. It also names the platform gaps that block several moves at once and proposes one mechanism for each.
 
-Two mechanisms are being built for [#381](https://github.com/x-ryoppippi/dupin/issues/381) (Quit, Hide and Force Quit as a bundled `running-apps` package): a bundled package composing its kind actions by default, and actions declaring their availability. This design depends on both and does not specify them again; [Platform gaps](#platform-gaps) only records what the moves below need from them.
+Two mechanisms are being built for [#381](https://github.com/dupinapp/dupin/issues/381) (Quit, Hide and Force Quit as a bundled `running-apps` package): a bundled package composing its kind actions by default, and actions declaring their availability. This design depends on both and does not specify them again; [Platform gaps](#platform-gaps) only records what the moves below need from them.
 
 ## Criteria
 

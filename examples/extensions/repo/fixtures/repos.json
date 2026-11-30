@@ -16,7 +16,7 @@
 		"files": {
 			"ghq": {
 				"github.com/ryoppippi/ccusage/.git/HEAD": "ref: refs/heads/main\n",
-				"github.com/x-ryoppippi/dupin/.git/HEAD": "ref: refs/heads/main\n",
+				"github.com/dupinapp/dupin/.git/HEAD": "ref: refs/heads/main\n",
 				"gitlab.com/someone/notes/.git/HEAD": "ref: refs/heads/main\n"
 			},
 			"src": {
@@ -29,7 +29,7 @@
 			{
 				"profile": "ghq-list",
 				"status": 0,
-				"stdout": "/Users/dupin/ghq/github.com/ryoppippi/ccusage\n/Users/dupin/ghq/github.com/x-ryoppippi/dupin\n/Users/dupin/ghq/gitlab.com/someone/notes\n",
+				"stdout": "/Users/dupin/ghq/github.com/ryoppippi/ccusage\n/Users/dupin/ghq/github.com/dupinapp/dupin\n/Users/dupin/ghq/gitlab.com/someone/notes\n",
 				"stderr": ""
 			},
 			{
@@ -39,7 +39,7 @@
 					"-c",
 					"core.fsmonitor=false",
 					"-C",
-					"/Users/dupin/ghq/github.com/x-ryoppippi/dupin",
+					"/Users/dupin/ghq/github.com/dupinapp/dupin",
 					"status",
 					"--porcelain=v2",
 					"--branch"
@@ -50,13 +50,7 @@
 			},
 			{
 				"profile": "git-last-commit",
-				"args": [
-					"-C",
-					"/Users/dupin/ghq/github.com/x-ryoppippi/dupin",
-					"log",
-					"-1",
-					"--format=%ct"
-				],
+				"args": ["-C", "/Users/dupin/ghq/github.com/dupinapp/dupin", "log", "-1", "--format=%ct"],
 				"status": 0,
 				"stdout": "1795680000\n",
 				"stderr": ""
@@ -65,13 +59,13 @@
 				"profile": "git-remote",
 				"args": [
 					"-C",
-					"/Users/dupin/ghq/github.com/x-ryoppippi/dupin",
+					"/Users/dupin/ghq/github.com/dupinapp/dupin",
 					"config",
 					"--get",
 					"remote.origin.url"
 				],
 				"status": 0,
-				"stdout": "https://ryoppippi@github.com/x-ryoppippi/dupin.git\n",
+				"stdout": "https://ryoppippi@github.com/dupinapp/dupin.git\n",
 				"stderr": ""
 			},
 			{
@@ -200,7 +194,7 @@
 								"run": {
 									"action": "openEditor",
 									"data": {
-										"path": "/Users/dupin/ghq/github.com/x-ryoppippi/dupin"
+										"path": "/Users/dupin/ghq/github.com/dupinapp/dupin"
 									}
 								},
 								"title": "Open in Editor"
@@ -209,25 +203,25 @@
 								"run": {
 									"action": "openTerminal",
 									"data": {
-										"path": "/Users/dupin/ghq/github.com/x-ryoppippi/dupin"
+										"path": "/Users/dupin/ghq/github.com/dupinapp/dupin"
 									}
 								},
 								"title": "Open in Terminal"
 							},
 							{
-								"reveal": "/Users/dupin/ghq/github.com/x-ryoppippi/dupin",
+								"reveal": "/Users/dupin/ghq/github.com/dupinapp/dupin",
 								"title": "Reveal in Finder"
 							},
 							{
 								"title": "Open on GitHub",
-								"url": "https://github.com/x-ryoppippi/dupin"
+								"url": "https://github.com/dupinapp/dupin"
 							},
 							{
-								"copy": "/Users/dupin/ghq/github.com/x-ryoppippi/dupin",
+								"copy": "/Users/dupin/ghq/github.com/dupinapp/dupin",
 								"title": "Copy Path"
 							},
 							{
-								"copy": "https://github.com/x-ryoppippi/dupin.git",
+								"copy": "https://github.com/dupinapp/dupin.git",
 								"title": "Copy Remote URL"
 							}
 						],
@@ -235,7 +229,7 @@
 							"metadata": [
 								{
 									"label": "Path",
-									"text": "/Users/dupin/ghq/github.com/x-ryoppippi/dupin"
+									"text": "/Users/dupin/ghq/github.com/dupinapp/dupin"
 								},
 								{
 									"label": "Branch",
@@ -255,7 +249,7 @@
 								},
 								{
 									"label": "Remote",
-									"text": "https://github.com/x-ryoppippi/dupin.git"
+									"text": "https://github.com/dupinapp/dupin.git"
 								},
 								{
 									"label": "Checked",
@@ -263,9 +257,9 @@
 								}
 							]
 						},
-						"id": "r07b423fc5da800b6",
-						"keywords": ["x-ryoppippi/dupin", "x-ryoppippi", "github.com"],
-						"subtitle": "x-ryoppippi · github.com",
+						"id": "rd68b3fd486c7352e",
+						"keywords": ["dupinapp/dupin", "dupinapp", "github.com"],
+						"subtitle": "dupinapp · github.com",
 						"title": "dupin"
 					},
 					{
@@ -463,7 +457,7 @@
 				"storage": [
 					{
 						"repos": [
-							"/Users/dupin/ghq/github.com/x-ryoppippi/dupin",
+							"/Users/dupin/ghq/github.com/dupinapp/dupin",
 							"/Users/dupin/ghq/github.com/ryoppippi/ccusage",
 							"/Users/dupin/ghq/gitlab.com/someone/notes",
 							"/Users/dupin/src/scratch"
@@ -478,14 +472,14 @@
 								"commit": 1795500000000,
 								"remote": "git@github.com:ryoppippi/ccusage.git"
 							},
-							"/Users/dupin/ghq/github.com/x-ryoppippi/dupin": {
+							"/Users/dupin/ghq/github.com/dupinapp/dupin": {
 								"ahead": 2,
 								"at": 1795683600000,
 								"behind": 0,
 								"branch": "feat/repo",
 								"changes": 2,
 								"commit": 1795680000000,
-								"remote": "https://github.com/x-ryoppippi/dupin.git"
+								"remote": "https://github.com/dupinapp/dupin.git"
 							},
 							"/Users/dupin/src/scratch": {
 								"ahead": 0,

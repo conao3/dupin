@@ -74,7 +74,7 @@ fn items_answers_with_the_whole_catalogue_its_sections_and_details() {
                ttl: 60,
                cursor: `seen ${ctx.reason} ${ctx.cursor}`,
                sections: [
-                 { title: 'Pinned', items: [{ id: 'dupin', title: 'Dupin', keywords: ['launcher'], url: 'https://github.com/x-ryoppippi/dupin',
+                 { title: 'Pinned', items: [{ id: 'dupin', title: 'Dupin', keywords: ['launcher'], url: 'https://github.com/dupinapp/dupin',
                    detail: { markdown: '# Dupin\n**fast**', metadata: [{ label: 'Stars', text: '9' }] } }] },
                  { title: 'Other', items: [{ id: 'rune', title: 'Rune', icon: 'assets/rune.png', section: 'Mine',
                    actions: [{ title: 'Forget', run: 'forget', data: { id: 'rune', at: [1, 2] } }] }] },

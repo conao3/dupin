@@ -1,6 +1,6 @@
 # {{title}}
 
-A [Dupin](https://github.com/x-ryoppippi/dupin) extension. Type `{{keyword}}`, a space and a name to greet it; Enter copies the greeting.
+A [Dupin](https://github.com/dupinapp/dupin) extension. Type `{{keyword}}`, a space and a name to greet it; Enter copies the greeting.
 
 ## Develop
 

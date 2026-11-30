@@ -31,7 +31,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           path-to-signatures: signatures/version1/cla.json
-          path-to-document: https://github.com/x-ryoppippi/dupin/blob/main/CLA.md
+          path-to-document: https://github.com/dupinapp/dupin/blob/main/CLA.md
           # Signatures live on their own unprotected branch, away from main.
           branch: cla-signatures
           allowlist: ryoppippi,dupin-release[bot],autofix-ci[bot],dependabot[bot],renovate[bot],github-actions[bot],coderabbitai[bot]

@@ -21,7 +21,7 @@
 						"actions": [
 							{
 								"title": "Open URL",
-								"url": "https://github.com/x-ryoppippi/dupin/issues/new"
+								"url": "https://github.com/dupinapp/dupin/issues/new"
 							}
 						],
 						"id": "#0",
@@ -59,7 +59,7 @@
 						"actions": [
 							{
 								"title": "Open URL",
-								"url": "https://github.com/x-ryoppippi/dupin/issues/new"
+								"url": "https://github.com/dupinapp/dupin/issues/new"
 							}
 						],
 						"id": "#0",
@@ -70,11 +70,11 @@
 						"actions": [
 							{
 								"title": "Open URL",
-								"url": "https://github.com/x-ryoppippi/dupin"
+								"url": "https://github.com/dupinapp/dupin"
 							}
 						],
 						"id": "#1",
-						"subtitle": "https://github.com/x-ryoppippi/dupin",
+						"subtitle": "https://github.com/dupinapp/dupin",
 						"title": "Source code"
 					}
 				],

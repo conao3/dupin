@@ -155,7 +155,7 @@ The system launcher keeps improving and suits many people. Dupin is for those wh
 <details>
 <summary>Is Dupin open source?</summary>
 
-Yes, under [GPL-3.0-or-later](https://github.com/x-ryoppippi/dupin/blob/main/LICENSE). Contributions are made under the [CLA](https://github.com/x-ryoppippi/dupin/blob/main/CLA.md) ([Contributing](https://github.com/x-ryoppippi/dupin/blob/main/CONTRIBUTING.md)).
+Yes, under [GPL-3.0-or-later](https://github.com/dupinapp/dupin/blob/main/LICENSE). Contributions are made under the [CLA](https://github.com/dupinapp/dupin/blob/main/CLA.md) ([Contributing](https://github.com/dupinapp/dupin/blob/main/CONTRIBUTING.md)).
 
 </details>
 
@@ -176,6 +176,6 @@ After C. Auguste Dupin, Poe's detective and the source of the line Sherlock, Wat
 <details>
 <summary>Where do I report bugs or ask questions?</summary>
 
-On [GitHub issues](https://github.com/x-ryoppippi/dupin/issues).
+On [GitHub issues](https://github.com/dupinapp/dupin/issues).
 
 </details>

@@ -375,7 +375,7 @@ The repository's [`examples/extensions`](../../examples/extensions) holds packag
 To install one, clone the repository and install the package's folder, then turn on the extensions folder and the package in Settings → Extensions:
 
 ```sh
-git clone https://github.com/x-ryoppippi/dupin
+git clone https://github.com/dupinapp/dupin
 dupin ext install ./dupin/examples/extensions/proc
 ```
 

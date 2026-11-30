@@ -16,11 +16,11 @@ await test('links reach published pages on the site and everything else on GitHu
 	assert.equal(siteUrl(root, calendar, '../usage.md'), '/docs/');
 	assert.equal(
 		siteUrl(root, calendar, '../development.md#headless-renders'),
-		'https://github.com/x-ryoppippi/dupin/blob/main/docs/development.md#headless-renders',
+		'https://github.com/dupinapp/dupin/blob/main/docs/development.md#headless-renders',
 	);
 	assert.equal(
 		siteUrl(root, calendar, '../../extensions/calendar'),
-		'https://github.com/x-ryoppippi/dupin/tree/main/extensions/calendar',
+		'https://github.com/dupinapp/dupin/tree/main/extensions/calendar',
 	);
 	assert.equal(
 		siteUrl(root, calendar, '../images/calendar/upcoming-dark.png'),

@@ -61,7 +61,7 @@ Reading a snapshot returns what you saved, which can include what you typed and 
 ## Notes
 
 - `get_active_config`, `open_panel`, `pick` and the snapshot tools need the resident launcher running.
-- No tool writes configuration, runs a script or opens a file ([#34](https://github.com/x-ryoppippi/dupin/issues/34)).
+- No tool writes configuration, runs a script or opens a file ([#34](https://github.com/dupinapp/dupin/issues/34)).
 
 <details>
 <summary>More notes</summary>

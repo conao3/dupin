@@ -128,7 +128,7 @@ export function items() {
 				id: 'dupin',
 				title: 'Dupin',
 				keywords: ['launcher'],
-				url: 'https://github.com/x-ryoppippi/dupin',
+				url: 'https://github.com/dupinapp/dupin',
 			},
 		],
 	};
@@ -223,7 +223,7 @@ export function items() {
 						id: 'dupin',
 						title: 'Dupin',
 						keywords: ['launcher'],
-						url: 'https://github.com/x-ryoppippi/dupin',
+						url: 'https://github.com/dupinapp/dupin',
 					},
 				],
 			},
