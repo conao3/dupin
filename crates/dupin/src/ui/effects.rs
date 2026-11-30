@@ -92,7 +92,7 @@ impl Ui {
                             crate::log::warn("couldn't show the Quick Look preview");
                         }
                     }
-                    Action::CopyFiles(paths) => self.copy_files(&paths, tx),
+                    Action::CopyFiles(paths) => self.copy_files(&paths),
 
                     Action::ChooseApplication(_)
                     | Action::Trash(_)

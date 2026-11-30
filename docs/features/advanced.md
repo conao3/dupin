@@ -190,6 +190,7 @@ The IDs are stable: they name the same action in every release.
 | `file` | `open-with`  | Open with…                                 |
 | `file` | `reveal`     | Reveal in Finder, which <kbd>⌘↩</kbd> runs |
 | `file` | `quick-look` | Quick Look, which <kbd>⌘Y</kbd> runs       |
+| `file` | `copy`       | Copy                                       |
 | `file` | `copy-name`  | Copy name                                  |
 | `file` | `rename`     | Rename…                                    |
 | `file` | `move-to`    | Move to…                                   |

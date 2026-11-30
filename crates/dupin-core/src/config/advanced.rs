@@ -518,7 +518,7 @@ order = ["quick-look"]
         for (source, expected) in [
             (
                 "[advanced.kinds.file]\nhide = [\"quicklook\"]",
-                "advanced.kinds.file.hide names `quicklook`, which isn't one of the file kind's actions (open, browse, open-with, reveal, quick-look, copy-name, rename, move-to, copy-to, duplicate, compress, trash) or a package's kind action, written `<package>/<action>`",
+                "advanced.kinds.file.hide names `quicklook`, which isn't one of the file kind's actions (open, browse, open-with, reveal, quick-look, copy, copy-name, rename, move-to, copy-to, duplicate, compress, trash) or a package's kind action, written `<package>/<action>`",
             ),
             (
                 "[advanced.kinds.app]\norder = [\"trash\"]",

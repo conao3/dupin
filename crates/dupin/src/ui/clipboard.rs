@@ -10,9 +10,16 @@ use crate::extensions::Extension;
 const PASTE_ACCESS_NOTICE: &str = "Copied. To paste into the front app as well, allow Dupin in System Settings › Privacy & Security › Accessibility.";
 
 impl Ui {
-    pub(super) fn copy_files(&mut self, paths: &[PathBuf], tx: &mut Tx) {
-        if let Err(error) = dupin_mac::clipboard::copy_files(paths) {
-            self.show_notice(error, tx);
+    pub(super) fn copy_files(&mut self, paths: &[PathBuf]) {
+        if rune::tooling::is_headless() {
+            return;
+        }
+        let copied = match paths.iter().find(|path| path.symlink_metadata().is_err()) {
+            Some(gone) => Err(format!("“{}” no longer exists.", gone.display())),
+            None => dupin_mac::clipboard::copy_files(paths),
+        };
+        if let Err(error) = copied {
+            self.notice_after_close = Some(error);
         }
     }
 

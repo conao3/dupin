@@ -276,3 +276,24 @@ fn background_reads_require_always_allow_when_macos_reports_a_policy() {
         assert_eq!(status.os_access(), os);
     }
 }
+
+#[test]
+fn copied_files_and_folders_read_back_as_the_same_items() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().canonicalize().unwrap();
+    let file = root.join("日本語 50%#.txt");
+    let folder = root.join("folder");
+    std::fs::write(&file, "x").unwrap();
+    std::fs::create_dir(&folder).unwrap();
+    let board = NSPasteboard::pasteboardWithUniqueName();
+
+    assert_eq!(write_files(&board, &[file.clone(), folder.clone()]), Some(()));
+    let copied = Board::file_urls(&*board);
+    assert_eq!(write_files(&board, &[]), None);
+    let kept = Board::file_urls(&*board);
+    // SAFETY: A pasteboard with a unique name is the caller's to release, once.
+    let () = unsafe { objc2::msg_send![&board, releaseGlobally] };
+
+    assert_eq!(copied, [file, folder]);
+    assert_eq!(kept, copied, "copying nothing keeps the last copy");
+}

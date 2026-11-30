@@ -16,12 +16,13 @@ pub const QUICK_LOOK: &str = "quick-look";
 /// The IDs of the file kind's own actions, in the order its rows list them: `browse` only on
 /// a folder, and the actions from `rename` to `compress` only on a name that is UTF-8.
 /// `[advanced.kinds.file]` `hide` and `order` name them.
-pub(crate) const FILE_ACTIONS: [&str; 12] = [
+pub(crate) const FILE_ACTIONS: [&str; 13] = [
     "open",
     "browse",
     "open-with",
     "reveal",
     QUICK_LOOK,
+    "copy",
     "copy-name",
     "rename",
     "move-to",
@@ -563,7 +564,7 @@ impl Kind for FileKind {
             return Resolved::default();
         };
         let mut resolved = opening(path);
-        let mut actions = Vec::with_capacity(11);
+        let mut actions = Vec::with_capacity(FILE_ACTIONS.len());
         let mut opened = std::mem::take(&mut resolved.actions).into_iter();
         actions.extend(opened.next());
         if *folder {
@@ -576,6 +577,11 @@ impl Kind for FileKind {
         ));
         actions.extend(opened);
         actions.push(quick_look(path));
+        actions.push(ItemAction::new(
+            "copy",
+            "Copy",
+            Action::CopyFiles(vec![path.clone()]),
+        ));
         let name = path.file_name();
         if let Some(name) = name {
             actions.push(ItemAction::new(
@@ -697,6 +703,7 @@ mod tests {
                     "open-with",
                     "reveal",
                     QUICK_LOOK,
+                    "copy",
                     "copy-name",
                     "rename",
                     "move-to",
@@ -754,6 +761,7 @@ mod tests {
                     ItemAction::new("open-with", "Open with…", Action::ChooseApplication(p())),
                     ItemAction::new("reveal", "Reveal in Finder", Action::Reveal(p())),
                     ItemAction::new("quick-look", "Quick Look", Action::Preview(p())).keep_open(),
+                    ItemAction::new("copy", "Copy", Action::CopyFiles(vec![p()])),
                     ItemAction::new("copy-name", "Copy name", Action::Copy("Projects".into())),
                     ItemAction::new("rename", "Rename…", Action::Rename(p())),
                     ItemAction::new(
@@ -797,7 +805,15 @@ mod tests {
         assert_eq!(item.payload.paths, [path]);
         assert_eq!(
             ids(&item.actions),
-            ["open", "open-with", "reveal", QUICK_LOOK, "copy-name", "trash"]
+            [
+                "open",
+                "open-with",
+                "reveal",
+                QUICK_LOOK,
+                "copy",
+                "copy-name",
+                "trash"
+            ]
         );
     }
 
@@ -1142,6 +1158,7 @@ order = ["quick-look"]
                 "trash",
                 "reveal",
                 "open-with",
+                "copy",
                 "copy-name",
                 "rename",
                 "move-to",

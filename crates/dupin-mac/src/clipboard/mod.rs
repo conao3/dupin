@@ -16,7 +16,7 @@ use std::time::Duration;
 use dupin_core::{Action, Item, ItemAction, View};
 use dupin_host_services::clipboard::{self as service, Limits, Pasteboard, Peek, SOURCE_TYPE, Watch, Write};
 use dupin_host_services::{OsAccess, ServiceError};
-use objc2::rc::autoreleasepool;
+use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::{NSObjectProtocol, ProtocolObject};
 use objc2::sel;
 use objc2_app_kit::{
@@ -381,30 +381,33 @@ fn describe(path: PathBuf) -> service::FileRef {
 
 /// Put files on the general pasteboard, as Finder's Copy does.
 pub fn copy_files(paths: &[PathBuf]) -> Result<(), String> {
-    write_urls(|| {
-        paths
-            .iter()
-            .map(|path| NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy())))
-            .collect()
-    })
-    .ok_or_else(|| "Couldn't copy the files.".to_owned())
+    autoreleasepool(|_| write_files(&NSPasteboard::generalPasteboard(), paths))
+        .ok_or_else(|| "Couldn't copy the files.".to_owned())
 }
 
-fn write_urls(urls: impl FnOnce() -> Vec<objc2::rc::Retained<NSURL>>) -> Option<()> {
-    autoreleasepool(|_| {
-        let objects: Vec<_> = urls()
-            .into_iter()
-            .map(ProtocolObject::<dyn NSPasteboardWriting>::from_retained)
-            .collect();
-        if objects.is_empty() {
-            return None;
-        }
-        let board = NSPasteboard::generalPasteboard();
-        board.clearContents();
-        board
-            .writeObjects(&NSArray::from_retained_slice(&objects))
-            .then_some(())
-    })
+fn write_files(board: &NSPasteboard, paths: &[PathBuf]) -> Option<()> {
+    let urls = paths
+        .iter()
+        .map(|path| match path.is_dir() {
+            true => NSURL::from_directory_path(path),
+            false => NSURL::from_file_path(path),
+        })
+        .collect::<Option<_>>()?;
+    write_urls(board, urls)
+}
+
+fn write_urls(board: &NSPasteboard, urls: Vec<Retained<NSURL>>) -> Option<()> {
+    let objects: Vec<_> = urls
+        .into_iter()
+        .map(ProtocolObject::<dyn NSPasteboardWriting>::from_retained)
+        .collect();
+    if objects.is_empty() {
+        return None;
+    }
+    board.clearContents();
+    board
+        .writeObjects(&NSArray::from_retained_slice(&objects))
+        .then_some(())
 }
 
 /// The general pasteboard, for the `clipboard` capability. It keeps the monitor running while
@@ -473,10 +476,9 @@ impl Pasteboard for GeneralPasteboard {
                     .then_some(())
                     .ok_or_else(failed)
             }),
-            Write::Url(url) => write_urls(|| {
-                NSURL::URLWithString(&NSString::from_str(url))
-                    .into_iter()
-                    .collect()
+            Write::Url(url) => autoreleasepool(|_| {
+                let url = NSURL::URLWithString(&NSString::from_str(url))?;
+                write_urls(&NSPasteboard::generalPasteboard(), vec![url])
             })
             .ok_or_else(failed),
             Write::Image(png) => autoreleasepool(|_| {
