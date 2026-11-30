@@ -27,7 +27,7 @@ use crate::ui::Ui;
 
 /// Long enough after launch not to compete with the first app scan and the panel's warm-up.
 const FIRST_CHECK: Duration = Duration::from_secs(60);
-const INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
+const INTERVAL: Duration = Duration::from_hours(6);
 /// The name the release zip gives the bundle, whatever the user renamed the installed copy to.
 const ARCHIVED_BUNDLE: &str = "Dupin.app";
 /// What a staging folder beside the installed bundle is named with. Only folders with this
@@ -511,7 +511,7 @@ fn staging_folder(parent: &Path) -> Result<PathBuf, String> {
 fn unpack_and_verify(installed: &Installed, feed: &Feed, folder: &Path) -> Result<PathBuf, String> {
     let zip = folder.join("update.zip");
     output(
-        curl(Duration::from_secs(15 * 60))
+        curl(Duration::from_mins(15))
             .arg("--output")
             .arg(&zip)
             .arg(&feed.url),

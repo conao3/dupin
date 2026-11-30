@@ -18,10 +18,10 @@ use crate::fsx::{Contents, Dir, Kind, id_name};
 use crate::vault::{HEADER_NAME, VaultHeader};
 
 /// How far ahead of the wall clock a version may be stamped before it is held.
-pub const MAX_DRIFT: Duration = Duration::from_secs(5 * 60);
-pub const TOMBSTONE_MIN_AGE: Duration = Duration::from_secs(30 * 24 * 3600);
-pub const INACTIVE_AFTER: Duration = Duration::from_secs(90 * 24 * 3600);
-pub const BLOB_UNREFERENCED_FOR: Duration = Duration::from_secs(7 * 24 * 3600);
+pub const MAX_DRIFT: Duration = Duration::from_mins(5);
+pub const TOMBSTONE_MIN_AGE: Duration = Duration::from_hours(30 * 24);
+pub const INACTIVE_AFTER: Duration = Duration::from_hours(90 * 24);
+pub const BLOB_UNREFERENCED_FOR: Duration = Duration::from_hours(7 * 24);
 const DESCRIPTOR_INTERVAL: Duration = Duration::from_secs(60);
 /// A record file holds a sealed header and a JSON body of at most the 64 MiB sync item limit.
 const MAX_RECORD_FILE: u64 = 64 * 1024 * 1024 + 128 * 1024;

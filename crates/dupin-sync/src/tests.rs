@@ -16,7 +16,7 @@ use crate::{
     Passphrase, Report,
 };
 
-const DAY: Duration = Duration::from_secs(24 * 3600);
+const DAY: Duration = Duration::from_hours(24);
 const NAMESPACE: &str = "notes";
 
 #[derive(Clone)]
@@ -675,7 +675,7 @@ fn a_clock_far_ahead_is_named_and_held() {
     let mut a = world.first("a");
     // B runs an hour fast.
     let fast = FakeClock::new();
-    fast.advance(Duration::from_secs(3600));
+    fast.advance(Duration::from_hours(1));
     let b_storage = Arc::new(
         Storage::new(world.data_dir("b").join("storage"), MemoryKey::random()).with_clock(fast.clone()),
     );
@@ -717,7 +717,7 @@ fn a_clock_far_ahead_is_named_and_held() {
     let report = a.sync();
     assert!(report.clock_ahead.contains(&b_storage.device_id().unwrap()));
     assert_eq!(a.get("k"), None);
-    world.clock.advance(Duration::from_secs(3600));
+    world.clock.advance(Duration::from_hours(1));
     a.sync();
     assert_eq!(a.get("k").as_deref(), Some("from the future"));
 }
@@ -950,9 +950,7 @@ fn random_interleavings_converge_on_the_last_write() {
                         let _ = std::fs::copy(file, copy);
                     }
                 }
-                7 => world
-                    .clock
-                    .advance(Duration::from_secs(rng.next(4) * 12 * 24 * 3600)),
+                7 => world.clock.advance(Duration::from_hours(rng.next(4) * 12 * 24)),
                 _ => {
                     devices[device].sync();
                 }

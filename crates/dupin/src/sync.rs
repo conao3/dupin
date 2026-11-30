@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 
 use crate::control::{Call, SyncAction};
 
-const FULL_SCAN_EVERY: Duration = Duration::from_secs(5 * 60);
+const FULL_SCAN_EVERY: Duration = Duration::from_mins(5);
 /// How long after a write to a synced namespace its changes go out, so a burst of edits is one
 /// export.
 const EXPORT_AFTER: Duration = Duration::from_secs(2);

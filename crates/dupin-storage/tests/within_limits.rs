@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use dupin_storage::{Clock, Error, Limits, MemoryKey, NewRecord, Storage, Usage};
 use serde_json::json;
 
-const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+const DAY: Duration = Duration::from_hours(24);
 
 #[derive(Clone)]
 struct FakeClock(Arc<AtomicU64>);

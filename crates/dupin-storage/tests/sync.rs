@@ -162,7 +162,7 @@ fn an_import_moves_the_clock_so_the_next_local_write_wins() {
 fn a_version_far_ahead_is_held_and_never_moves_the_clock() {
     let (a, b) = (Device::new(), Device::new());
     let (sa, sb) = (a.open(), b.open());
-    a.clock.advance(Duration::from_secs(3600));
+    a.clock.advance(Duration::from_hours(1));
     sa.upsert("k", text("from the future")).unwrap();
     let before = b.storage.clock_hlc().unwrap();
     assert_eq!(ship(&sa, &sb), [Imported::Held]);
@@ -386,13 +386,13 @@ fn an_imported_version_past_the_age_limit_is_never_shown() {
     let (a, b) = (Device::new(), Device::new());
     let sa = a.open();
     sa.put(text("old")).unwrap();
-    b.clock.advance(Duration::from_secs(10 * 24 * 3600));
+    b.clock.advance(Duration::from_hours(10 * 24));
     let sb = b
         .storage
         .open_synced(
             "notes",
             Limits {
-                max_age: Some(Duration::from_secs(24 * 3600)),
+                max_age: Some(Duration::from_hours(24)),
                 ..Limits::default()
             },
             &vault(1),

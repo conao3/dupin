@@ -336,7 +336,7 @@ mod tests {
         assert_eq!(query.kind, Some(FileKind::Pdf));
         assert_eq!(query.extension.as_deref(), Some("rs"));
         assert_eq!(query.folder.as_deref(), Some("~/Work"));
-        assert_eq!(query.modified_within, Some(Duration::from_secs(7 * 24 * 60 * 60)));
+        assert_eq!(query.modified_within, Some(Duration::from_hours(7 * 24)));
     }
 
     #[test]
@@ -560,7 +560,7 @@ mod tests {
                 kind: Some(FileKind::Pdf),
                 extension: None,
                 folder: None,
-                modified_within: Some(Duration::from_secs(7 * 24 * 60 * 60)),
+                modified_within: Some(Duration::from_hours(7 * 24)),
             }
         );
         assert_eq!(FileQuery::parse("").unwrap(), FileQuery::default());

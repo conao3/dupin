@@ -10,7 +10,7 @@ use dupin_storage::{
 };
 use serde_json::json;
 
-const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+const DAY: Duration = Duration::from_hours(24);
 /// Where a record file's sealed header starts: magic, format version, key tag, origin device
 /// ID, header length and header nonce come first.
 const HEADER_CIPHERTEXT: usize = 4 + 1 + 21 + 16 + 4 + 24;

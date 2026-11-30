@@ -350,7 +350,7 @@ impl Ui {
         let updater = self.updater.clone();
         let me = self.me.clone();
         std::thread::spawn(move || {
-            let outcome = match updater.check_and_wait(std::time::Duration::from_secs(10 * 60)) {
+            let outcome = match updater.check_and_wait(std::time::Duration::from_mins(10)) {
                 Some(Status::Ready(_)) => return me.update(|ui, tx| ui.relaunch(tx)),
                 Some(status) => status.outcome(&version),
                 None => "Dupin couldn't finish checking for updates.".into(),

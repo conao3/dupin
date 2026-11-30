@@ -45,7 +45,7 @@ const LIMITS: Limits = Limits {
 /// Long enough after launch not to compete with the first app scan and the panel's warm-up.
 const FIRST_CHECK: Duration = Duration::from_secs(60);
 /// A running launcher sends within this long of a UTC day starting.
-const RECHECK: Duration = Duration::from_secs(60 * 60);
+const RECHECK: Duration = Duration::from_hours(1);
 const SEND_TIMEOUT: Duration = Duration::from_secs(10);
 const SECONDS_PER_DAY: u64 = 86_400;
 
