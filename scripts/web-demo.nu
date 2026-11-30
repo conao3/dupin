@@ -1,7 +1,7 @@
 # Builds the website's backdrop demo (crates/dupin-web) as a static folder: the wasm, its
 # JavaScript bindings, and the Inter faces Rune fetches from beside them.
 
-def main [out: string = "website/public/demo"] {
+def main [out: string = "website/public/demo/launcher"] {
     cargo build -p dupin-web --target wasm32-unknown-unknown --profile web
     (wasm-bindgen --target web --no-typescript --remove-name-section --out-dir $out --out-name app
         target/wasm32-unknown-unknown/web/dupin_web.wasm)

@@ -258,6 +258,22 @@ def dark-mode [] {
     ^osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true'
 }
 
+# Write the part of a wallpaper the clips show, for the home page's live tab to float its panel
+# over the same landscape, in the same place, as the recordings beside it. The clips cut the
+# recording around the panel (`finish-glass`), whose place on the display shows only when it is
+# recorded, so the cut is where the Apps clip's poster matches the wallpaper best, at 2x.
+def "main wallpaper" [
+    name: string = "dusk" # A preset (dusk, lagoon or night)
+    out: path = "website/src/assets/wallpaper-dusk.webp" # Where to write it
+]: nothing -> nothing {
+    let root = $env.FILE_PWD | path dirname
+    cd $root
+    let tmp = "target/docs-glass-wallpaper" | path expand
+    mkdir $tmp
+    let image = wallpaper-image $name $tmp
+    ^magick $image -crop 1488x1266+770+222 +repage -quality 82 $out
+}
+
 # The image a wallpaper names: a preset drawn at 2880×2000, the shape of the 1440×1000 virtual
 # display at 2x, or a file as it is.
 def wallpaper-image [name: string, tmp: path]: nothing -> string {

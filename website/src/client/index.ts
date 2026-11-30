@@ -20,5 +20,7 @@ if (search && searchPages) {
 	mount(DocsSearch, { target: search, props: { pages: JSON.parse(searchPages) } });
 }
 
-const launcherDemo = document.querySelector<HTMLElement>('[data-launcher-demo]');
+const launcherDemo = document.querySelector<HTMLElement>(
+	'[data-launcher-demo]:not([data-deferred])',
+);
 if (launcherDemo) startLauncherDemo(launcherDemo);

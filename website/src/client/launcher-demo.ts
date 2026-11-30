@@ -1,5 +1,5 @@
-// `just web-demo` builds the launcher and its backdrop into public/demo.
-const demo = '/demo/app.js';
+// `just web-demo` builds the launcher and its backdrop into public/demo/launcher.
+const demo = '/demo/launcher/app.js';
 
 // The field can appear frames after focus reaches the canvas; `wanted` says whether focus is
 // still there, so a late field never pulls back someone who has moved on.

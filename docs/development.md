@@ -249,9 +249,9 @@ dupin.app/docs is this folder, rendered when the website builds (`just website::
 
 ## Backdrop demo
 
-The [Using Dupin page](./usage.md) runs the launcher's query field and results over the app names in `scripts/search-quality/corpus.toml`. The [Shaders page](./features/shaders.md) starts the same panel in a search over the built-in and example backdrops. `dupin-web` hosts both with Rune's web target, using the same Rust views and session as the Mac app. The browser uses a plain card and illustrates what Return would open with a message in the page. Desktop services, detail cards, forms and the action screen belong to the Mac app.
+The home page's Try it live tab runs the launcher's query field and results over the app names in `scripts/search-quality/corpus.toml`. The [Shaders page](./features/shaders.md) starts the same panel in a search over the built-in and example backdrops. `dupin-web` hosts both with Rune's web target, using the same Rust views and session as the Mac app. The browser uses a plain card and illustrates what Return would open with a message in the page. Desktop services, detail cards, forms and the action screen belong to the Mac app.
 
-`just web-demo` builds the demos for `wasm32-unknown-unknown` with the `web` profile and writes the wasm, its bindings and the Inter faces Rune fetches into `website/public/demo`, which the site serves and git ignores. The Website workflow runs it before `website::check`. Without the build, the page still works and reports that the demo couldn't start.
+`just web-demo` builds the demos for `wasm32-unknown-unknown` with the `web` profile and writes the wasm, its bindings and the Inter faces Rune fetches into `website/public/demo/launcher`; `website/public/demo` holds one folder per demo, which the site serves and git ignores. The Website workflow runs it before `website::check`. Without the build, the page still works and reports that the demo couldn't start.
 
 ## Documentation images
 

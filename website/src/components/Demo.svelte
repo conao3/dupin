@@ -1,68 +1,13 @@
 <script lang="ts">
 	import glass from '../../../docs/images/glass.json';
+	import { features } from '../recordings.ts';
+	import { startLauncherDemo } from '../client/launcher-demo.ts';
 	import Clip from './Clip.svelte';
+	import TryIt from './TryIt.svelte';
 
-	// The home page's recordings from scripts/docs-images/images.toml: a tab per feature over
-	// Liquid Glass. Only the one shown is in the page, so the rest load when picked.
-	type Recording = { src: string; poster: string; label: string };
-
-	const tabs: { id: string; title: string; key?: string; recording: Recording }[] = [
-		{
-			id: 'apps',
-			title: 'Apps',
-			recording: {
-				src: '/docs/images/home/apps-dark.mp4',
-				poster: '/docs/images/home/apps-dark-poster.webp',
-				label: 'Typing maps lists Maps first; ⌘K opens its actions.',
-			},
-		},
-		{
-			id: 'files',
-			title: 'Files',
-			recording: {
-				src: '/docs/images/home/files-dark.mp4',
-				poster: '/docs/images/home/files-dark-poster.webp',
-				label: 'With recent items on, the Reports folder is listed before you type; Tab browses into it and the arrows move through its files.',
-			},
-		},
-		{
-			id: 'in-files',
-			title: 'In files',
-			recording: {
-				src: '/docs/images/home/in-files-dark.mp4',
-				poster: '/docs/images/home/in-files-dark-poster.webp',
-				label: 'Typing in and Space switches to searching inside files with Spotlight.',
-			},
-		},
-		{
-			id: 'dictionary',
-			title: 'Dictionary',
-			recording: {
-				src: '/docs/images/home/dictionary-dark.mp4',
-				poster: '/docs/images/home/dictionary-dark-poster.webp',
-				label: 'd and Space looks up serendipity in the dictionary.',
-			},
-		},
-		{
-			id: 'keywords',
-			title: 'Keywords',
-			key: '?',
-			recording: {
-				src: '/docs/images/home/keywords-dark.mp4',
-				poster: '/docs/images/home/keywords-dark-poster.webp',
-				label: '? lists every command with its keyword.',
-			},
-		},
-		{
-			id: 'clipboard',
-			title: 'Clipboard',
-			recording: {
-				src: '/docs/images/home/clipboard-dark.mp4',
-				poster: '/docs/images/home/clipboard-dark-poster.webp',
-				label: 'clip and Space lists the clipboard history, text and images, newest first.',
-			},
-		},
-	];
+	// A tab per feature over Liquid Glass. Only the one shown is in the page, so the rest load when
+	// picked.
+	const tabs = features;
 
 	// The tabs scripts/docs-glass.nu has recorded over real Liquid Glass; the others are headless
 	// recordings over Flow.
@@ -91,10 +36,23 @@
 		if (ready[tab]) shown = tab;
 	});
 
-	const standIn = $derived(!(`home/${shown}` in captured));
+	const standIn = $derived(shown !== 'live' && !(`home/${shown}` in captured));
+
+	// The first tab is the launcher itself, built for the browser, so it's seen before the
+	// recordings; the page still opens on a recording, and the wasm loads only once the tab is
+	// picked, so the page opens as light as the recordings make it.
+	const ids = ['live', ...tabs.map((choice) => choice.id)];
+	let live = $state<HTMLElement>();
+	let started = false;
 
 	const selectTab = (id: string) => {
 		tab = id;
+		if (id !== 'live') return;
+		ready.live = true;
+		if (!started && live) {
+			started = true;
+			startLauncherDemo(live);
+		}
 	};
 
 	// Arrow keys, Home and End move between the tabs and pick the one they land on, as WAI-ARIA's
@@ -125,12 +83,21 @@
 			role="tablist"
 			aria-label="Features"
 			tabindex="-1"
-			onkeydown={roving(
-				tabs.map((choice) => choice.id),
-				tab,
-				selectTab,
-			)}
+			onkeydown={roving(ids, tab, selectTab)}
 		>
+			<button
+				type="button"
+				role="tab"
+				class="live-tab"
+				id="demo-tab-live"
+				data-id="live"
+				aria-selected={tab === 'live'}
+				aria-controls="demo-stage"
+				tabindex={tab === 'live' ? 0 : -1}
+				onclick={() => selectTab('live')}
+			>
+				Try it live
+			</button>
 			{#each tabs as choice (choice.id)}
 				<button
 					type="button"
@@ -164,9 +131,14 @@
 				/>
 			</div>
 		{/each}
+		<div class="slot" class:shown={shown === 'live'} inert={shown !== 'live'} bind:this={live}>
+			<TryIt picked={ready.live} />
+		</div>
 	</div>
 	<p class="note" aria-live="polite">
-		{#if standIn}
+		{#if shown === 'live'}
+			Not a recording: Dupin's own panel and search, running in your browser over a sample list of apps.
+		{:else if standIn}
 			This tab is a headless recording, not Liquid Glass.
 		{/if}
 		<a href="/docs/features/appearance/#backdrop">Add a shader behind the query field →</a>
@@ -244,16 +216,23 @@
 		color: var(--fg);
 	}
 
-	/* As tall as the tallest recording, so switching never moves the page. */
+	.live-tab {
+		color: var(--accent);
+	}
+
+	/* As tall as the tallest recording, so switching never moves the page. Every slot shares one
+	   cell, so on a narrow page, where the live panel needs more room than the ratio gives, the
+	   stage grows to hold it whichever tab shows. */
 	.stage {
 		position: relative;
+		display: grid;
 		width: 100%;
 		aspect-ratio: 680 / 578;
 	}
 
 	.slot {
-		position: absolute;
-		inset: 0;
+		position: relative;
+		grid-area: 1 / 1;
 		z-index: 1;
 		opacity: 0;
 		/* The clip leaving stays up, under the one arriving, until that has faded in. */

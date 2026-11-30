@@ -352,6 +352,15 @@ mod tests {
     }
 
     #[test]
+    fn the_try_it_caption_query_puts_its_app_first() {
+        let mut demo = Demo::new(false);
+        let mut tx = Tx::default();
+        demo.query.replace_text("map");
+        demo.edited(&mut tx);
+        assert_eq!(demo.session.selected_item().unwrap().display_title(), "Maps");
+    }
+
+    #[test]
     fn fixture_app_search_opens_the_selected_app_and_resets_the_panel() {
         let mut demo = Demo::new(false);
         let mut tx = Tx::default();

@@ -3,7 +3,6 @@ import { render } from 'svelte/server';
 import BackdropDemo from '../components/docs/BackdropDemo.svelte';
 import DesignChoices from '../components/docs/DesignChoices.svelte';
 import LatencyFigure from '../components/docs/LatencyFigure.svelte';
-import LauncherDemo from '../components/docs/LauncherDemo.svelte';
 import LauncherLoop from '../components/docs/LauncherLoop.svelte';
 import PanelHandoff from '../components/docs/PanelHandoff.svelte';
 import Pipeline from '../components/docs/Pipeline.svelte';
@@ -13,7 +12,6 @@ const components: Record<string, Component> = {
 	BackdropDemo,
 	DesignChoices,
 	LatencyFigure,
-	LauncherDemo,
 	LauncherLoop,
 	PanelHandoff,
 	Pipeline,

@@ -30,8 +30,8 @@ build-debug:
 run: build
     open result/Applications/Dupin.app
 
-# The website's backdrop demo (crates/dupin-web) as wasm, into website/public/demo
-web-demo out="website/public/demo":
+# The website's launcher and backdrop demos (crates/dupin-web) as wasm, into website/public/demo/launcher
+web-demo out="website/public/demo/launcher":
     nu scripts/web-demo.nu {{ out }}
 
 package channel="nightly" identity="-":
