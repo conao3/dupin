@@ -794,7 +794,7 @@ A query, `items` load or compile gets 2 seconds and a `run` action 30; an answer
 <details>
 <summary>Failures</summary>
 
-Typing again cancels the running query. A thrown error, a rejected or never-settling promise, an exhausted limit or an invalid answer becomes a "_Name_ failed" row with the file, line or field at fault; it never affects Dupin or other extensions. When Dupin loads or reloads the folder, the extension host compiles every module, so a syntax error, TypeScript that needs a build or a broken import is reported in Settings, with its file and line, before the first query.
+Typing again cancels the running query. A thrown error, a rejected or never-settling promise, an exhausted limit or an invalid answer becomes a "_Name_ failed" row with the file, line or field at fault, and <kbd>↩</kbd> on it opens Settings → Extensions; it never affects Dupin or other extensions. While the extension's keyword shows a question for it, such as **Turn on _Name_?**, the question shows instead. When Dupin loads or reloads the folder, the extension host compiles every module, so a syntax error, TypeScript that needs a build or a broken import is reported in Settings, with its file and line, before the first query.
 
 </details>
 

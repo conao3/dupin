@@ -68,17 +68,33 @@ Dupin checks every request against the declaration, the version you allowed and 
 
 - **A declaration is the most an extension can get.** Anything malformed, unknown or out of range rejects the package with a diagnostic naming the field, such as `dupin.capabilities.http[0].origin`.
 - **Each item is a scope you allow on its own**: one origin, one named folder, one profile. Its name, such as `http:https://api.github.com`, `files:notes`, `exec:git-status`, `script:open-in-zed`, `storage`, `clipboard:read`, `dictionary`, `calculator`, `snippets`, `calendar`, `windows:arrange`, `context:document`, `rows:file` or `query`, is what errors, Settings and grant files call it.
-- **It starts off.** An extension that declares capabilities starts off. Its first request while off fails with `disabled`, and the panel offers **Turn on _Name_?**. Turning it on grants nothing.
-- **Each scope asks once.** A request for a scope you haven't decided on fails with `needs-consent`, and the panel shows **Allow _Name_ to …?** above the extension's rows, with **Allow** and **Deny**, until you answer.
+- **It starts off.** An extension that declares capabilities starts off. Its first request while off fails with `disabled`, and the panel offers **Turn on _Name_?** in place of the failure; <kbd>↩</kbd> turns it on. Turning it on grants nothing.
+- **Each scope asks once.** A request for a scope you haven't decided on fails with `needs-consent`, and the panel shows **Allow _Name_ to …?** above the extension's rows, in place of the failure, with **Allow** on <kbd>↩</kbd> and **Deny** in <kbd>⌘K</kbd>, until you answer. A request that needs macOS access offers **Request Access** on <kbd>↩</kbd> instead, and for a files or exec scope you pick a path for, <kbd>↩</kbd> opens Settings. **Answering in the panel** below lists every key.
 - **Requests end with their call.** A request still running when its call ends, by returning, failing, being cancelled or running out of time, asks nothing, stores nothing and runs nothing, and a question it asked that the extension never saw is withdrawn.
 - **Choices belong to a version.** A change to `package.json` or any module is another revision: one that declares a scope no wider keeps your choice, one that widens it asks again, and one that drops it forgets it.
 
 </details>
 
 <details>
+<summary>Answering in the panel</summary>
+
+| Row                                                                   | <kbd>↩</kbd>        | <kbd>⌘↩</kbd>     | <kbd>⌘K</kbd> also lists |
+| --------------------------------------------------------------------- | ------------------- | ----------------- | ------------------------ |
+| **Turn on _Name_?**                                                   | **Turn On**         | **Open Settings** |                          |
+| **Allow _Name_ to …?**                                                | **Allow**           | **Open Settings** | **Deny**                 |
+| **Allow _Name_ to …?**, for a files or exec scope whose path you pick | **Open Settings**   |                   | **Deny**                 |
+| **Allow _Name_ to …?**, when macOS hasn't allowed Dupin the access    | **Request Access**  | **Open Settings** | **Deny**                 |
+| **_Name_ failed**                                                     | **Open Settings**   |                   |                          |
+| **_Name_ failed**, when its access changed while it ran               | nothing; type again |                   |                          |
+
+**Deny** is never on <kbd>↩</kbd> or <kbd>⌘↩</kbd>, since it revokes the scope until you allow it in Settings. While the keyword shows a question for an extension, its **failed** row is hidden; the failure is still logged.
+
+</details>
+
+<details>
 <summary>Allowing, denying and revoking</summary>
 
-Settings → Extensions marks an extension with a request waiting as **Waiting**. Select it to see the same requests as the panel, and every scope it declares with whether it is allowed, with **Allow**, **Revoke** and **Request Access**. A files or exec scope whose file, folder or program the extension doesn't name is allowed from Settings, where you pick it. Allowing runs nothing the extension asked for before; use it again. **Deny** revokes the scope until you allow it in Settings.
+Settings → Extensions marks an extension with a request waiting as **Waiting**. Select it to see the same requests as the panel, and every scope it declares with whether it is allowed, with **Allow**, **Revoke** and **Request Access**. A files or exec scope whose file, folder or program the extension doesn't name is allowed from Settings, where you pick it. **Allow** or **Turn On** in the panel runs the search again, so the extension's rows or its next question show without typing; it never runs an action again. Allowing in Settings runs nothing; use the extension again. **Deny** revokes the scope until you allow it in Settings.
 
 Revoking a scope or turning an extension off takes effect at once: a request in flight finishes, but its result is dropped, the query's rows are dropped with it, and allowing again doesn't bring them back.
 

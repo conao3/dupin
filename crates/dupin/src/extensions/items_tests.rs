@@ -420,12 +420,11 @@ fn a_catalogue_asks_the_broker_as_a_search_does_and_never_with_an_activation() {
     let id = &extension.package;
     bridge.set_enabled(id, true).unwrap();
 
-    let rows = titles_of(&keyword, "");
     assert_eq!(
-        rows[0], "Allow Marks to keep up to 1024 bytes of encrypted data?",
-        "{rows:?}"
+        titles_of(&keyword, ""),
+        ["Allow Marks to keep up to 1024 bytes of encrypted data?"],
+        "the question shows in place of the failure it caused"
     );
-    assert_eq!(rows[1], "Marks failed");
     assert!(
         titles_of(&main, "storage").is_empty(),
         "the main search neither lists the failure nor asks for consent"
