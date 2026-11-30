@@ -720,13 +720,10 @@ mod tests {
             Err(ProtocolError::CorrelationMismatch)
         );
         value = serde_json::to_value(response()).unwrap();
-        value["outcome"]["items"][0]["actions"] = json!(
-            (0..9)
-                .map(
-                    |i| json!({"id": i.to_string(), "title": "Copy", "effect": {"kind": "copy", "text": "x"}})
-                )
-                .collect::<Vec<_>>()
-        );
+        value["outcome"]["items"][0]["actions"] = json!(Vec::from_fn(
+            9,
+            |i| json!({"id": i.to_string(), "title": "Copy", "effect": {"kind": "copy", "text": "x"}})
+        ));
         assert_eq!(
             Response::decode(&serde_json::to_vec(&value).unwrap(), &req),
             Err(ProtocolError::InvalidField("actions"))
@@ -949,13 +946,10 @@ mod tests {
             Err(ProtocolError::InvalidField("body"))
         );
         value = serde_json::to_value(&detail).unwrap();
-        value["outcome"]["actions"] = json!(
-            (0..9)
-                .map(
-                    |i| json!({"id": i.to_string(), "title": "Copy", "effect": {"kind": "copy", "text": "x"}})
-                )
-                .collect::<Vec<_>>()
-        );
+        value["outcome"]["actions"] = json!(Vec::from_fn(
+            9,
+            |i| json!({"id": i.to_string(), "title": "Copy", "effect": {"kind": "copy", "text": "x"}})
+        ));
         assert_eq!(
             Response::decode(&serde_json::to_vec(&value).unwrap(), &req),
             Err(ProtocolError::InvalidField("actions"))

@@ -131,7 +131,7 @@ fn parse(package: &Map<String, Value>) -> Result<Package, Error> {
     }
     let main = keyword.is_some().then(|| {
         let main = string(dupin, "main", "dupin.main")?.unwrap_or_else(|| DEFAULT_MAIN.into());
-        Ok(main.strip_prefix("./").unwrap_or(&main).to_owned())
+        Ok(main.trim_prefix("./").to_owned())
     });
     let main = main.transpose()?;
     let capabilities = match dupin.get("capabilities") {

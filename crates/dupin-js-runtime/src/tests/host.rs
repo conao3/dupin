@@ -119,7 +119,7 @@ fn blobs_cross_as_base64_and_come_back_as_bytes() {
     assert_eq!(titles(&rows), ["1970-01-02T00:00:00.000Z true true 0,1,2,255"]);
     let blobs = bridge.sent[0].1["blobs"].as_array().unwrap();
     assert_eq!(blobs[..3], ["AAEC/w==", "AQ==", "QUI="]);
-    let long: Vec<u8> = (0..70001).map(|index| (index % 251) as u8).collect();
+    let long: Vec<u8> = Vec::from_fn(70001, |index| (index % 251) as u8);
     assert_eq!(
         base64::Engine::decode(
             &base64::engine::general_purpose::STANDARD,

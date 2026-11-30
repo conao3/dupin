@@ -145,7 +145,7 @@ pub fn applications_for(path: &Path) -> Result<Vec<Application>, String> {
                 Some(Application {
                     default: default.as_ref() == Some(&path),
                     path,
-                    name: display.strip_suffix(".app").unwrap_or(&display).to_owned(),
+                    name: display.trim_suffix(".app").to_owned(),
                 })
             })
             .collect();

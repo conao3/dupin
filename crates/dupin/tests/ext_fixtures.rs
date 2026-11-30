@@ -46,29 +46,27 @@ fn test_replays_fixtures_and_render_draws_the_same_bytes_every_time() {
     assert!(passed.status.success(), "{passed:?}");
     assert_eq!(json(&passed)["passed"], true);
 
-    let shots: Vec<Vec<u8>> = (0..2)
-        .map(|run| {
-            let png = root.path().join(format!("panel-{run}.png"));
-            let output = dupin(&[
-                "ext".as_ref(),
-                "render".as_ref(),
-                package.as_os_str(),
-                fixture.as_os_str(),
-                png.as_os_str(),
-                "--json".as_ref(),
-            ]);
-            assert!(output.status.success(), "{output:?}");
-            let described = json(&output);
-            assert_eq!(described["step"], 2);
-            assert_eq!(described["width"], 680);
-            assert_eq!(described["scale"], 2);
-            let bytes = std::fs::read(&png).unwrap();
-            let height = described["height"].as_u64().unwrap() as u32;
-            assert!(height > 60, "the panel shows the row: {height}");
-            assert_eq!(dimensions(&bytes), (1360, height * 2));
-            bytes
-        })
-        .collect();
+    let shots: Vec<Vec<u8>> = Vec::from_fn(2, |run| {
+        let png = root.path().join(format!("panel-{run}.png"));
+        let output = dupin(&[
+            "ext".as_ref(),
+            "render".as_ref(),
+            package.as_os_str(),
+            fixture.as_os_str(),
+            png.as_os_str(),
+            "--json".as_ref(),
+        ]);
+        assert!(output.status.success(), "{output:?}");
+        let described = json(&output);
+        assert_eq!(described["step"], 2);
+        assert_eq!(described["width"], 680);
+        assert_eq!(described["scale"], 2);
+        let bytes = std::fs::read(&png).unwrap();
+        let height = described["height"].as_u64().unwrap() as u32;
+        assert!(height > 60, "the panel shows the row: {height}");
+        assert_eq!(dimensions(&bytes), (1360, height * 2));
+        bytes
+    });
     assert!(shots[0] == shots[1], "two renders of one fixture differ");
 
     let first_step = root.path().join("query.png");
@@ -148,21 +146,19 @@ fn render_draws_every_bundled_fixture_as_test_replays_it() {
     let next = AtomicUsize::new(0);
     let workers = std::thread::available_parallelism().map_or(1, usize::from);
     let mut wrong: Vec<String> = std::thread::scope(|scope| {
-        let handles: Vec<_> = (0..workers.min(fixtures.len()))
-            .map(|_| {
-                scope.spawn(|| {
-                    let mut wrong = Vec::new();
-                    loop {
-                        let index = next.fetch_add(1, Ordering::Relaxed);
-                        let Some(fixture) = fixtures.get(index) else {
-                            return wrong;
-                        };
-                        let png = root.path().join(format!("panel-{index}.png"));
-                        wrong.extend(rendered_wrong(&bundled, fixture, &png));
-                    }
-                })
+        let handles = Vec::from_fn(workers.min(fixtures.len()), |_| {
+            scope.spawn(|| {
+                let mut wrong = Vec::new();
+                loop {
+                    let index = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(fixture) = fixtures.get(index) else {
+                        return wrong;
+                    };
+                    let png = root.path().join(format!("panel-{index}.png"));
+                    wrong.extend(rendered_wrong(&bundled, fixture, &png));
+                }
             })
-            .collect();
+        });
         handles
             .into_iter()
             .flat_map(|handle| handle.join().unwrap())

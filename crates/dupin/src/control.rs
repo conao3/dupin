@@ -609,6 +609,7 @@ mod tests {
         }
     }
     use super::*;
+    use std::mem::DropGuard;
     #[test]
     fn extension_messages_name_valid_packages_and_stay_bounded() {
         let check = |command| validate(&Request { id: 1, command });
@@ -764,16 +765,12 @@ mod tests {
                 libc::_exit(0);
             }
         }
-        /// Lets the child go on and exit, even when an assertion below fails: a child left
-        /// waiting would keep the test run's output open.
-        struct Release(i32);
-        impl Drop for Release {
-            fn drop(&mut self) {
-                // SAFETY: self.0 is the test's end of the pipe the child waits on.
-                unsafe { libc::write(self.0, [1u8].as_ptr().cast(), 1) };
-            }
-        }
-        let release = Release(go_write);
+        // Lets the child go on and exit, even when an assertion below fails: a child left
+        // waiting would keep the test run's output open.
+        let release = DropGuard::new(go_write, |fd| {
+            // SAFETY: fd is the test's end of the pipe the child waits on.
+            unsafe { libc::write(fd, [1u8].as_ptr().cast(), 1) };
+        });
         let mut byte = 0u8;
         // SAFETY: byte is the one byte read writes.
         assert_eq!(unsafe { libc::read(forked_read, (&raw mut byte).cast(), 1) }, 1);
@@ -829,15 +826,13 @@ mod tests {
         subprocess("exit", &dir, "/unused-race");
         let path = dir.join("control.sock");
         let barrier = Arc::new(std::sync::Barrier::new(4));
-        let workers: Vec<_> = (0..4)
-            .map(|_| {
-                let (path, barrier) = (path.clone(), barrier.clone());
-                std::thread::spawn(move || {
-                    barrier.wait();
-                    Server::bind(path, |call| call.finish(Ok(Value::Null)))
-                })
+        let workers = Vec::from_fn(4, |_| {
+            let (path, barrier) = (path.clone(), barrier.clone());
+            std::thread::spawn(move || {
+                barrier.wait();
+                Server::bind(path, |call| call.finish(Ok(Value::Null)))
             })
-            .collect();
+        });
         let mut servers = Vec::new();
         for worker in workers {
             match worker.join().unwrap() {

@@ -344,10 +344,7 @@ fn item_row(extension: &Extension, item: &dupin_core::Item) -> Row {
     Row {
         subtitle,
         actions,
-        ..Row::new(
-            item.id.strip_prefix(&prefix).unwrap_or(&item.id),
-            item.display_title(),
-        )
+        ..Row::new(item.id.trim_prefix(&prefix), item.display_title())
     }
 }
 

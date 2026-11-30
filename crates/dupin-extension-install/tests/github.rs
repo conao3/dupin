@@ -951,7 +951,7 @@ fn limits_apply_before_and_while_downloading() {
         "the tree is checked before the archive is fetched"
     );
 
-    let many: Vec<Value> = (0..=1024).map(|n| blob(&format!("f{n}.js"), b"")).collect();
+    let many: Vec<Value> = Vec::from_fn(1024 + 1, |n| blob(&format!("f{n}.js"), b""));
     fixture.serve_tree(&commit, Value::Array(many));
     assert_eq!(install(&installer, SPEC).unwrap_err().code, "package-too-large");
 

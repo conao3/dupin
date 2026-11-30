@@ -1381,14 +1381,12 @@ fn a_package_the_helper_no_longer_holds_is_sent_again() {
 fn packages_run_in_turn_past_what_the_helper_holds_are_never_named_alone() {
     skip_inside_a_sandbox!();
     // Three packages of 3 MiB of bytecode each, more than the helper holds together.
-    let packages: Vec<_> = (0..3)
-        .map(|n| {
-            package(&format!(
-                "const filler = '{n}{}'; export function search() {{ return [{{ title: filler }}]; }}",
-                "x".repeat(3 * 1024 * 1024)
-            ))
-        })
-        .collect();
+    let packages = Vec::from_fn(3, |n| {
+        package(&format!(
+            "const filler = '{n}{}'; export function search() {{ return [{{ title: filler }}]; }}",
+            "x".repeat(3 * 1024 * 1024)
+        ))
+    });
     let host = forgetful_host();
     for package in packages.iter().cycle().take(9) {
         assert_eq!(

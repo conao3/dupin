@@ -154,7 +154,7 @@ impl Sources {
     /// Reads every module [`source_files`] finds in `root`. `entry` is the module that exports
     /// `search`, relative to `root`.
     pub fn read(root: &Path, entry: &str) -> Result<Self, Diagnostic> {
-        let entry = entry.strip_prefix("./").unwrap_or(entry);
+        let entry = entry.trim_prefix("./");
         let files = source_files(root, entry)?;
         if !files.iter().any(|(name, _)| name == entry) {
             return Err(missing_entry(entry));

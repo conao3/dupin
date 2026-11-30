@@ -787,7 +787,7 @@ impl Session {
         let truncated = response.body.len() > MAX_RESPONSE_BYTES;
         let mut body = response.body;
         body.truncate(MAX_RESPONSE_BYTES);
-        let body = body.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&body);
+        let body = body.trim_prefix(b"\xef\xbb\xbf");
         let headers: BTreeMap<_, _> = response.headers.into_iter().collect();
         Ok(json!({
             "status": response.status,

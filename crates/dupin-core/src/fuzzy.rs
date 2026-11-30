@@ -451,9 +451,7 @@ mod tests {
             let Name { chars, lower } = name;
             let initial = |j: usize| starts_word(chars, j) && chars[j].is_alphanumeric();
             // For each character, how many words start at or before it.
-            let words: Vec<i32> = (0..chars.len())
-                .map(|j| (0..=j).filter(|&k| initial(k)).count() as i32)
-                .collect();
+            let words = Vec::from_fn(chars.len(), |j| (0..=j).filter(|&k| initial(k)).count() as i32);
             if picked.len() == query.len() {
                 let mut skipped = 0;
                 for (i, &j) in picked.iter().enumerate() {

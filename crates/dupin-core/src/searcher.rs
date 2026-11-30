@@ -263,9 +263,7 @@ mod tests {
         let (tx, rx) = mpsc::channel();
         let searcher = Searcher::spawn("test", Arc::new(Sections), move |d| tx.send(d).unwrap());
         searcher.search(1, String::new(), None, None, 3);
-        let got: Vec<_> = (0..3)
-            .map(|_| rx.recv_timeout(Duration::from_secs(5)).unwrap())
-            .collect();
+        let got = Vec::from_fn(3, |_| rx.recv_timeout(Duration::from_secs(5)).unwrap());
         assert!(matches!(
             &got[0],
             Delivery::Presented { batch, .. } if batch.section.as_deref() == Some("Today") && batch.items.len() == 2
@@ -304,9 +302,7 @@ mod tests {
         let (tx, rx) = mpsc::channel();
         let searcher = Searcher::spawn("test", Arc::new(Nothing), move |d| tx.send(d).unwrap());
         searcher.search(1, String::new(), None, None, 10);
-        let got: Vec<_> = (0..2)
-            .map(|_| rx.recv_timeout(Duration::from_secs(5)).unwrap())
-            .collect();
+        let got = Vec::from_fn(2, |_| rx.recv_timeout(Duration::from_secs(5)).unwrap());
         assert!(matches!(
             &got[0],
             Delivery::Presented { batch, .. }

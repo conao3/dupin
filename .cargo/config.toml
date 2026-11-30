@@ -1,0 +1,3 @@
+# The same release age .github/renovate.json waits for (minimumReleaseAge).
+[registry]
+global-min-publish-age = "3 days"

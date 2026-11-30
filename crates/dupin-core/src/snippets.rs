@@ -639,9 +639,9 @@ mod tests {
         assert!(check_save(&declared, &library, &stored("lost", None, "y"), Some("last")).is_empty());
 
         let big = "x".repeat(MAX_TEXT_BYTES - 8);
-        let library: Vec<_> = (0..MAX_TOTAL_TEXT_BYTES / MAX_TEXT_BYTES)
-            .map(|index| stored(&format!("big{index:02}"), None, &big))
-            .collect();
+        let library = Vec::from_fn(MAX_TOTAL_TEXT_BYTES / MAX_TEXT_BYTES, |index| {
+            stored(&format!("big{index:02}"), None, &big)
+        });
         let problems = check_save(&BTreeMap::new(), &library, &stored("more", None, &big), None);
         assert!(problems.text.unwrap().contains("1 MiB"));
         assert!(

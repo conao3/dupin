@@ -178,7 +178,7 @@ fn backdrop_title(backdrop: &Backdrop) -> String {
                 .unwrap_or_default(),
             None => {
                 let name = path.rsplit('/').next().unwrap_or(path);
-                name.strip_suffix(".wgsl").unwrap_or(name).to_owned()
+                name.trim_suffix(".wgsl").to_owned()
             }
         },
         Backdrop::Package { package, shader } => {

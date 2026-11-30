@@ -130,9 +130,10 @@ fn http_entries_need_known_distinct_methods_and_distinct_origins() {
         problem(json!({ "http": [] })),
         ("empty", "capabilities.http".into())
     );
-    let many: Vec<_> = (0..33)
-        .map(|i| json!({ "origin": format!("https://h{i}.example"), "methods": ["GET"] }))
-        .collect();
+    let many = Vec::from_fn(
+        33,
+        |i| json!({ "origin": format!("https://h{i}.example"), "methods": ["GET"] }),
+    );
     assert_eq!(
         problem(json!({ "http": many })),
         ("too-many", "capabilities.http".into())

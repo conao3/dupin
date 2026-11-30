@@ -315,7 +315,7 @@ fn a_watch_follows_apps_ignored_after_it_was_subscribed() {
 #[test]
 fn watches_share_one_read_of_each_copy_and_are_capped() {
     let (board, clipboard) = clipboard(OsAccess::Allowed);
-    let watches: Vec<_> = (0..MAX_WATCHES).map(|_| watching(&clipboard)).collect();
+    let watches = Vec::from_fn(MAX_WATCHES, |_| watching(&clipboard));
     assert!(matches!(
         clipboard.watch(|_| {}).err(),
         Some(ServiceError::Invalid(_))

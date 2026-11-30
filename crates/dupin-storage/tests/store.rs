@@ -760,23 +760,21 @@ fn concurrent_writers_lose_nothing() {
     let threads = 8;
     let per_thread = 25;
     let barrier = Arc::new(Barrier::new(threads));
-    let handles: Vec<_> = (0..threads)
-        .map(|thread| {
-            let store = store.clone();
-            let barrier = barrier.clone();
-            std::thread::spawn(move || {
-                barrier.wait();
-                for index in 0..per_thread {
-                    store
-                        .put(NewRecord {
-                            data: json!({ "thread": thread, "index": index }),
-                            blobs: vec![format!("{thread}-{index}").into_bytes(), b"common".to_vec()],
-                        })
-                        .unwrap();
-                }
-            })
+    let handles = Vec::from_fn(threads, |thread| {
+        let store = store.clone();
+        let barrier = barrier.clone();
+        std::thread::spawn(move || {
+            barrier.wait();
+            for index in 0..per_thread {
+                store
+                    .put(NewRecord {
+                        data: json!({ "thread": thread, "index": index }),
+                        blobs: vec![format!("{thread}-{index}").into_bytes(), b"common".to_vec()],
+                    })
+                    .unwrap();
+            }
         })
-        .collect();
+    });
     for handle in handles {
         handle.join().unwrap();
     }

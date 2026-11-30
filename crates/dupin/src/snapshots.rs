@@ -894,12 +894,10 @@ mod tests {
             assert!(value.get(key).is_none());
         }
 
-        entry.views = (0..3)
-            .map(|_| dupin_core::View::Detail {
-                title: "t".into(),
-                body: "\"".repeat(300 * 1024),
-            })
-            .collect();
+        entry.views = Vec::from_fn(3, |_| dupin_core::View::Detail {
+            title: "t".into(),
+            body: "\"".repeat(300 * 1024),
+        });
         let value = content(&entry, crate::control::MAX_FRAME - 1024);
         assert_eq!(value["truncated"], true);
         assert_eq!(value["views"].as_array().unwrap().len(), 0);

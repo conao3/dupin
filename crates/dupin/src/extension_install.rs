@@ -604,7 +604,7 @@ mod tests {
                     title: "Word Count".into(),
                     keyword: Some("wc".into()),
                     shaders: vec![],
-                    capabilities: (0..10).map(|n| format!("files:notes-{n}")).collect(),
+                    capabilities: Vec::from_fn(10, |n| format!("files:notes-{n}")),
                 })),
                 repository(Err("no package.json on `main`".into())),
             ],

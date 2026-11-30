@@ -262,7 +262,7 @@ fn bullets(text: &str) -> Vec<&str> {
     chunks.push(&text[start..]);
     chunks
         .into_iter()
-        .map(|chunk| chunk.strip_prefix('•').unwrap_or(chunk).trim())
+        .map(|chunk| chunk.trim_prefix('•').trim())
         .filter(|chunk| !chunk.is_empty())
         .collect()
 }

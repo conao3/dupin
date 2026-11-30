@@ -4,6 +4,7 @@ use dupin_spawn::{Command, Stdio};
 use std::{
     collections::{HashMap, VecDeque},
     io::{self, Read},
+    mem::DropGuard,
     os::fd::{AsRawFd, RawFd},
     path::PathBuf,
     process::ChildStderr,
@@ -351,14 +352,16 @@ impl Runner {
             .map_err(|_| {
                 "Four hotkey commands are already running. Wait for one to finish, or quit and reopen Dupin to stop them."
             })?;
-        let slot = ShellSlot(inner);
-        let id = slot.0.next.fetch_add(1, Ordering::Relaxed);
+        let slot = DropGuard::new(inner, |inner| {
+            inner.running_shells.fetch_sub(1, Ordering::AcqRel);
+        });
+        let id = slot.next.fetch_add(1, Ordering::Relaxed);
         thread::Builder::new()
             .name(format!("dupin-shell-{id}"))
             .spawn(move || {
                 let mut output = ShellOutput::default();
                 let status = execute(
-                    &slot.0.lifecycle,
+                    &slot.lifecycle,
                     id,
                     &AtomicBool::new(false),
                     command,
@@ -366,7 +369,7 @@ impl Runner {
                     Bounds::default(),
                     |_| {},
                 );
-                let closing = lock(&slot.0.lifecycle.state).shutting_down;
+                let closing = lock(&slot.lifecycle.state).shutting_down;
                 drop(slot);
                 complete(if closing { Ok(()) } else { output.result(status) });
                 // A descendant can still use stderr after the shell releases its slot.
@@ -407,22 +410,6 @@ impl Runner {
     }
 }
 
-struct ShellSlot(Arc<Inner>);
-
-impl Drop for ShellSlot {
-    fn drop(&mut self) {
-        self.0.running_shells.fetch_sub(1, Ordering::AcqRel);
-    }
-}
-
-struct ExtensionSlot<'a>(&'a Inner);
-
-impl Drop for ExtensionSlot<'_> {
-    fn drop(&mut self) {
-        self.0.running_extension_commands.fetch_sub(1, Ordering::AcqRel);
-    }
-}
-
 impl exec::Spawn for Runner {
     fn spawn(&self, launch: &exec::Launch, cancel: &AtomicBool) -> Result<exec::Completion, String> {
         let inner = &*self.inner;
@@ -432,7 +419,9 @@ impl exec::Spawn for Runner {
                 (count < EXTENSION_LIMIT).then_some(count + 1)
             })
             .map_err(|_| "Four extension commands are already running.")?;
-        let _slot = ExtensionSlot(inner);
+        let _slot = DropGuard::new(inner, |inner| {
+            inner.running_extension_commands.fetch_sub(1, Ordering::AcqRel);
+        });
         let mut command = Command::new(&launch.program);
         command
             .args(&launch.args)

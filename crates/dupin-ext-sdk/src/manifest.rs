@@ -131,7 +131,7 @@ fn string(object: &Map<String, Value>, key: &str, field: &str, hint: &str) -> Re
 
 /// `path` without `./`, as long as it stays inside the package.
 fn relative_path(path: &str, field: &str) -> Result<String, Diagnostic> {
-    let trimmed = path.strip_prefix("./").unwrap_or(path);
+    let trimmed = path.trim_prefix("./");
     let inside = !trimmed.is_empty()
         && Path::new(trimmed)
             .components()

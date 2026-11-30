@@ -478,13 +478,13 @@ mod tests {
         }
 
         config.web_searches = Some(Default::default());
-        config.web_fallbacks = (0..MAX_FALLBACKS + 2).map(|index| format!("f{index}")).collect();
+        config.web_fallbacks = Vec::from_fn(MAX_FALLBACKS + 2, |index| format!("f{index}"));
         let (web, notice) = configured(&config, |_| false);
         assert!(web.aliases.is_empty());
         assert_eq!(Value::Object(web.preferences), json!({ "webSearches": {} }));
         assert!(notice.unwrap().contains("without a valid configured search"));
 
-        let many: Vec<_> = (0..MAX_FALLBACKS + 2).map(|index| format!("f{index}")).collect();
+        let many = Vec::from_fn(MAX_FALLBACKS + 2, |index| format!("f{index}"));
         config.web_searches = Some(searches(
             &many
                 .iter()

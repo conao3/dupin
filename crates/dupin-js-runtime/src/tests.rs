@@ -796,7 +796,7 @@ fn sources_from_another_process_meet_the_same_limits() {
         .code,
         "package-too-large"
     );
-    let many = (0..=256).map(|index| file(&format!("{index}.js"), b"")).collect();
+    let many = Vec::from_fn(256 + 1, |index| file(&format!("{index}.js"), b""));
     assert_eq!(
         Sources::new("0.js".into(), many).unwrap_err().code,
         "too-many-files"

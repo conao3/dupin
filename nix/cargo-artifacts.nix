@@ -100,7 +100,7 @@ let
         rolldown
       ];
       buildPhaseCargoCommand = ''
-        cargo clippy --workspace --all-targets --offline --locked -- -D warnings
+        cargo clippy --workspace --all-targets --offline --locked --config 'build.warnings="deny"'
       '';
       checkPhaseCargoCommand = "cargo test --workspace --offline --locked";
       doCheck = true;

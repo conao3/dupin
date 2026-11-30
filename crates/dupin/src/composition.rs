@@ -721,9 +721,9 @@ export const filters = {
             .revoke(&extension.package, &"rows:app".parse().unwrap())
             .unwrap();
         assert_eq!(stages().batch_matches("saf", &titles), None, "revoked");
-        let many: Vec<String> = (0..=dupin_js_runtime::filter::MAX_CANDIDATES)
-            .map(|index| index.to_string())
-            .collect();
+        let many: Vec<String> = Vec::from_fn(dupin_js_runtime::filter::MAX_CANDIDATES + 1, |index| {
+            index.to_string()
+        });
         let many: Vec<&str> = many.iter().map(String::as_str).collect();
         allow(&bridge, &extension, "rows:app");
         assert_eq!(

@@ -18,18 +18,16 @@ struct Churn {
 impl Churn {
     fn start() -> Self {
         let stop = Arc::new(AtomicBool::new(false));
-        let threads = (0..4)
-            .map(|_| {
-                let stop = stop.clone();
-                thread::spawn(move || {
-                    while !stop.load(Ordering::Relaxed) {
-                        drop(UnixStream::pair());
-                        drop(io::pipe());
-                        drop(std::net::UdpSocket::bind("127.0.0.1:0"));
-                    }
-                })
+        let threads = Vec::from_fn(4, |_| {
+            let stop = stop.clone();
+            thread::spawn(move || {
+                while !stop.load(Ordering::Relaxed) {
+                    drop(UnixStream::pair());
+                    drop(io::pipe());
+                    drop(std::net::UdpSocket::bind("127.0.0.1:0"));
+                }
             })
-            .collect();
+        });
         Self { stop, threads }
     }
 }

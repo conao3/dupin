@@ -351,9 +351,7 @@ fn find_blank_line(bytes: &[u8]) -> Option<usize> {
 
 fn parse_head(block: &[u8]) -> Result<(u16, Vec<(String, String)>), HttpError> {
     let text = String::from_utf8_lossy(block);
-    let mut lines = text
-        .split('\n')
-        .map(|line| line.strip_suffix('\r').unwrap_or(line));
+    let mut lines = text.split('\n').map(|line| line.trim_suffix('\r'));
     let status_line = lines.next().unwrap_or_default();
     let status = status_line
         .strip_prefix("HTTP/")

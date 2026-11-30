@@ -461,27 +461,25 @@ fn concurrent_writes_never_pass_the_quota_together() {
     let args = serde_json::json!({ "data": "x".repeat(98) }).to_string();
     let barrier = Arc::new(std::sync::Barrier::new(24));
     let world = Arc::new(world);
-    let writers: Vec<_> = (0..24)
-        .map(|_| {
-            let (world, barrier, args) = (world.clone(), barrier.clone(), args.clone());
-            std::thread::spawn(move || {
-                let call = world.bridge.call(&world.id, Trigger::Query);
-                barrier.wait();
-                let reply = call.services.call(
-                    ASKED,
-                    "storage.put",
-                    args.as_bytes(),
-                    Instant::now() + Duration::from_secs(5),
-                    &Default::default(),
-                );
-                let reply: serde_json::Value = serde_json::from_slice(&reply).unwrap();
-                match &reply["error"]["code"] {
-                    serde_json::Value::Null => "stored".to_owned(),
-                    code => code.as_str().unwrap().to_owned(),
-                }
-            })
+    let writers = Vec::from_fn(24, |_| {
+        let (world, barrier, args) = (world.clone(), barrier.clone(), args.clone());
+        std::thread::spawn(move || {
+            let call = world.bridge.call(&world.id, Trigger::Query);
+            barrier.wait();
+            let reply = call.services.call(
+                ASKED,
+                "storage.put",
+                args.as_bytes(),
+                Instant::now() + Duration::from_secs(5),
+                &Default::default(),
+            );
+            let reply: serde_json::Value = serde_json::from_slice(&reply).unwrap();
+            match &reply["error"]["code"] {
+                serde_json::Value::Null => "stored".to_owned(),
+                code => code.as_str().unwrap().to_owned(),
+            }
         })
-        .collect();
+    });
     let mut outcomes: Vec<String> = writers.into_iter().map(|writer| writer.join().unwrap()).collect();
     outcomes.sort();
     outcomes.dedup();

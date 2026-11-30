@@ -10,9 +10,10 @@
 //! it renders is the one `dupin ext test` replays.
 
 use std::collections::BTreeMap;
+use std::mem::DropGuard;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, Weak};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use dupin_ext_sdk::fixture::{self, Consent, FilesReply, Replies};
 use dupin_extension_bridge::services::{self, Services, Subscription};
@@ -785,24 +786,11 @@ impl services::Clipboard for Shared {
     fn watch(&self, changed: Box<dyn Fn(Value) + Send + Sync>) -> Result<Subscription, Failure> {
         let id = self.0.subscriptions.fetch_add(1, Ordering::Relaxed);
         lock(&self.0.watchers).push((id, Arc::from(changed)));
-        Ok(Box::new(Watching {
-            state: Arc::downgrade(&self.0),
-            id,
-        }))
-    }
-}
-
-/// Keeps a clipboard watch while held.
-struct Watching {
-    state: Weak<State>,
-    id: u64,
-}
-
-impl Drop for Watching {
-    fn drop(&mut self) {
-        if let Some(state) = self.state.upgrade() {
-            lock(&state.watchers).retain(|(id, _)| *id != self.id);
-        }
+        Ok(Box::new(DropGuard::new(Arc::downgrade(&self.0), move |state| {
+            if let Some(state) = state.upgrade() {
+                lock(&state.watchers).retain(|(w, _)| *w != id);
+            }
+        })))
     }
 }
 

@@ -1005,13 +1005,11 @@ mod tests {
         assert_eq!(source.lines().count(), 2000);
         erase("main.ts", &source).unwrap();
         let runs = 50;
-        let mut times: Vec<_> = (0..runs)
-            .map(|_| {
-                let start = std::time::Instant::now();
-                std::hint::black_box(erase("main.ts", std::hint::black_box(&source)).unwrap());
-                start.elapsed()
-            })
-            .collect();
+        let mut times = Vec::from_fn(runs, |_| {
+            let start = std::time::Instant::now();
+            std::hint::black_box(erase("main.ts", std::hint::black_box(&source)).unwrap());
+            start.elapsed()
+        });
         times.sort();
         println!(
             "erasing {} lines ({} bytes): p50 {:?}, p95 {:?}, max {:?}",

@@ -265,7 +265,7 @@ fn parse_kind(value: &str) -> Result<FileKind, FileQueryError> {
 }
 
 fn parse_extension(value: &str) -> Result<String, FileQueryError> {
-    let extension: String = value.strip_prefix('.').unwrap_or(value).nfc().collect();
+    let extension: String = value.trim_prefix('.').nfc().collect();
     if extension.is_empty()
         || extension.split('.').any(|component| component.is_empty())
         || !extension

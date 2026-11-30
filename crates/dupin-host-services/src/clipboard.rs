@@ -9,6 +9,7 @@
 //! the guest is called on each change rather than polling. Keeping a history is the
 //! extension's job, through its `storage` capability.
 
+use std::mem::DropGuard;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::sync::{Arc, Mutex, Weak};
@@ -392,10 +393,24 @@ impl<P: Pasteboard + 'static> Clipboard<P> {
         watches.next += 1;
         let id = watches.next;
         watches.queues.push((id, queue));
-        Ok(Watch::new(Unsubscribe {
-            inner: Arc::downgrade(&self.inner),
-            id,
-        }))
+        Ok(Watch::new(DropGuard::new(
+            Arc::downgrade(&self.inner),
+            move |inner| {
+                let Some(inner) = inner.upgrade() else {
+                    return;
+                };
+                let source = {
+                    let mut watches = inner.watches.lock().unwrap();
+                    watches.queues.retain(|(w, _)| *w != id);
+                    if watches.queues.is_empty() {
+                        watches.source.take()
+                    } else {
+                        None
+                    }
+                };
+                drop(source);
+            },
+        )))
     }
 
     fn subscribe(&self) -> Result<Watch, ServiceError> {
@@ -431,29 +446,6 @@ fn dispatch<P: Pasteboard>(inner: &Weak<Inner<P>>, copies: Receiver<Peek>) {
         for (_, queue) in &inner.watches.lock().unwrap().queues {
             let _ = queue.try_send(clip.clone());
         }
-    }
-}
-
-struct Unsubscribe<P> {
-    inner: Weak<Inner<P>>,
-    id: u64,
-}
-
-impl<P> Drop for Unsubscribe<P> {
-    fn drop(&mut self) {
-        let Some(inner) = self.inner.upgrade() else {
-            return;
-        };
-        let source = {
-            let mut watches = inner.watches.lock().unwrap();
-            watches.queues.retain(|(id, _)| *id != self.id);
-            if watches.queues.is_empty() {
-                watches.source.take()
-            } else {
-                None
-            }
-        };
-        drop(source);
     }
 }
 
@@ -651,23 +643,14 @@ impl Pasteboard for Fixture {
             *next
         };
         self.watchers.lock().unwrap().push((id, Arc::from(changed)));
-        Ok(Watch::new(Unwatch {
-            watchers: Arc::downgrade(&self.watchers),
-            id,
-        }))
-    }
-}
-
-struct Unwatch {
-    watchers: Weak<Mutex<Vec<(u64, Watcher)>>>,
-    id: u64,
-}
-
-impl Drop for Unwatch {
-    fn drop(&mut self) {
-        if let Some(watchers) = self.watchers.upgrade() {
-            watchers.lock().unwrap().retain(|(id, _)| *id != self.id);
-        }
+        Ok(Watch::new(DropGuard::new(
+            Arc::downgrade(&self.watchers),
+            move |watchers| {
+                if let Some(watchers) = watchers.upgrade() {
+                    watchers.lock().unwrap().retain(|(w, _)| *w != id);
+                }
+            },
+        )))
     }
 }
 

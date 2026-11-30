@@ -549,9 +549,7 @@ order = ["quick-look"]
             let message = problem(source);
             assert!(message.contains(expected), "{source:?}: {message}");
         }
-        let many: Vec<_> = (0..=MAX_ARRANGED)
-            .map(|index| format!("\"p/a{index}\""))
-            .collect();
+        let many = Vec::from_fn(MAX_ARRANGED + 1, |index| format!("\"p/a{index}\""));
         assert!(
             problem(&format!("[advanced.kinds.file]\nhide = [{}]", many.join(", ")))
                 .contains("it takes at most 32")

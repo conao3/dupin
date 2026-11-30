@@ -2724,7 +2724,7 @@ fn sections_head_their_first_row_and_navigation_moves_between_rows() {
         generation,
         items: vec![item("d")],
     });
-    let headings: Vec<_> = (0..s.items().len()).map(|index| s.section_start(index)).collect();
+    let headings = Vec::from_fn(s.items().len(), |index| s.section_start(index));
     assert_eq!(headings, [Some("Today"), None, Some("Tomorrow"), None]);
     assert_eq!(s.section(1), Some("Today"));
     assert_eq!(s.section(3), None);

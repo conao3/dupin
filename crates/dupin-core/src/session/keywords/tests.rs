@@ -88,19 +88,17 @@ fn shown(session: &mut Session, query: &str, apps: &[&str]) -> Shown {
         },
     );
     session.deliver_from(id("apps.search"), Delivery::Done { generation });
-    (0..session.items().len())
-        .map(|index| {
-            let tags = session
-                .accessories(index)
-                .iter()
-                .map(|accessory| match accessory {
-                    Accessory::Tag(tag) | Accessory::Text(tag) => tag.clone(),
-                    other => panic!("keyword rows show only tags, not {other:?}"),
-                })
-                .collect();
-            (session.items()[index].display_title().to_owned(), tags)
-        })
-        .collect()
+    Vec::from_fn(session.items().len(), |index| {
+        let tags = session
+            .accessories(index)
+            .iter()
+            .map(|accessory| match accessory {
+                Accessory::Tag(tag) | Accessory::Text(tag) => tag.clone(),
+                other => panic!("keyword rows show only tags, not {other:?}"),
+            })
+            .collect();
+        (session.items()[index].display_title().to_owned(), tags)
+    })
 }
 
 fn titles(rows: &Shown) -> Vec<&str> {

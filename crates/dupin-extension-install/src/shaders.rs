@@ -110,7 +110,7 @@ fn parse_one(name: &str, shader: &Value) -> Result<Shader, Error> {
         None => return Err(problem(&format!("{field}.title"), "is missing")),
     };
     let file = match shader.get("file") {
-        Some(Value::String(file)) => file.strip_prefix("./").unwrap_or(file),
+        Some(Value::String(file)) => file.trim_prefix("./"),
         Some(_) => return Err(problem(&format!("{field}.file"), "must be a string")),
         None => return Err(problem(&format!("{field}.file"), "is missing")),
     };

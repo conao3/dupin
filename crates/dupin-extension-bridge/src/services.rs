@@ -434,6 +434,7 @@ pub(crate) mod fixture {
     //! windows or the file system.
 
     use std::collections::BTreeMap;
+    use std::mem::DropGuard;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex, mpsc};
     use std::time::Duration;
@@ -563,14 +564,6 @@ pub(crate) mod fixture {
         }
     }
 
-    struct Unwatch(Arc<Clipboard>, u64);
-
-    impl Drop for Unwatch {
-        fn drop(&mut self) {
-            self.0.watchers.lock().unwrap().retain(|(id, _)| *id != self.1);
-        }
-    }
-
     impl super::Clipboard for Arc<Clipboard> {
         fn read(&self) -> Result<Option<Value>, Failure> {
             Ok(self
@@ -596,7 +589,9 @@ pub(crate) mod fixture {
         fn watch(&self, changed: Box<dyn Fn(Value) + Send + Sync>) -> Result<Subscription, Failure> {
             let id = self.next.fetch_add(1, Ordering::Relaxed) as u64;
             self.watchers.lock().unwrap().push((id, Arc::from(changed)));
-            Ok(Box::new(Unwatch(self.clone(), id)))
+            Ok(Box::new(DropGuard::new(self.clone(), move |clipboard| {
+                clipboard.watchers.lock().unwrap().retain(|(w, _)| *w != id);
+            })))
         }
     }
 

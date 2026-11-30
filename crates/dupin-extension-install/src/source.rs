@@ -38,7 +38,7 @@ impl Source {
             let (owner, repo) = path
                 .split_once('/')
                 .ok_or_else(|| invalid("must name `github:owner/repo`"))?;
-            let repo = repo.strip_suffix(".git").unwrap_or(repo);
+            let repo = repo.trim_suffix(".git");
             if !github_name(owner) || !github_name(repo) {
                 return Err(invalid(
                     "must name a GitHub owner and repository of letters, digits, `.`, `-` or `_`",

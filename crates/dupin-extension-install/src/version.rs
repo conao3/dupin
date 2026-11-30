@@ -17,7 +17,7 @@ enum PreRelease {
 }
 
 fn version_key(tag: &str) -> Option<(Vec<u64>, bool, Vec<PreRelease>)> {
-    let version = tag.strip_prefix(['v', 'V']).unwrap_or(tag);
+    let version = tag.trim_prefix(['v', 'V']);
     let (core, pre) = match version.split_once('-') {
         Some((core, pre)) => (core, Some(pre)),
         None => (version, None),

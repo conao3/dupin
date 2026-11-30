@@ -7,6 +7,7 @@
 
 pub(crate) mod image;
 
+use std::mem::DropGuard;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -506,21 +507,9 @@ impl Pasteboard for GeneralPasteboard {
             }
         }))
         .map_err(|error| ServiceError::Failed(format!("Couldn't watch the clipboard: {error}")))?;
-        Ok(Watch::new(Unwatch {
-            active,
-            _subscription: subscription,
-        }))
-    }
-}
-
-struct Unwatch {
-    active: Arc<AtomicBool>,
-    _subscription: Subscription,
-}
-
-impl Drop for Unwatch {
-    fn drop(&mut self) {
-        self.active.store(false, Ordering::Release);
+        Ok(Watch::new(DropGuard::new(subscription, move |_subscription| {
+            active.store(false, Ordering::Release);
+        })))
     }
 }
 

@@ -171,7 +171,7 @@ impl Response {
 
     /// The body as UTF-8 text, without a byte-order mark.
     pub fn text(&self) -> Result<&str, HttpError> {
-        let body = self.body.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&self.body);
+        let body = self.body.trim_prefix(b"\xef\xbb\xbf");
         std::str::from_utf8(body).map_err(|e| HttpError::InvalidBody(format!("the body is not UTF-8: {e}")))
     }
 
