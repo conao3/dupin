@@ -16,28 +16,15 @@ const SCALE: f32 = 2.0;
 /// Drawings kept before the oldest are let go; a frame asking again draws them anew.
 const MAX_KEPT: usize = 256;
 
-/// How large a symbol is drawn and the square it is centred on, in points.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Size {
-    pub square: f32,
-    pub glyph: f32,
-}
+pub use dupin_panel::{INLINE, SymbolSize as Size};
 
 /// A result row's: its symbol sits as large as an app icon's artwork does in its square.
 pub const ROW: Size = Size {
     square: crate::ui::ICON_SIZE,
     glyph: 20.0,
 };
-/// A command's chip and an extension's heading in Settings.
-pub const INLINE: Size = Size {
-    square: 16.0,
-    glyph: 14.0,
-};
-/// The query field's search icon: as large as the glyph it stands in for.
-pub const FIELD: Size = Size {
-    square: 24.0,
-    glyph: 20.0,
-};
+
+pub const PANEL: dupin_panel::Icons = dupin_panel::Icons { symbol, icon };
 
 struct Job {
     name: String,

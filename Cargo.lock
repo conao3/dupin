@@ -925,6 +925,7 @@ dependencies = [
  "dupin-host-services",
  "dupin-js-runtime",
  "dupin-mac",
+ "dupin-panel",
  "dupin-plugin-protocol",
  "dupin-shader",
  "dupin-spawn",
@@ -1112,6 +1113,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "dupin-panel"
+version = "0.0.0"
+dependencies = [
+ "dupin-core",
+ "rune",
+]
+
+[[package]]
 name = "dupin-plugin-protocol"
 version = "0.0.0"
 dependencies = [
@@ -1191,8 +1200,12 @@ name = "dupin-web"
 version = "0.0.0"
 dependencies = [
  "dupin-backdrop",
+ "dupin-core",
+ "dupin-panel",
  "dupin-shader",
  "rune",
+ "serde",
+ "toml",
  "wasm-bindgen",
 ]
 

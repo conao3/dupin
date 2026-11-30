@@ -185,10 +185,12 @@ because fat LTO recompiles the whole program. These numbers justify no
 crate split for build time: editing the `dupin` crate already costs the least. New crates
 should stay leaves that depend on `serde` and `libc`, as the extension crates
 do, rather than on `dupin-core`, `dupin-mac` or Rune. The exception is code a
-second target needs: `dupin-shader` and `dupin-backdrop` depend on Rune because
-the website's [backdrop demo](#backdrop-demo) builds them for the browser, and
-must not depend on `dupin-mac`, which doesn't build there. `dupin-core` builds
-for `wasm32-unknown-unknown`, but its clocks and threads aren't the browser's.
+second target needs. The website's [launcher and backdrop demos](#backdrop-demo)
+reuse `dupin-shader` and `dupin-backdrop`, which depend on Rune, and
+`dupin-panel`, which depends on Rune and `dupin-core`. These crates build for
+the browser without `dupin-mac`. The browser supplies its own session clock and
+answers searches synchronously, since wasm has neither the desktop wall clock
+nor the searcher's threads.
 
 CI's `build` job builds Clippy and the tests, Hawk and the release app in one
 `nix build`. Across 59 recent successful runs, that step took 143–191 seconds
@@ -247,7 +249,9 @@ dupin.app/docs is this folder, rendered when the website builds (`just website::
 
 ## Backdrop demo
 
-The [Shaders](./features/shaders.md) page on dupin.app runs the built-in and example backdrop shaders in the browser, behind a panel the visitor types into. `crates/dupin-web` draws it with Rune's web target, over the same `dupin-shader` and `dupin-backdrop` crates the app draws its backdrop with, so a change to the shader pipeline reaches both. `just web-demo` builds it for `wasm32-unknown-unknown` with the `web` profile and writes the wasm, its bindings and the Inter faces Rune fetches into `website/public/demo`, which the site serves and git ignores; the Website workflow runs it before `website::check`. Without it the site still builds, and the page says the demo couldn't start.
+The [Using Dupin page](./usage.md) runs the launcher's query field and results over the app names in `scripts/search-quality/corpus.toml`. The [Shaders page](./features/shaders.md) starts the same panel in a search over the built-in and example backdrops. `dupin-web` hosts both with Rune's web target, using the same Rust views and session as the Mac app. The browser uses a plain card and illustrates what Return would open with a message in the page. Desktop services, detail cards, forms and the action screen belong to the Mac app.
+
+`just web-demo` builds the demos for `wasm32-unknown-unknown` with the `web` profile and writes the wasm, its bindings and the Inter faces Rune fetches into `website/public/demo`, which the site serves and git ignores. The Website workflow runs it before `website::check`. Without the build, the page still works and reports that the demo couldn't start.
 
 ## Documentation images
 

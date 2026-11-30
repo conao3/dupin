@@ -1,218 +1,283 @@
-//! The website's backdrop demo: a panel-shaped card over a backdrop shader, which a visitor types
-//! into. The shaders are the app's own, compiled by `dupin-shader` and drawn by `dupin-backdrop`,
-//! so the page shows what the app draws. Like the panel, everything is reached from the keyboard:
-//! typing filters the shaders, ↑ and ↓ pick one, and ↩ shows it again from its entrance. On the
-//! web a click on a row does what ↩ does too, since a visitor arrives with the mouse in hand.
+//! Browser host for the launcher panel. Fixture catalogues answer the session's searches on
+//! the browser thread, and it simulates app launches in memory.
 
-use std::sync::Arc;
+mod fixtures;
+
+use std::convert::identity;
 
 use dupin_backdrop::{Backdrop, Inputs, MARK, NO_KEYSTROKE, Scene};
-use rune::runtime::Runtime;
-use rune::tok::{self, type_};
-use rune::{
-    AppSpec, Color, Cursor, Cx, El, Key, KeyEvent, TextEdit, TextStyle, Tx, col, effect, row, text,
-    text_input,
+use dupin_core::catalogue::Catalogue;
+use dupin_core::config::Theme;
+use dupin_core::{
+    Action, CommandId, CommandRegistry, CommandSpec, Delivery, Effect, History, Intent, QueryEligibility,
+    QueryPresentation, Session,
 };
+use dupin_panel::{HEADER_H, Icons, ResolvedTheme, divider, header, hint_row, result_row, row_key};
+use rune::runtime::Runtime;
+use rune::tok::type_;
+use rune::{AppSpec, Cx, El, Key, KeyEvent, LiveRegion, TextEdit, Tx, col, text};
 
-/// The app's default panel: `[theme]`'s width and row height, its field and list padding.
-const PANEL_W: f32 = 680.0;
-const FIELD_H: f32 = 64.0;
-const ROW_H: f32 = 52.0;
-const LIST_PAD: f32 = 6.0;
-const RADIUS: f32 = 14.0;
-/// How much of the theme's card colour covers the backdrop, as over the app's glass.
-const FROST: f32 = 0.45;
+use fixtures::Shader;
 
-struct Shader {
-    title: &'static str,
-    module: Arc<str>,
-}
+const APPS: &str = "apps.search";
+const SHADERS: &str = "demo.shaders";
+const ROWS: usize = 5;
+const APP_LIMIT: usize = 50;
+const ICONS: Icons = Icons {
+    symbol: |_, _, _| None,
+    icon: |_, _, _| None,
+};
 
 struct Demo {
     query: TextEdit,
+    session: Session,
+    apps: Catalogue,
+    shader_rows: Catalogue,
     shaders: Vec<Shader>,
-    /// Which of the matching shaders is selected.
-    selected: usize,
+    theme: Theme,
+    launched: Option<String>,
+    // Whether the page shows the panel. The shader animates only while it does, as the app's
+    // does only while its panel shows.
+    on_screen: bool,
     shown_at: f64,
     typed_at: f64,
 }
 
-impl Default for Demo {
-    fn default() -> Self {
-        let examples = dupin_shader::EXAMPLES
-            .iter()
-            .map(|(_, title, source)| (*title, *source));
-        let shaders = std::iter::once(("Flow", dupin_shader::FLOW))
-            .chain(examples)
-            .filter_map(|(title, source)| {
-                let module = dupin_shader::compile(source, dupin_shader::naga_only).ok()?;
-                Some(Shader { title, module })
-            })
-            .collect();
-        Demo {
-            query: TextEdit::new(""),
-            shaders,
-            selected: 0,
-            shown_at: 0.0,
-            typed_at: f64::NEG_INFINITY,
-        }
+fn presentation(placeholder: &str, chip: Option<&str>) -> QueryPresentation {
+    QueryPresentation {
+        placeholder: placeholder.into(),
+        chip: chip.map(str::to_owned),
+        empty_hint: None,
+        no_results_hint: Some("No matches".into()),
+        show_searching: false,
+        backdrop: 0.0,
     }
 }
 
+fn clock() -> u64 {
+    // Picks are held only during the tour, and the fixture does not age.
+    0
+}
+
 impl Demo {
-    /// The shaders whose title contains the query, ignoring case, in their order.
-    fn matches(&self) -> Vec<&Shader> {
-        let query = self.query.text.trim().to_lowercase();
-        self.shaders
-            .iter()
-            .filter(|s| s.title.to_lowercase().contains(&query))
-            .collect()
+    fn new(backdrops: bool) -> Self {
+        let apps = CommandId::new(APPS).unwrap();
+        let shaders = CommandId::new(SHADERS).unwrap();
+        let mut commands = CommandRegistry::new(if backdrops { shaders.clone() } else { apps.clone() }, None);
+        commands
+            .register(CommandSpec::new(
+                apps.clone(),
+                APP_LIMIT,
+                presentation("Search apps", None),
+            ))
+            .unwrap();
+        commands.add_keyword(&apps, "app").unwrap();
+        commands
+            .register(
+                CommandSpec::new(
+                    shaders.clone(),
+                    1 + dupin_shader::EXAMPLES.len(),
+                    presentation("Search shaders", Some("Backdrop")),
+                )
+                .with_query_eligibility(QueryEligibility::Any),
+            )
+            .unwrap();
+        commands.add_keyword(&shaders, "shader").unwrap();
+
+        let shaders = fixtures::shaders();
+        let mut demo = Self {
+            query: TextEdit::new(""),
+            session: Session::with_clock(History::default(), commands, clock).unwrap(),
+            apps: fixtures::apps(),
+            shader_rows: fixtures::shader_rows(&shaders),
+            shaders,
+            theme: Theme::default(),
+            launched: None,
+            on_screen: true,
+            shown_at: 0.0,
+            typed_at: f64::NEG_INFINITY,
+        };
+        if backdrops {
+            let shader_command = CommandId::new(SHADERS).unwrap();
+            let effects = demo.session.enter_command(&shader_command, "").unwrap();
+            demo.apply(effects, &mut Tx::default());
+        }
+        demo
     }
 
-    /// The selected match, or the first shader while nothing matches, so the backdrop never goes
-    /// blank as a visitor types.
-    fn current(&self) -> Option<&Shader> {
-        self.matches()
-            .get(self.selected)
-            .copied()
-            .or(self.shaders.first())
+    fn current_shader(&self) -> Option<&Shader> {
+        if self.session.command_id().as_str() == SHADERS
+            && let Some(item) = self.session.selected_item()
+            && let Some(shader) = self
+                .shaders
+                .iter()
+                .find(|shader| shader.title == item.display_title())
+        {
+            return Some(shader);
+        }
+        self.shaders.first()
+    }
+
+    fn search(&mut self, command: CommandId, generation: u64, query: &str) {
+        let spec = self.session.provider_spec(&command).expect("registered command");
+        let catalogue = if command.as_str() == SHADERS {
+            &self.shader_rows
+        } else {
+            &self.apps
+        };
+        for batch in catalogue.search(query, spec.candidate_limit(), clock()) {
+            self.session
+                .deliver_from(command.clone(), Delivery::Presented { generation, batch });
+        }
+        self.session.deliver_from(command, Delivery::Done { generation });
+    }
+
+    fn apply(&mut self, effects: Vec<Effect>, tx: &mut Tx) {
+        for effect in effects {
+            match effect {
+                Effect::Search {
+                    command,
+                    generation,
+                    query,
+                    ..
+                } => self.search(command, generation, &query),
+                Effect::ClearQuery | Effect::Hide => self.query.clear(),
+                Effect::ReplaceQuery(text) => self.query.replace_text(text),
+                Effect::SelectQuery(range) => self.query.set_selection(range.start, range.end),
+                Effect::RevealSelection if self.session.selected_item().is_some() => {
+                    tx.scroll_into_view(row_key(&self.session.layout_key(self.session.selected())));
+                }
+                Effect::Run(Action::Open(_)) if self.session.command_id().as_str() == SHADERS => {
+                    self.shown_at = tx.clock();
+                }
+                Effect::Run(Action::Open(path)) => {
+                    self.launched = path.file_stem().map(|name| name.to_string_lossy().into_owned());
+                    self.shown_at = tx.clock();
+                }
+                _ => {}
+            }
+        }
     }
 
     fn edited(&mut self, tx: &mut Tx) {
         self.typed_at = tx.clock();
-        self.selected = 0;
-    }
-
-    /// What a click on a row does, as ↩ on it would: select it and play its entrance.
-    fn pick(&mut self, i: usize, tx: &mut Tx) {
-        self.selected = i;
-        self.shown_at = tx.clock();
+        self.launched = None;
+        let effects = self.session.set_query(&self.query.text);
+        self.apply(effects, tx);
     }
 
     fn key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
-        let count = self.matches().len();
-        match ev.key {
-            Key::Down if count > 0 => self.selected = (self.selected + 1) % count,
-            Key::Up if count > 0 => self.selected = (self.selected + count - 1) % count,
-            Key::Enter => self.shown_at = tx.clock(),
-            _ => return false,
+        if self.query.is_composing() || ev.mods.cmd || ev.mods.ctrl || ev.mods.alt {
+            return false;
         }
+        let intent = match &ev.key {
+            Key::Text(text) if text == " " && !ev.mods.shift && self.query.anchor == self.query.focus => {
+                Intent::Space
+            }
+            Key::Backspace => Intent::Backspace,
+            Key::Up => Intent::Up,
+            Key::Down => Intent::Down,
+            Key::Enter if tx.key_repeat() => return true,
+            Key::Enter => Intent::Open,
+            Key::Escape => {
+                self.launched = None;
+                Intent::Dismiss
+            }
+            _ => return false,
+        };
+        let Some(effects) = self.session.intent(intent) else {
+            return false;
+        };
+        self.apply(effects, tx);
         true
+    }
+
+    fn open(&mut self, id: &str, tx: &mut Tx) {
+        if self.session.select_key(id)
+            && let Some(effects) = self.session.intent(Intent::Open)
+        {
+            self.apply(effects, tx);
+            tx.focus("query", false);
+        }
     }
 }
 
 fn view(s: &Demo, _: &mut Cx<Demo>) -> El {
-    // dupin.app is always dark, so the panel is too, whatever the visitor's system shows.
     let dark = true;
-    let t = tok::theme(dark);
-    let accent = tok::accent(0, dark);
-    let ink = if dark { Color::WHITE } else { Color::BLACK };
-    let field = text_input(&s.query, TextStyle::new(22.0, 400.0).lh(30.0))
-        .key("query")
-        .label("Search backdrops")
-        .single_line()
-        .autofocus()
-        .grow(1.0)
-        .min_w(0.0)
-        .color(t.text)
-        .pill_colors(accent.alpha(0.16), Some(accent))
-        .placeholder("Search shaders", t.text_secondary)
-        .on_edit(|s: &mut Demo| &mut s.query)
-        .on_input_key(|s: &mut Demo, ev, tx| s.key(ev, tx))
-        .on_input_change(|s: &mut Demo, tx| s.edited(tx));
-    let header = row()
-        .key("header")
-        .w_full()
-        .h(FIELD_H)
-        .px(18.0)
-        .gap(12.0)
-        .center_y()
-        .child(chip(accent))
-        .child(field);
-    let matches = s.matches();
-    let mut list = col().key("results").w_full().py(LIST_PAD);
-    if matches.is_empty() {
-        list = list.child(
-            row()
-                .w_full()
-                .h(ROW_H)
-                .px(LIST_PAD + 10.0)
-                .center_y()
-                .child(text("No matches").font(type_::BODY).color(t.text_secondary)),
-        );
-    }
-    for (i, shader) in matches.iter().enumerate() {
-        let on = i == s.selected;
-        list = list.child(
-            row()
-                .key(format!("row-{}", shader.title))
-                .w_full()
-                .h(ROW_H)
-                .px(LIST_PAD)
-                .on_press_tx(move |s: &mut Demo, tx| s.pick(i, tx))
-                .child(
-                    row()
-                        .w_full()
-                        .h_full()
-                        .px(10.0)
-                        .radius(8.0)
-                        .center_y()
-                        .fill(if on { accent } else { Color::TRANSPARENT })
-                        .hover(if on { accent } else { t.hover })
-                        .cursor(Cursor::Pointer)
-                        .child(
-                            text(shader.title)
-                                .font(type_::BODY)
-                                .color(if on { Color::WHITE } else { t.text })
-                                .truncate(),
-                        ),
-                ),
-        );
-    }
-    let panel = col()
-        .key("frost")
-        .w_full()
-        .radius(RADIUS)
-        .continuous_corners()
-        .clip_rounded(RADIUS)
-        .fill(t.card.alpha(FROST))
-        .border(1.0, ink.alpha(0.08))
-        .child(
-            effect(MARK)
-                .key("backdrop")
-                .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-                .effect_data([accent.r, accent.g, accent.b, if dark { 1.0 } else { 0.0 }]),
-        )
-        .child(header)
-        .child(row().w_full().h(1.0).fill(t.separator))
-        .child(list);
-    col().key("panel").w_full().center().child(
-        col()
-            .w_full()
-            .max_w(PANEL_W)
-            .radius(RADIUS)
-            .continuous_corners()
-            .fill(t.card)
-            .child(panel),
-    )
-}
+    let t = ResolvedTheme::new(&s.theme, dark);
+    let session = &s.session;
+    let mut parts = vec![header(session, &t, &s.query, None, ICONS, |field| {
+        field
+            .on_edit(|s: &mut Demo| &mut s.query)
+            .on_input_change(Demo::edited)
+            .on_input_key(Demo::key)
+    })];
 
-/// The command chip the app's header shows before the field once a keyword picks a command, as
-/// `Shaders` would. The app adds the command's SF Symbol, which a browser doesn't have.
-fn chip(accent: Color) -> El {
-    row()
-        .key("mode")
-        .h(28.0)
-        .px(10.0)
-        .radius(7.0)
-        .center_y()
-        .fill(accent.alpha(0.16))
-        .child(text("Shaders").font(type_::TITLE).color(accent))
+    let row_height = s.theme.row_height as f32;
+    let items = session.items();
+    if !items.is_empty() {
+        let rows = items
+            .iter()
+            .enumerate()
+            .map(|(index, item)| {
+                let id = session.result_key(index);
+                result_row(
+                    item,
+                    &t,
+                    row_height,
+                    index == session.selected(),
+                    None,
+                    session.accessories(index),
+                    clock,
+                )
+                .key(row_key(&session.layout_key(index)))
+                .on_press_tx(move |s: &mut Demo, tx| s.open(&id, tx))
+            })
+            .collect();
+        parts.extend([
+            divider(&t),
+            dupin_panel::windowed_results(
+                session,
+                row_height * ROWS as f32,
+                row_height,
+                false,
+                rows,
+                identity,
+                identity,
+            ),
+        ]);
+    } else if let Some(hint) = hint_row(session, None, &t) {
+        parts.extend([divider(&t), hint]);
+    }
+
+    let radius = s.theme.corner_radius as f32;
+    let panel = dupin_panel::panel(
+        radius,
+        &t,
+        dupin_panel::launcher(radius, &t, dark, s.current_shader().map(|_| MARK), parts),
+    );
+    // The live region is there from the first frame, so a screen reader announces what Return
+    // would open; until then it takes no height, so the canvas ends where the panel does.
+    let status = text(
+        s.launched
+            .as_ref()
+            .map_or_else(String::new, |name| format!("Would open {name}")),
+    )
+    .key("launch-status")
+    .live_region(LiveRegion::Polite)
+    .font(t.font(type_::LABEL))
+    .color(t.text_secondary);
+    let status = if s.launched.is_some() {
+        status
+    } else {
+        status.h(0.0)
+    };
+    col().w_full().child(panel).child(status)
 }
 
 fn scene(rt: &Runtime<Demo>, still: bool) -> Option<Scene> {
     let s = &rt.state;
-    let module = s.current()?.module.clone();
+    let module = s.current_shader()?.module.clone();
     let clock = rt.clock;
     let inputs = Inputs {
         time: if still { 10.0 } else { (clock - s.shown_at) as f32 },
@@ -223,25 +288,45 @@ fn scene(rt: &Runtime<Demo>, still: bool) -> Option<Scene> {
         },
         query: s.query.text.chars().count() as f32,
         searching: 0.0,
-        mode: 0.0,
-        field: FIELD_H,
+        mode: s.session.command().presentation.backdrop,
+        field: HEADER_H,
     };
     Some(Scene {
         module,
         inputs,
-        live: true,
+        live: s.on_screen,
     })
 }
 
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen(start))]
-pub fn start() {
-    let spec = AppSpec::new("Dupin backdrops", (PANEL_W, 400.0), Demo::default, view);
+thread_local! {
+    static APP: std::cell::RefCell<Option<rune::AppHandle<Demo>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Tells the panel whether the page shows it, so its shader stops drawing frames while it is
+/// scrolled away or behind another tab.
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn set_on_screen(on_screen: bool) {
+    APP.with_borrow(|app| {
+        if let Some(app) = app {
+            app.update_if(move |s, _| std::mem::replace(&mut s.on_screen, on_screen) != on_screen);
+        }
+    });
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn mount(backdrops: bool) -> Result<(), String> {
+    let width = Theme::default().panel_width as f32;
+    let init: fn() -> Demo = if backdrops {
+        || Demo::new(true)
+    } else {
+        || Demo::new(false)
+    };
+    let spec = AppSpec::new("Dupin", (width, HEADER_H), init, view);
     let app = rune::App::new(spec).compositor(Backdrop::new(scene));
+    APP.set(Some(app.handle()));
     #[cfg(target_arch = "wasm32")]
-    let app = app.canvas_id("dupin-backdrops").fit_content_height();
-    if let Err(e) = app.try_run() {
-        eprintln!("{e}");
-    }
+    let app = app.canvas_id("dupin-demo").fit_content_height();
+    app.try_run().map_err(|error| error.to_string())
 }
 
 #[cfg(test)]
@@ -249,20 +334,55 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_bundled_shader_compiles_for_the_page() {
-        let demo = Demo::default();
-        assert_eq!(demo.shaders.len(), 1 + dupin_shader::EXAMPLES.len());
+    fn every_bundled_shader_can_be_selected_and_replayed() {
+        let mut demo = Demo::new(true);
+        let mut tx = Tx::default();
+        assert_eq!(demo.session.items().len(), 1 + dupin_shader::EXAMPLES.len());
+        demo.query.replace_text("snow");
+        demo.edited(&mut tx);
+        assert_eq!(demo.session.items().len(), 1);
+        assert_eq!(demo.current_shader().map(|shader| shader.title), Some("Snow"));
+        let effects = demo.session.intent(Intent::Open).unwrap();
+        demo.apply(effects, &mut tx);
+        assert_eq!(demo.query.text, "snow");
+        demo.query.replace_text("zzz");
+        demo.edited(&mut tx);
+        assert!(demo.session.items().is_empty());
+        assert_eq!(demo.current_shader().map(|shader| shader.title), Some("Flow"));
     }
 
     #[test]
-    fn typing_filters_and_nothing_matching_keeps_a_backdrop() {
-        let mut demo = Demo {
-            query: TextEdit::new("snow"),
-            ..Demo::default()
-        };
-        assert_eq!(demo.matches().len(), 1);
-        demo.query = TextEdit::new("zzz");
-        assert!(demo.matches().is_empty());
-        assert_eq!(demo.current().map(|s| s.title), Some("Flow"));
+    fn fixture_app_search_opens_the_selected_app_and_resets_the_panel() {
+        let mut demo = Demo::new(false);
+        let mut tx = Tx::default();
+        demo.query.replace_text("ma");
+        demo.edited(&mut tx);
+        assert_eq!(demo.session.selected_item().unwrap().display_title(), "Mail");
+        let effects = demo.session.intent(Intent::Down).unwrap();
+        demo.apply(effects, &mut tx);
+        assert_eq!(demo.session.selected_item().unwrap().display_title(), "Maps");
+        let effects = demo.session.intent(Intent::Open).unwrap();
+        demo.apply(effects, &mut tx);
+        assert_eq!(demo.launched.as_deref(), Some("Maps"));
+        assert!(demo.query.text.is_empty());
+    }
+
+    #[test]
+    fn the_session_lists_keywords_and_enters_the_selected_command() {
+        let mut demo = Demo::new(false);
+        let mut tx = Tx::default();
+        demo.query.replace_text("?");
+        demo.edited(&mut tx);
+        let titles: Vec<_> = demo
+            .session
+            .items()
+            .iter()
+            .map(|item| item.display_title())
+            .collect();
+        assert!(titles.contains(&"Backdrop"));
+        let effects = demo.session.set_query("shader ");
+        demo.apply(effects, &mut tx);
+        assert_eq!(demo.session.command_id().as_str(), SHADERS);
+        assert_eq!(demo.session.items().len(), 1 + dupin_shader::EXAMPLES.len());
     }
 }

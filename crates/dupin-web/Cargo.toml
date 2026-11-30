@@ -13,8 +13,12 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 dupin-backdrop = { workspace = true }
+dupin-core = { workspace = true }
+dupin-panel = { workspace = true }
 dupin-shader = { workspace = true }
 rune = { workspace = true }
+serde = { workspace = true }
+toml = { workspace = true }
 
 # Only for the browser, so a workspace build of the app doesn't take them on: a browser has no
 # system fonts to find, so the page draws with the Inter Rune bundles, and falls back to WebGL2

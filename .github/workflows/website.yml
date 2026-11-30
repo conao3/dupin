@@ -1,8 +1,8 @@
 name: Website
 
 # dupin.app: built on every pull request that changes it, and deployed with `cf deploy` when the
-# change reaches main. The site renders docs/, the logo and VERSION, and serves the backdrop demo
-# built from the app's shader crates, so those count as changes.
+# change reaches main. The site renders docs/, the logo and VERSION, and serves the launcher
+# and backdrop demos built from the app's crates, so those count as changes.
 
 on:
   push:
@@ -12,8 +12,11 @@ on:
       - docs/**
       - assets/logo/**
       - VERSION
-      # The backdrop demo the site serves at /shaders/, built from the app's crates.
+      # The launcher and backdrop demos, built from the app's crates and search fixtures.
       - crates/dupin-backdrop/**
+      - crates/dupin-core/**
+      - crates/dupin-panel/**
+      - crates/dupin-plugin-protocol/**
       - crates/dupin-shader/**
       - crates/dupin-web/**
       - examples/shaders/**
@@ -21,6 +24,7 @@ on:
       - Cargo.lock
       - rust-toolchain.toml
       - scripts/web-demo.nu
+      - scripts/search-quality/corpus.toml
       - .github/workflows/website.yml
   pull_request:
     paths:
@@ -28,8 +32,11 @@ on:
       - docs/**
       - assets/logo/**
       - VERSION
-      # The backdrop demo the site serves at /shaders/, built from the app's crates.
+      # The launcher and backdrop demos, built from the app's crates and search fixtures.
       - crates/dupin-backdrop/**
+      - crates/dupin-core/**
+      - crates/dupin-panel/**
+      - crates/dupin-plugin-protocol/**
       - crates/dupin-shader/**
       - crates/dupin-web/**
       - examples/shaders/**
@@ -37,6 +44,7 @@ on:
       - Cargo.lock
       - rust-toolchain.toml
       - scripts/web-demo.nu
+      - scripts/search-quality/corpus.toml
       - .github/workflows/website.yml
   workflow_dispatch:
 

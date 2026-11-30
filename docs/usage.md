@@ -4,10 +4,14 @@ Why Dupin works this way: [Philosophy](./philosophy.md).
 
 Dupin runs in the background with no Dock icon or menu bar. Press its hotkey (⌘Space by default; see [Configuration](./configuration.md)) to show the panel, type, and press ↩. Press the hotkey again, Esc, or click elsewhere to hide it.
 
+<LauncherDemo>
+
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="images/usage/search-dark.png" />
 <img alt="The Dupin panel with “ma” typed: Maps first, then the Search Apple Maps web search tagged with its maps keyword, then Mail, Magnifier, App Store and other apps." src="images/usage/search-light.png" width="680" />
 </picture>
+
+</LauncherDemo>
 
 ## Keys
 
