@@ -123,6 +123,21 @@ With `settings` set, `config.toml` links into the Nix store. To change a locked 
 
 </details>
 
+### Binary cache
+
+CI pushes the app built from this flake's own lock to [ryoppippi.cachix.org](https://ryoppippi.cachix.org), so Nix downloads it instead of compiling Dupin. `nix profile install` offers the cache from the flake; to trust it once for every flake, add it to your Nix configuration, for example in nix-darwin:
+
+```nix
+nix.settings = {
+  extra-substituters = [ "https://ryoppippi.cachix.org" ];
+  extra-trusted-public-keys = [
+    "ryoppippi.cachix.org-1:b2LbtWNvJeL/qb1B6TYOMK+apaCps4SCbzlPRfSQIms="
+  ];
+};
+```
+
+The module installs this flake's `packages.<system>.dupin` by default. The cache holds only that build, so it misses when you set `inputs.dupin.inputs.nixpkgs.follows`, which builds Dupin against your nixpkgs.
+
 ## Feature configuration
 
 - [Advanced composition](./features/advanced.md): `[advanced]`, recomposing sources, filters and kinds
