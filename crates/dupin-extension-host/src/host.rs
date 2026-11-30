@@ -1316,7 +1316,7 @@ fn footprint(pid: u32) -> Option<u64> {
     let mut usage = std::mem::MaybeUninit::<libc::rusage_info_v2>::zeroed();
     // SAFETY: `usage` is large enough for the RUSAGE_INFO_V2 flavor the call writes.
     let status =
-        unsafe { libc::proc_pid_rusage(pid as i32, libc::RUSAGE_INFO_V2, usage.as_mut_ptr().cast()) };
+        unsafe { libc::proc_pid_rusage(pid.cast_signed(), libc::RUSAGE_INFO_V2, usage.as_mut_ptr().cast()) };
     // SAFETY: a zero status means the call filled `usage`.
     (status == 0).then(|| unsafe { usage.assume_init() }.ri_phys_footprint)
 }
@@ -1476,7 +1476,7 @@ pub(crate) fn processor_time(pid: u32) -> Option<Duration> {
     let mut usage = std::mem::MaybeUninit::<libc::rusage_info_v2>::zeroed();
     // SAFETY: `usage` is large enough for the RUSAGE_INFO_V2 flavor the call writes.
     let status =
-        unsafe { libc::proc_pid_rusage(pid as i32, libc::RUSAGE_INFO_V2, usage.as_mut_ptr().cast()) };
+        unsafe { libc::proc_pid_rusage(pid.cast_signed(), libc::RUSAGE_INFO_V2, usage.as_mut_ptr().cast()) };
     if status != 0 {
         return None;
     }

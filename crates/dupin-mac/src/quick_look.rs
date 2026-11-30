@@ -448,7 +448,7 @@ fn current_controller_is(panel: &QLPreviewPanel, controller: &PreviewController)
 }
 
 fn same_object<T: ?Sized, U: ?Sized>(object: &T, other: &U) -> bool {
-    (std::ptr::from_ref(object) as *const ()) == (std::ptr::from_ref(other) as *const ())
+    std::ptr::addr_eq(object, other)
 }
 
 #[cfg(test)]

@@ -96,7 +96,7 @@ pub unsafe fn pin_bottom_edge(ns_view: NonNull<c_void>, bottom: Option<f64>) -> 
 /// `window` must be a live object that answers `frame` and `setFrame:display:` as an
 /// `NSWindow` does, on the thread that sets its frames.
 unsafe fn pin_window(window: &AnyObject, bottom: Option<f64>) -> bool {
-    let key = std::ptr::from_ref(window) as usize;
+    let key = std::ptr::from_ref(window).addr();
     let Some(bottom) = bottom else {
         PINNED.with_borrow_mut(|pinned| pinned.remove(&key));
         return true;
@@ -123,7 +123,7 @@ thread_local! {
     static PINNED: std::cell::RefCell<std::collections::HashMap<usize, f64>> = Default::default();
     /// Each class given the pinning `setFrame:display:`, by address, with the superclass whose
     /// method it passes the frame on to.
-    static HELD: std::cell::RefCell<std::collections::HashMap<usize, usize>> = Default::default();
+    static HELD: std::cell::RefCell<std::collections::HashMap<usize, &'static AnyClass>> = Default::default();
 }
 
 /// `frame` on the pinned bottom edge, keeping its size and horizontal place.
@@ -148,9 +148,9 @@ fn pinned_frame(mut frame: NSRect, bottom: Option<f64>) -> NSRect {
 ///
 /// `window` must be a live object, on the thread that sets its frames.
 unsafe fn hold_frames(window: &AnyObject) -> bool {
-    // SAFETY: every NSObject answers `-class` with its class.
-    let declared: &AnyClass = unsafe { msg_send![window, class] };
-    let key = std::ptr::from_ref(declared) as usize;
+    // SAFETY: every NSObject answers `-class` with its class, which lives for the whole process.
+    let declared: &'static AnyClass = unsafe { msg_send![window, class] };
+    let key = std::ptr::from_ref(declared).addr();
     if HELD.with_borrow(|held| held.contains_key(&key)) {
         return true;
     }
@@ -181,7 +181,7 @@ unsafe fn hold_frames(window: &AnyObject) -> bool {
         )
     };
     if added.as_bool() {
-        HELD.with_borrow_mut(|held| held.insert(key, std::ptr::from_ref(parent) as usize));
+        HELD.with_borrow_mut(|held| held.insert(key, parent));
     }
     added.as_bool()
 }
@@ -191,7 +191,7 @@ unsafe extern "C-unwind" fn set_frame_display(this: *mut AnyObject, _: Sel, fram
     let Some(this) = (unsafe { this.as_ref() }) else {
         return;
     };
-    let key = std::ptr::from_ref(this) as usize;
+    let key = std::ptr::from_ref(this).addr();
     let frame = pinned_frame(frame, PINNED.with_borrow(|pinned| pinned.get(&key).copied()));
     // The window's own class may be a subclass of the one that holds this method (KVO's).
     let mut class = Some(this.class());
@@ -199,17 +199,14 @@ unsafe extern "C-unwind" fn set_frame_display(this: *mut AnyObject, _: Sel, fram
         let Some(current) = class else {
             return;
         };
-        if let Some(parent) =
-            HELD.with_borrow(|held| held.get(&(std::ptr::from_ref(current) as usize)).copied())
+        if let Some(parent) = HELD.with_borrow(|held| held.get(&std::ptr::from_ref(current).addr()).copied())
         {
             break parent;
         }
         class = current.superclass();
     };
-    // SAFETY: `HELD` keeps registered classes, which live for the whole process, and the parent
-    // implements `setFrame:display:`, as `hold_frames` found.
+    // SAFETY: the parent implements `setFrame:display:`, as `hold_frames` found.
     unsafe {
-        let parent = &*(parent as *const AnyClass);
         let _: () = msg_send![super(this, parent), setFrame: frame, display: display];
     }
 }
@@ -274,7 +271,7 @@ fn focused_screen(
         .map(|app| app.processIdentifier())
         .filter(|pid| *pid > 0)
         .ok_or(FocusedWindowUnavailable)?;
-    if pid as u32 == std::process::id() {
+    if pid.cast_unsigned() == std::process::id() {
         return NSApplication::sharedApplication(main)
             .keyWindow()
             .and_then(|window| window.screen())

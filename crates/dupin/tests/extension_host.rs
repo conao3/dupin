@@ -97,7 +97,7 @@ fn latency_through_the_extension_host() {
         summary(warm)
     );
     let mut usage = std::mem::MaybeUninit::<libc::rusage_info_v4>::zeroed();
-    let pid = host.helper_pid(&package).unwrap() as i32;
+    let pid = host.helper_pid(&package).unwrap().cast_signed();
     // SAFETY: `usage` is large enough for the RUSAGE_INFO_V4 flavor the call writes.
     let status = unsafe { libc::proc_pid_rusage(pid, libc::RUSAGE_INFO_V4, usage.as_mut_ptr().cast()) };
     assert_eq!(status, 0);

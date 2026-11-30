@@ -132,7 +132,7 @@ fn pid_is_sandboxed(pid: u32) -> bool {
     }
     // SAFETY: a null operation asks only whether `pid` is sandboxed, and takes no other
     // arguments.
-    unsafe { sandbox_check(pid as libc::pid_t, std::ptr::null(), 0) == 1 }
+    unsafe { sandbox_check(pid.cast_signed(), std::ptr::null(), 0) == 1 }
 }
 
 const ECHO: &str = "export function search(query) { return [{ title: `echo ${query}` }]; }";
@@ -468,7 +468,7 @@ fn compiled_bytecode_outlives_the_helper_that_ran_it() {
     search(&host, &echo, "first", Duration::from_secs(5)).unwrap();
     let pid = host.helper_pid(&echo).unwrap();
     // SAFETY: `pid` is the helper this host started and still owns.
-    assert_eq!(unsafe { libc::kill(pid as i32, libc::SIGKILL) }, 0);
+    assert_eq!(unsafe { libc::kill(pid.cast_signed(), libc::SIGKILL) }, 0);
     wait_for_exit(pid);
     assert_eq!(
         titles(&search(&host, &echo, "again", Duration::from_secs(5)).unwrap()),
@@ -944,7 +944,11 @@ fn a_helper_that_works_between_calls_is_stopped_while_it_waits() {
         "the helper kept working while it waited"
     );
     // SAFETY: signal 0 only asks whether the process exists.
-    assert_ne!(unsafe { libc::kill(busy as i32, 0) }, 0, "the helper was stopped");
+    assert_ne!(
+        unsafe { libc::kill(busy.cast_signed(), 0) },
+        0,
+        "the helper was stopped"
+    );
 
     assert_eq!(
         resting.helper_pid(&echo),
@@ -1102,7 +1106,7 @@ fn a_helper_that_dies_becomes_a_failed_query_and_the_next_one_starts_another() {
     };
     wait_until_running(pid);
     // SAFETY: `pid` is the helper this host started and still owns.
-    assert_eq!(unsafe { libc::kill(pid as i32, libc::SIGKILL) }, 0);
+    assert_eq!(unsafe { libc::kill(pid.cast_signed(), libc::SIGKILL) }, 0);
     let diagnostic = failed(running.join().unwrap());
     assert_eq!(diagnostic.code, "host-crashed", "{diagnostic:?}");
 
@@ -1115,7 +1119,7 @@ fn a_helper_that_dies_becomes_a_failed_query_and_the_next_one_starts_another() {
 
     // A helper that dies between queries is replaced before the next one.
     // SAFETY: as above, for the replacement.
-    assert_eq!(unsafe { libc::kill(restarted as i32, libc::SIGKILL) }, 0);
+    assert_eq!(unsafe { libc::kill(restarted.cast_signed(), libc::SIGKILL) }, 0);
     wait_for_exit(restarted);
     assert_eq!(
         titles(&search(&host, &echo, "still", Duration::from_secs(5)).unwrap()),

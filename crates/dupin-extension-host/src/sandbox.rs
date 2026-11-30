@@ -24,7 +24,7 @@ pub fn limit_resources() {
 
 #[cfg(target_os = "macos")]
 mod platform {
-    use std::ffi::{CStr, CString, c_char, c_int};
+    use std::ffi::{CStr, c_char, c_int};
 
     unsafe extern "C" {
         fn sandbox_init(profile: *const c_char, flags: u64, errorbuf: *mut *mut c_char) -> c_int;
@@ -41,14 +41,13 @@ mod platform {
     /// Seatbelt's deny-by-default profile, with nothing allowed back: no file, network,
     /// process, Mach service or IPC operation. Reading and writing descriptors that are already
     /// open, allocating memory and running threads need no permission.
-    const PROFILE: &str = "(version 1)\n(deny default)\n";
+    const PROFILE: &CStr = c"(version 1)\n(deny default)\n";
 
     pub fn enter() -> Result<(), String> {
-        let profile = CString::new(PROFILE).expect("no NUL in the profile");
         let mut error = std::ptr::null_mut();
-        // SAFETY: `profile` is NUL-terminated and outlives the call; `error` receives a
-        // string that only `sandbox_free_error` releases. Flags 0 means `profile` is SBPL.
-        let status = unsafe { sandbox_init(profile.as_ptr(), 0, &mut error) };
+        // SAFETY: `PROFILE` is NUL-terminated and static; `error` receives a
+        // string that only `sandbox_free_error` releases. Flags 0 means `PROFILE` is SBPL.
+        let status = unsafe { sandbox_init(PROFILE.as_ptr(), 0, &mut error) };
         if status == 0 {
             return Ok(());
         }

@@ -406,7 +406,7 @@ pub struct Child {
 
 impl Child {
     pub fn id(&self) -> u32 {
-        self.pid as u32
+        self.pid.cast_unsigned()
     }
 
     /// Sends SIGKILL, unless the child was already reaped.

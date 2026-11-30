@@ -2,7 +2,7 @@
 //! other hardware, and the name the user gave it. Also asks iCloud Drive to download a file
 //! that is only a placeholder.
 
-use std::ffi::{CString, c_char, c_void};
+use std::ffi::{c_char, c_void};
 use std::ptr::{self, NonNull};
 
 use objc2_core_foundation::{CFRetained, CFString, CFType};
@@ -28,9 +28,9 @@ unsafe extern "C" {
 
 /// `IOPlatformUUID`, the hardware UUID System Information shows.
 pub fn platform_uuid() -> Option<String> {
-    let name = CString::new("IOPlatformExpertDevice").expect("no NUL");
     // SAFETY: A NUL-terminated class name; the matching dictionary is consumed by the lookup.
-    let service = unsafe { IOServiceGetMatchingService(0, IOServiceMatching(name.as_ptr())) };
+    let service =
+        unsafe { IOServiceGetMatchingService(0, IOServiceMatching(c"IOPlatformExpertDevice".as_ptr())) };
     if service == 0 {
         return None;
     }

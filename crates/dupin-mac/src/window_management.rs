@@ -50,7 +50,8 @@ impl Default for Captured {
 
 impl Captured {
     fn new(displays: Vec<Display>, front: Option<Target>) -> Self {
-        let target = front.filter(|target| target.pid > 0 && target.pid as u32 != std::process::id());
+        let target =
+            front.filter(|target| target.pid > 0 && target.pid.cast_unsigned() != std::process::id());
         Self {
             displays,
             target,
@@ -119,7 +120,7 @@ impl context::Context for Context {
         self.0.target().map(|target| context::App {
             name: target.app.name,
             bundle_id: target.app.bundle_id,
-            pid: target.pid.unsigned_abs(),
+            pid: target.pid.cast_unsigned(),
         })
     }
 
@@ -322,7 +323,7 @@ mod tests {
     #[test]
     fn with_dupin_in_front_the_displays_are_still_read_but_there_is_no_window() {
         let dupin = Target {
-            pid: std::process::id() as i32,
+            pid: std::process::id().cast_signed(),
             app: App {
                 name: "Dupin".into(),
                 bundle_id: None,
@@ -374,7 +375,7 @@ mod tests {
         );
 
         let dupin = Target {
-            pid: std::process::id() as i32,
+            pid: std::process::id().cast_signed(),
             app: App {
                 name: "Dupin".into(),
                 bundle_id: None,
