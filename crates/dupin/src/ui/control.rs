@@ -76,6 +76,7 @@ impl Ui {
                         let effects = self.session.intent(Intent::Dismiss).unwrap_or_default();
                         self.apply(effects, tx);
                     }
+                    self.action_screen = None;
                     self.query = TextEdit::new(query);
                     self.edited(tx);
                 }

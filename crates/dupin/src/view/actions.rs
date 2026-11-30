@@ -2,18 +2,43 @@ use dupin_core::View;
 use rune::tok::type_;
 use rune::{Color, El, ScrollSpec, col, row, text};
 
-use crate::ui::{ActionStage, ApplicationState, SEND_TO, Ui};
+use crate::ui::{ActionStage, ApplicationState, Found, SEND_TO, Ui};
 
-use super::header::HEADER_H;
-use super::results::{LIST_PAD, item_icon, list_order, visible_rows};
+use super::header::{HEADER_H, mode_chip, query_field};
+use super::results::{LIST_PAD, item_icon, list_order, matched_text, visible_rows};
 use super::theme::ResolvedTheme;
 
-pub(super) fn action_header(s: &Ui, t: &ResolvedTheme) -> El {
+pub(super) fn action_header(s: &Ui, t: &ResolvedTheme, accent: Color) -> El {
+    let screen = s.action_screen.as_ref().unwrap();
+    let (placeholder, back) = match &screen.stage {
+        ActionStage::List => ("Filter actions", "← Search"),
+        ActionStage::Applications { .. } => ("Filter apps", "← Actions"),
+        ActionStage::Receivers { .. } => (SEND_TO, "← Actions"),
+        ActionStage::Confirm { .. } => return confirmation_header(s, t),
+    };
+    let icon = item_icon(s, screen.item.icon.as_ref(), false, t.text);
+    row()
+        .key("header")
+        .w_full()
+        .h(HEADER_H)
+        .px(18.0)
+        .gap(12.0)
+        .center_y()
+        .children(icon)
+        .child(
+            mode_chip(screen.item.display_title(), None, t, accent)
+                .max_w((s.theme.panel_width as f32 * 0.3).min(280.0)),
+        )
+        .child(query_field(s, placeholder, t, accent))
+        .child(back_label(back, t))
+}
+
+/// A confirmation takes nothing typed, so its header names the row in the field's place.
+fn confirmation_header(s: &Ui, t: &ResolvedTheme) -> El {
     let screen = s.action_screen.as_ref().unwrap();
     let icon = item_icon(s, screen.item.icon.as_ref(), false, t.text);
-    let subtitle = match (&screen.stage, &screen.item.view) {
-        (ActionStage::Receivers { .. }, _) => SEND_TO,
-        (_, View::Text { subtitle, .. }) if !subtitle.is_empty() => subtitle.as_str(),
+    let subtitle = match &screen.item.view {
+        View::Text { subtitle, .. } if !subtitle.is_empty() => subtitle.as_str(),
         _ => "Actions",
     };
     row()
@@ -42,18 +67,16 @@ pub(super) fn action_header(s: &Ui, t: &ResolvedTheme) -> El {
                         .truncate(),
                 ),
         )
-        .child(
-            text(if matches!(screen.stage, ActionStage::List) {
-                "← Search"
-            } else {
-                "← Actions"
-            })
-            .font(t.font(type_::LABEL))
-            .color(t.text_secondary)
-            .on_press_tx(|s: &mut Ui, tx| {
-                s.action_back(tx);
-            }),
-        )
+        .child(back_label("← Actions", t))
+}
+
+fn back_label(label: &'static str, t: &ResolvedTheme) -> El {
+    text(label)
+        .font(t.font(type_::LABEL))
+        .color(t.text_secondary)
+        .on_press_tx(|s: &mut Ui, tx| {
+            s.action_back(tx);
+        })
 }
 
 fn application_locations(apps: &[dupin_mac::workspace::Application]) -> Vec<Option<String>> {
@@ -79,8 +102,10 @@ fn application_locations(apps: &[dupin_mac::workspace::Application]) -> Vec<Opti
 pub(super) fn action_list(s: &Ui, t: &ResolvedTheme, accent: Color) -> El {
     let screen = s.action_screen.as_ref().unwrap();
     let row_height = s.theme.row_height as f32 - 8.0;
+    let found = screen.found();
+    let filter_selected = screen.filter().map_or(0, |filter| filter.selected);
     match &screen.stage {
-        ActionStage::Applications { state, selected, .. } => {
+        ActionStage::Applications { state, .. } => {
             let mut list = col().key("applications").w_full().py(LIST_PAD);
             match state {
                 ApplicationState::Loading => {
@@ -96,6 +121,9 @@ pub(super) fn action_list(s: &Ui, t: &ResolvedTheme, accent: Color) -> El {
                             .padding(16.0),
                     )
                 }
+                ApplicationState::Ready(_) if found.is_empty() => {
+                    list = list.child(text("No matching apps").color(t.text_secondary).padding(16.0))
+                }
                 ApplicationState::Ready(apps) => {
                     let locations = application_locations(apps);
                     list = list.child(
@@ -106,18 +134,22 @@ pub(super) fn action_list(s: &Ui, t: &ResolvedTheme, accent: Color) -> El {
                                 stick_bottom: s.grows_up(),
                             })
                             .children(list_order(
-                                apps.iter()
+                                found
+                                    .iter()
                                     .enumerate()
-                                    .map(|(index, app)| {
-                                        let on = index == *selected;
+                                    .map(|(place, found)| {
+                                        let index = found.index;
+                                        let app = &apps[index];
+                                        let on = place == filter_selected;
+                                        let ink = if on { t.selected_text } else { t.text };
                                         let icon = item_icon(
                                             s,
                                             Some(&dupin_core::Icon::File(app.path.clone())),
                                             true,
-                                            if on { t.selected_text } else { t.text },
+                                            ink,
                                         );
                                         row()
-                                            .key(format!("action-{index}"))
+                                            .key(format!("action-{place}"))
                                             .w_full()
                                             .h(44.0)
                                             .px(12.0)
@@ -132,9 +164,9 @@ pub(super) fn action_list(s: &Ui, t: &ResolvedTheme, accent: Color) -> El {
                                                     .grow(1.0)
                                                     .min_w(0.0)
                                                     .child(
-                                                        text(&app.name)
+                                                        matched_title(&app.name, found, on, t, accent)
                                                             .font(t.font(type_::BODY))
-                                                            .color(if on { t.selected_text } else { t.text })
+                                                            .color(ink)
                                                             .truncate(),
                                                     )
                                                     .children(locations[index].as_deref().map(|location| {
@@ -163,18 +195,24 @@ pub(super) fn action_list(s: &Ui, t: &ResolvedTheme, accent: Color) -> El {
             }
             return list;
         }
-        ActionStage::Receivers { actions, selected } => {
-            return action_options("receivers", s, row_height).children(list_order(
-                actions
+        ActionStage::Receivers { actions, .. } => {
+            return action_options(
+                "receivers",
+                s,
+                row_height,
+                t,
+                found
                     .iter()
                     .enumerate()
-                    .map(|(index, action)| {
-                        action_row(&action.title, index, *selected, row_height, false, t, accent)
+                    .map(|(place, found)| {
+                        let index = found.index;
+                        let title =
+                            matched_title(&actions[index].title, found, place == filter_selected, t, accent);
+                        action_row(title, place, filter_selected, row_height, false, t, accent)
                             .on_press_tx(move |s: &mut Ui, tx| s.pick_receiver(index, tx))
                     })
                     .collect(),
-                s.grows_up(),
-            ));
+            );
         }
         ActionStage::Confirm {
             action_id, selected, ..
@@ -237,49 +275,45 @@ pub(super) fn action_list(s: &Ui, t: &ResolvedTheme, accent: Color) -> El {
         }
         ActionStage::List => {}
     }
-    let actions = screen.item.actions.iter().enumerate().map(|(index, action)| {
-        let key = screen.key.clone();
-        let id = action.id.clone();
-        action_row(
-            &action.title,
-            index,
-            screen.selected,
-            row_height,
-            action.confirmation().is_some(),
-            t,
-            accent,
-        )
-        .on_press_tx(move |s: &mut Ui, tx| s.pick_action(&key, &id, tx))
-    });
-    let send_to = (!screen.item.payload.is_empty()).then(|| {
-        action_row(
-            SEND_TO,
-            screen.item.actions.len(),
-            screen.selected,
-            row_height,
-            false,
-            t,
-            accent,
-        )
-        .on_press_tx(Ui::show_receivers)
-    });
-    action_options("actions", s, row_height)
-        .children(list_order(actions.chain(send_to).collect(), s.grows_up()))
+    let rows = found
+        .iter()
+        .enumerate()
+        .map(|(place, found)| {
+            let on = place == filter_selected;
+            let row = |title: &str, destructive| {
+                let title = matched_title(title, found, on, t, accent);
+                action_row(title, place, filter_selected, row_height, destructive, t, accent)
+            };
+            let Some(action) = screen.item.actions.get(found.index) else {
+                return row(SEND_TO, false).on_press_tx(Ui::show_receivers);
+            };
+            let key = screen.key.clone();
+            let id = action.id.clone();
+            row(&action.title, action.confirmation().is_some())
+                .on_press_tx(move |s: &mut Ui, tx| s.pick_action(&key, &id, tx))
+        })
+        .collect();
+    action_options("actions", s, row_height, t, rows)
 }
 
-fn action_options(key: &str, s: &Ui, row_height: f32) -> El {
-    col()
-        .key(key)
-        .w_full()
-        .py(LIST_PAD)
-        .max_h(row_height * visible_rows(s.list_budget, row_height) as f32 + 2.0 * LIST_PAD)
+fn action_options(key: &str, s: &Ui, row_height: f32, t: &ResolvedTheme, rows: Vec<El>) -> El {
+    let list = col().key(key).w_full().py(LIST_PAD);
+    if rows.is_empty() {
+        return list.child(text("No matching actions").color(t.text_secondary).padding(16.0));
+    }
+    list.max_h(row_height * visible_rows(s.list_budget, row_height) as f32 + 2.0 * LIST_PAD)
         .scroll(ScrollSpec {
             stick_bottom: s.grows_up(),
         })
+        .children(list_order(rows, s.grows_up()))
+}
+
+fn matched_title(title: &str, found: &Found, on: bool, t: &ResolvedTheme, accent: Color) -> El {
+    matched_text(title, &found.matched, if on { t.selected_text } else { accent })
 }
 
 fn action_row(
-    title: &str,
+    title: El,
     index: usize,
     selected: usize,
     height: f32,
@@ -304,7 +338,7 @@ fn action_row(
                 .fill(if on { accent } else { Color::TRANSPARENT })
                 .hover(if on { accent } else { t.hover })
                 .child(
-                    text(title)
+                    title
                         .font(t.font(type_::BODY))
                         .color(if on {
                             t.selected_text

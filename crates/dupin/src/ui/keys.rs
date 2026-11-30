@@ -13,7 +13,9 @@ impl Ui {
             // A focused field had the key first and passed it on.
             return tx.focused().is_none() && self.form_key(ev, tx);
         }
-        if self.action_screen.is_some() {
+        if let Some(screen) = &self.action_screen
+            && (screen.filter().is_none() || tx.focused().is_some())
+        {
             return self.key(ev, tx);
         }
         if tx.focused().is_some() {
@@ -22,7 +24,7 @@ impl Ui {
         if self.configured_arrow(ev, tx).is_some() {
             return self.key(ev, tx);
         }
-        if ev.key == Key::Backspace && !self.query.text.is_empty() {
+        if ev.key == Key::Backspace && !self.query_edit().text.is_empty() {
             tx.focus("query", false);
             self.query_edit().key(ev, None);
             self.edited(tx);
@@ -96,8 +98,8 @@ impl Ui {
             }
             _ => {}
         }
-        if self.action_screen_key(ev, tx) {
-            return true;
+        if let Some(taken) = self.action_screen_key(ev, tx) {
+            return taken;
         }
         if self.query.is_composing() {
             return false;

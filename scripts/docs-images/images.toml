@@ -405,7 +405,8 @@ steps = [
 	{ key = "down" },
 	{ key = "down" },
 	{ key = "k", cmd = true },
-	{ key = "down" },
+	{ wait = 0.6 },
+	{ type = "mov" },
 ]
 
 [[clips]]

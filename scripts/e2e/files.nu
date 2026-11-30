@@ -256,16 +256,15 @@ def file-search [out: path, query: string, found: closure] {
         --exact
         --first
     ) | ignore
-    let parent = file-parent $out
     (poll
         $out
-        $'file-actions-($query)-context-path'
+        $'file-actions-($query)-filter'
         $found
         find
         --app
         $DUPIN
         --name
-        $parent
+        'Filter actions'
         --exact
         --first
     ) | ignore

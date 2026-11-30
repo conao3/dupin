@@ -18,7 +18,9 @@ impl Ui {
         }
         for effect in effects {
             match effect {
-                Effect::ShowActions { id, confirmation, .. } => self.show_action_screen(id, confirmation),
+                Effect::ShowActions { id, confirmation, .. } => {
+                    self.show_action_screen(id, confirmation, tx);
+                }
                 Effect::Search {
                     command,
                     generation,

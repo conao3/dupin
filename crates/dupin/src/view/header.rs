@@ -23,18 +23,7 @@ pub(super) fn header(s: &Ui, t: &ResolvedTheme, accent: Color) -> El {
     } else {
         presentation.placeholder.as_str()
     };
-    let field = text_input(&s.query_display(), t.font(TextStyle::new(22.0, 400.0).lh(30.0)))
-        .key("query")
-        .label(placeholder)
-        .single_line()
-        .grow(1.0)
-        .min_w(0.0)
-        .color(t.text)
-        .pill_colors(accent.alpha(0.16), Some(accent))
-        .placeholder(placeholder, t.text_secondary)
-        .on_edit(Ui::query_edit)
-        .on_input_key(|s: &mut Ui, ev, tx| s.key(ev, tx))
-        .on_input_change(|s: &mut Ui, tx| s.edited(tx));
+    let field = query_field(s, placeholder, t, accent);
     // A form takes what is typed into its fields, so the field shows the form's title.
     let field = match s.form_draft() {
         Some(draft) => text(&draft.form.title)
@@ -85,19 +74,7 @@ pub(super) fn header(s: &Ui, t: &ResolvedTheme, accent: Color) -> El {
                     .size(crate::symbols::INLINE.square, crate::symbols::INLINE.square)
                     .pixels(&pixels)
             });
-        bar.child(
-            row()
-                .key("mode")
-                .max_w(280.0)
-                .h(28.0)
-                .px(10.0)
-                .gap(6.0)
-                .radius(7.0)
-                .center_y()
-                .fill(accent.alpha(0.16))
-                .children(icon)
-                .child(text(chip).font(t.font(type_::TITLE)).color(accent).truncate()),
-        )
+        bar.child(mode_chip(chip, icon, t, accent))
     } else {
         bar.child(t.search_icon())
     };
@@ -110,6 +87,37 @@ pub(super) fn header(s: &Ui, t: &ResolvedTheme, accent: Color) -> El {
         );
     }
     bar
+}
+
+/// The panel's input: the search, or the open action screen's filter.
+pub(super) fn query_field(s: &Ui, placeholder: &str, t: &ResolvedTheme, accent: Color) -> El {
+    text_input(&s.query_display(), t.font(TextStyle::new(22.0, 400.0).lh(30.0)))
+        .key("query")
+        .label(placeholder)
+        .single_line()
+        .grow(1.0)
+        .min_w(0.0)
+        .color(t.text)
+        .pill_colors(accent.alpha(0.16), Some(accent))
+        .placeholder(placeholder, t.text_secondary)
+        .on_edit(Ui::query_edit)
+        .on_input_key(|s: &mut Ui, ev, tx| s.key(ev, tx))
+        .on_input_change(|s: &mut Ui, tx| s.edited(tx))
+}
+
+/// What the field is for, beside it.
+pub(super) fn mode_chip(chip: &str, icon: Option<El>, t: &ResolvedTheme, accent: Color) -> El {
+    row()
+        .key("mode")
+        .max_w(280.0)
+        .h(28.0)
+        .px(10.0)
+        .gap(6.0)
+        .radius(7.0)
+        .center_y()
+        .fill(accent.alpha(0.16))
+        .children(icon)
+        .child(text(chip).font(t.font(type_::TITLE)).color(accent).truncate())
 }
 
 pub(super) fn hint_row(s: &Ui, t: &ResolvedTheme) -> Option<El> {

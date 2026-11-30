@@ -8,40 +8,42 @@ The action screen opens, moves, renames, copies or shares the selected file, fol
 
 ## What you see
 
+- The result's name beside a field that filters its actions, as you type in a search.
 - The result's actions in this order: Open, Browse (folders), Open with…, Reveal in Finder, Quick Look, Copy, Copy name, Rename…, Move to…, Copy to…, Duplicate, Compress, Move to Trash and Send to….
 - App results offer Open, Reveal in Finder, Quick Look, Pin to Recent Items or Unpin from Recent Items (with [recent items](./recent-items.md) on), and Send to….
 - File search, content search, [folder browsing](./folder-browsing.md), [recent items](./recent-items.md) and a renamed result all offer the same file actions in the same order.
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="../images/file-actions/actions-dark.png" />
-<img alt="The action screen for Budget 2026.numbers in ~/Documents: Open, Open with…, Reveal in Finder, Quick Look, Copy, Copy name, Rename…, Move to… and Copy to…." src="../images/file-actions/actions-light.png" width="680" />
+<img alt="The action screen for Budget 2026.numbers in ~/Documents: Open, Open with…, Reveal in Finder, Quick Look, Copy, Copy name, Rename…, Move to… and Copy to… under a Filter actions field." src="../images/file-actions/actions-light.png" width="680" />
 </picture>
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="../images/file-actions/clip-dark.webp" />
-<img alt="↓ selects Budget 2026.numbers in Recent items, and ⌘K lists its actions: Open, Open with, Reveal in Finder, Quick Look, Copy, Copy name, Rename, Move to and Copy to." src="../images/file-actions/clip-light.webp" width="680" />
+<img alt="↓ selects Budget 2026.numbers in Recent items, and ⌘K lists its actions; typing mov narrows them to Move to and Move to Trash." src="../images/file-actions/clip-light.webp" width="680" />
 </picture>
 
 ## What you can do
 
-| Key / action                   | What it does                                                                                                                                                                                 |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| <kbd>↑</kbd> <kbd>↓</kbd>      | Select an action                                                                                                                                                                             |
-| <kbd>↩</kbd>                   | Run it                                                                                                                                                                                       |
-| <kbd>←</kbd> or <kbd>Esc</kbd> | Return to the exact search and selection                                                                                                                                                     |
-| **Open**                       | Opens the item                                                                                                                                                                               |
-| **Browse**                     | Folders only: lists the folder in the panel ([Folder browsing](./folder-browsing.md))                                                                                                        |
-| **Open with…**                 | Lists the apps registered for the item, its default handler first; <kbd>↩</kbd> opens it with the selected app, <kbd>←</kbd> or <kbd>Esc</kbd> returns to Actions without changing the query |
-| **Reveal in Finder**           | Shows the item in Finder                                                                                                                                                                     |
-| **Quick Look**                 | Opens the native preview; <kbd>Esc</kbd> returns to the picker with its search and selection intact                                                                                          |
-| **Copy**                       | Copies the item itself, as <kbd>⌘C</kbd> in Finder does: paste it in Finder, a chat or a mail                                                                                                |
-| **Copy name**                  | Copies the item's name                                                                                                                                                                       |
-| **Rename…**                    | Puts the name in the input, the part before its extension selected; <kbd>↩</kbd> renames it in the same folder, <kbd>Esc</kbd> returns to the search unchanged                               |
-| **Move to…**, **Copy to…**     | Opens a Spotlight folder search; type a folder name, select it and <kbd>↩</kbd> to confirm, or <kbd>Esc</kbd> to return to the original search                                               |
-| **Duplicate**                  | Copies the item beside itself: `report copy.pdf`, then `report copy 2.pdf`                                                                                                                   |
-| **Compress**                   | Zips the item beside itself: `report.pdf.zip`, then `report.pdf 2.zip`                                                                                                                       |
-| **Move to Trash**              | Opens a confirmation with Cancel selected; choose Move to Trash explicitly to continue                                                                                                       |
-| **Send to…**                   | Shares or hands the item on ([Send to](./send-to.md))                                                                                                                                        |
+| Key / action                                                       | What it does                                                                                                                                                     |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Type                                                               | Narrows the list to the actions whose names match, the best match first; **Open with…** and **Send to…** narrow the same way                                     |
+| <kbd>↑</kbd> <kbd>↓</kbd>                                          | Select an action                                                                                                                                                 |
+| <kbd>↩</kbd>                                                       | Run it                                                                                                                                                           |
+| <kbd>Esc</kbd>, or <kbd>←</kbd> or <kbd>⌫</kbd> with nothing typed | Return to the exact search and selection                                                                                                                         |
+| **Open**                                                           | Opens the item                                                                                                                                                   |
+| **Browse**                                                         | Folders only: lists the folder in the panel ([Folder browsing](./folder-browsing.md))                                                                            |
+| **Open with…**                                                     | Lists the apps registered for the item, its default handler first; <kbd>↩</kbd> opens it with the selected app, <kbd>Esc</kbd> returns to Actions as you left it |
+| **Reveal in Finder**                                               | Shows the item in Finder                                                                                                                                         |
+| **Quick Look**                                                     | Opens the native preview; <kbd>Esc</kbd> returns to the picker with its search and selection intact                                                              |
+| **Copy**                                                           | Copies the item itself, as <kbd>⌘C</kbd> in Finder does: paste it in Finder, a chat or a mail                                                                    |
+| **Copy name**                                                      | Copies the item's name                                                                                                                                           |
+| **Rename…**                                                        | Puts the name in the input, the part before its extension selected; <kbd>↩</kbd> renames it in the same folder, <kbd>Esc</kbd> returns to the search unchanged   |
+| **Move to…**, **Copy to…**                                         | Opens a Spotlight folder search; type a folder name, select it and <kbd>↩</kbd> to confirm, or <kbd>Esc</kbd> to return to the original search                   |
+| **Duplicate**                                                      | Copies the item beside itself: `report copy.pdf`, then `report copy 2.pdf`                                                                                       |
+| **Compress**                                                       | Zips the item beside itself: `report.pdf.zip`, then `report.pdf 2.zip`                                                                                           |
+| **Move to Trash**                                                  | Opens a confirmation with Cancel selected; choose Move to Trash explicitly to continue                                                                           |
+| **Send to…**                                                       | Shares or hands the item on ([Send to](./send-to.md))                                                                                                            |
 
 ## Notes
 

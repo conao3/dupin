@@ -30,7 +30,7 @@ Dupin runs in the background with no Dock icon or menu bar. Press its hotkey (�
 | ↩                                       | Open the app or file                                                              |
 | ⌘↩                                      | Reveal the file in Finder                                                         |
 | ⌘Y                                      | Preview the selected app or file with Quick Look                                  |
-| → at the end of the input, ⌘K or Ctrl+K | Show actions for the selected result                                              |
+| → at the end of the input, ⌘K or Ctrl+K | Show actions for the selected result; type to narrow them                         |
 | Esc, or clicking elsewhere              | Hide the panel                                                                    |
 | ⌘Q                                      | Quit Dupin                                                                        |
 | ⌘,                                      | Open Settings                                                                     |

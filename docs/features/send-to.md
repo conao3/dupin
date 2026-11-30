@@ -4,7 +4,7 @@ Send to… hands the selected result to another feature or app.
 
 ## Open it
 
-Choose **Send to…** on a result's action screen (<kbd>→</kbd>, <kbd>⌘K</kbd> or <kbd>⌃K</kbd>).
+Choose **Send to…** on a result's action screen (<kbd>→</kbd>, <kbd>⌘K</kbd> or <kbd>⌃K</kbd>), then type to narrow what it offers.
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="../images/send-to/clip-dark.webp" />

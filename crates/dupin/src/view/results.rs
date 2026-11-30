@@ -619,22 +619,25 @@ pub(super) fn text_row(
 
 /// The title with the characters the query matched in bold.
 fn title(item: &Item, ink: Color, highlight: Color, t: &ResolvedTheme) -> El {
-    let byte_of: Vec<usize> = item
-        .display_title()
+    matched_text(item.display_title(), &item.matched, highlight)
+        .font(t.font(TextStyle::new(15.0, 500.0).lh(20.0)))
+        .color(ink)
+        .truncate()
+}
+
+/// `content` with the characters at `matched` in bold.
+pub(super) fn matched_text(content: &str, matched: &[usize], highlight: Color) -> El {
+    let byte_of: Vec<usize> = content
         .char_indices()
         .map(|(b, _)| b)
-        .chain([item.display_title().len()])
+        .chain([content.len()])
         .collect();
-    let spans = item
-        .matched
+    let spans = matched
         .iter()
         .filter(|&&c| c + 1 < byte_of.len())
         .map(|&c| Span::new(byte_of[c], byte_of[c + 1]).bold().color(highlight))
         .collect();
-    rich(item.display_title(), spans)
-        .font(t.font(TextStyle::new(15.0, 500.0).lh(20.0)))
-        .color(ink)
-        .truncate()
+    rich(content, spans)
 }
 
 /// Element keys for result rows. Ids are paths, whose slashes would read as key paths in

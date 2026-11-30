@@ -2,22 +2,33 @@ use dupin_core::{CommandId, Session};
 use rune::{TextEdit, Tx};
 
 use super::Ui;
+use super::action_screen::ActionScreen;
 
 impl Ui {
     /// Cursor-only redraws do not emit Rune input-change callbacks.
     pub fn query_display(&self) -> TextEdit {
+        if let Some(filter) = self.action_screen.as_ref().and_then(ActionScreen::filter) {
+            return filter.query.clone();
+        }
         let mut query = self.query.clone();
         mark_session_query(&mut query, &self.session);
         query
     }
 
+    /// What the field edits: the open action screen's filter, or else the search.
     pub fn query_edit(&mut self) -> &mut TextEdit {
+        if let Some(filter) = self.action_screen.as_mut().and_then(ActionScreen::filter_mut) {
+            return &mut filter.query;
+        }
         mark_session_query(&mut self.query, &self.session);
         &mut self.query
     }
 
     /// The field's text changed.
     pub fn edited(&mut self, tx: &mut Tx) {
+        if self.picker.is_none() && self.filter_edited(tx) {
+            return;
+        }
         self.script_card = None;
         self.script_entry = None;
         if let Some(picker) = &mut self.picker {

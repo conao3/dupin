@@ -1,7 +1,7 @@
 use std::sync::atomic::Ordering;
 
 use dupin_core::{Intent, ItemAction, Session};
-use rune::{Key, KeyEvent, Tx};
+use rune::{Key, KeyEvent, TextEdit, Tx};
 
 use super::{ICON_SIZE, Ui};
 
@@ -26,8 +26,59 @@ fn offered(
 pub struct ActionScreen {
     pub key: String,
     pub item: dupin_core::Item,
-    pub selected: usize,
+    filter: Filter,
     pub stage: ActionStage,
+}
+
+/// What is typed to narrow one stage's list, and the selected row among those it finds.
+#[derive(Clone, Debug)]
+pub struct Filter {
+    pub query: TextEdit,
+    pub selected: usize,
+}
+
+impl Default for Filter {
+    fn default() -> Self {
+        Self {
+            query: TextEdit::new(""),
+            selected: 0,
+        }
+    }
+}
+
+/// A row the filter finds: its place in the unfiltered list, and the characters of its title
+/// that matched.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Found {
+    pub index: usize,
+    pub matched: Vec<usize>,
+}
+
+impl Filter {
+    /// The rows found among `titles`, the best match first; every one in order while nothing
+    /// is typed.
+    fn find<'a>(&self, titles: impl IntoIterator<Item = &'a str>) -> Vec<Found> {
+        let titles = titles.into_iter().enumerate();
+        if self.query.text.trim().is_empty() {
+            return titles
+                .map(|(index, _)| Found {
+                    index,
+                    matched: Vec::new(),
+                })
+                .collect();
+        }
+        let mut found: Vec<_> = titles
+            .filter_map(|(index, title)| Some((index, dupin_core::fuzzy::score(&self.query.text, title)?)))
+            .collect();
+        found.sort_by_key(|(_, found)| std::cmp::Reverse(found.score));
+        found
+            .into_iter()
+            .map(|(index, found)| Found {
+                index,
+                matched: found.positions,
+            })
+            .collect()
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -44,11 +95,11 @@ pub enum ActionStage {
         parent: String,
         token: u64,
         state: ApplicationState,
-        selected: usize,
+        filter: Filter,
     },
     Receivers {
         actions: Vec<ItemAction>,
-        selected: usize,
+        filter: Filter,
     },
     Confirm {
         action_id: String,
@@ -60,6 +111,8 @@ pub enum ActionStage {
 #[derive(Debug, PartialEq, Eq)]
 enum ActionKey {
     Stay,
+    /// Left to the filter field.
+    Edit,
     Back,
     Run(String, String),
     Confirm,
@@ -75,24 +128,21 @@ impl ActionScreen {
     fn new(key: String, mut item: dupin_core::Item, confirmation: Option<String>) -> Option<Self> {
         item.actions
             .retain(|action| action.is_listed() || confirmation.as_ref() == Some(&action.id));
-        let (selected, stage) = if let Some(action_id) = confirmation {
-            let selected = item.actions.iter().position(|action| action.id == action_id)?;
+        let stage = if let Some(action_id) = confirmation {
+            item.item_action(&action_id)?;
             crate::trace::action_screen("confirm");
-            (
-                selected,
-                ActionStage::Confirm {
-                    action_id,
-                    selected: 0,
-                    from_list: false,
-                },
-            )
+            ActionStage::Confirm {
+                action_id,
+                selected: 0,
+                from_list: false,
+            }
         } else {
-            (0, ActionStage::List)
+            ActionStage::List
         };
         Some(Self {
             key,
             item,
-            selected,
+            filter: Filter::default(),
             stage,
         })
     }
@@ -124,17 +174,84 @@ impl ActionScreen {
         true
     }
 
-    fn selected_index(&self) -> usize {
+    /// What narrows the stage's list; a confirmation has none.
+    pub fn filter(&self) -> Option<&Filter> {
         match &self.stage {
-            ActionStage::Applications { selected, .. }
-            | ActionStage::Receivers { selected, .. }
-            | ActionStage::Confirm { selected, .. } => *selected,
-            ActionStage::List => self.selected,
+            ActionStage::List => Some(&self.filter),
+            ActionStage::Applications { filter, .. } | ActionStage::Receivers { filter, .. } => Some(filter),
+            ActionStage::Confirm { .. } => None,
         }
     }
 
-    fn action_count(&self) -> usize {
-        self.item.actions.len() + usize::from(!self.item.payload.is_empty())
+    pub(super) fn filter_mut(&mut self) -> Option<&mut Filter> {
+        match &mut self.stage {
+            ActionStage::List => Some(&mut self.filter),
+            ActionStage::Applications { filter, .. } | ActionStage::Receivers { filter, .. } => Some(filter),
+            ActionStage::Confirm { .. } => None,
+        }
+    }
+
+    /// The titles of the rows the stage lists before its filter.
+    fn titles(&self) -> Vec<&str> {
+        match &self.stage {
+            ActionStage::List => self
+                .item
+                .actions
+                .iter()
+                .map(|action| action.title.as_str())
+                .chain((!self.item.payload.is_empty()).then_some(SEND_TO))
+                .collect(),
+            ActionStage::Applications {
+                state: ApplicationState::Ready(apps),
+                ..
+            } => apps.iter().map(|app| app.name.as_str()).collect(),
+            ActionStage::Receivers { actions, .. } => {
+                actions.iter().map(|action| action.title.as_str()).collect()
+            }
+            ActionStage::Applications { .. } | ActionStage::Confirm { .. } => Vec::new(),
+        }
+    }
+
+    /// The rows the stage shows, in order.
+    pub fn found(&self) -> Vec<Found> {
+        self.filter()
+            .map(|filter| filter.find(self.titles()))
+            .unwrap_or_default()
+    }
+
+    /// Select the row at `index` of the unfiltered list, if the filter finds it.
+    fn select(&mut self, index: usize) {
+        if let Some(selected) = self.found().iter().position(|found| found.index == index)
+            && let Some(filter) = self.filter_mut()
+        {
+            filter.selected = selected;
+        }
+    }
+
+    /// Replace the Send to… rows, which web searches join while they are shown, without moving
+    /// the selection off its row.
+    fn replace_receivers(&mut self, next: Vec<ItemAction>) {
+        let found = self.found();
+        let ActionStage::Receivers { actions, filter } = &mut self.stage else {
+            return;
+        };
+        let selected = found
+            .get(filter.selected)
+            .map(|found| actions[found.index].id.clone());
+        *actions = next;
+        if let Some(index) = actions
+            .iter()
+            .position(|action| Some(&action.id) == selected.as_ref())
+        {
+            self.select(index);
+        }
+    }
+
+    fn selected_index(&self) -> usize {
+        match &self.stage {
+            ActionStage::Confirm { selected, .. } => *selected,
+            _ => self.filter().map_or(0, |filter| filter.selected),
+        }
     }
 
     fn back(&mut self) -> ActionKey {
@@ -149,61 +266,78 @@ impl ActionScreen {
         ActionKey::Stay
     }
 
-    fn key(&mut self, key: &Key, repeat: bool) -> ActionKey {
+    fn key(&mut self, ev: &KeyEvent, repeat: bool) -> ActionKey {
+        let key = &ev.key;
         if matches!(key, Key::Enter) && repeat {
             return ActionKey::Stay;
         }
-        if matches!(key, Key::Left | Key::Escape) {
+        if matches!(key, Key::Escape) {
             return self.back();
         }
-        match &mut self.stage {
-            ActionStage::Confirm { selected, .. } => {
-                match key {
-                    Key::Up => *selected = 0,
-                    Key::Down => *selected = 1,
-                    Key::Enter if *selected == 1 => return ActionKey::Confirm,
-                    Key::Enter => return self.back(),
-                    _ => {}
-                }
-                return ActionKey::Stay;
+        if let ActionStage::Confirm { selected, .. } = &mut self.stage {
+            match key {
+                Key::Left => return self.back(),
+                Key::Up => *selected = 0,
+                Key::Down => *selected = 1,
+                Key::Enter if *selected == 1 => return ActionKey::Confirm,
+                Key::Enter => return self.back(),
+                _ => {}
             }
-            ActionStage::Applications { state, selected, .. } => {
-                if let ApplicationState::Ready(apps) = state {
-                    match key {
-                        Key::Up => *selected = selected.saturating_sub(1),
-                        Key::Down => *selected = (*selected + 1).min(apps.len().saturating_sub(1)),
-                        Key::Enter if !apps.is_empty() => return ActionKey::Choice(*selected),
-                        _ => {}
-                    }
-                }
-                return ActionKey::Stay;
-            }
-            ActionStage::Receivers { actions, selected } => {
-                match key {
-                    Key::Up => *selected = selected.saturating_sub(1),
-                    Key::Down => *selected = (*selected + 1).min(actions.len().saturating_sub(1)),
-                    Key::Enter if !actions.is_empty() => return ActionKey::Receive(*selected),
-                    _ => {}
-                }
-                return ActionKey::Stay;
-            }
-            ActionStage::List => {}
+            return ActionKey::Stay;
         }
+        let found = self.found();
+        let Some(filter) = self.filter_mut() else {
+            return ActionKey::Stay;
+        };
+        if filter.query.is_composing() {
+            return ActionKey::Edit;
+        }
+        let mods = ev.mods;
         match key {
-            Key::Up => self.selected = self.selected.saturating_sub(1),
-            Key::Down => self.selected = (self.selected + 1).min(self.action_count().saturating_sub(1)),
-            Key::Left | Key::Escape => return ActionKey::Back,
-            Key::Enter => {
-                if let Some(action) = self.item.actions.get(self.selected) {
-                    return ActionKey::Run(self.key.clone(), action.id.clone());
-                }
-                if self.selected < self.action_count() {
-                    return ActionKey::SendTo;
+            // A held key that reaches the start stops there rather than leave the screen and
+            // go on to edit the search.
+            Key::Left if !(mods.cmd || mods.ctrl || mods.alt || mods.shift) => {
+                let query = &filter.query;
+                if query.anchor != 0 || query.focus != 0 {
+                    ActionKey::Edit
+                } else if repeat {
+                    ActionKey::Stay
+                } else {
+                    self.back()
                 }
             }
-            _ => {}
+            Key::Backspace if filter.query.text.is_empty() => {
+                if repeat {
+                    ActionKey::Stay
+                } else {
+                    self.back()
+                }
+            }
+            Key::Up => {
+                filter.selected = filter.selected.saturating_sub(1);
+                ActionKey::Stay
+            }
+            Key::Down => {
+                filter.selected = (filter.selected + 1).min(found.len().saturating_sub(1));
+                ActionKey::Stay
+            }
+            Key::Enter => {
+                let Some(index) = found.get(filter.selected).map(|found| found.index) else {
+                    return ActionKey::Stay;
+                };
+                match &self.stage {
+                    ActionStage::Applications { .. } => ActionKey::Choice(index),
+                    ActionStage::Receivers { .. } => ActionKey::Receive(index),
+                    _ => match self.item.actions.get(index) {
+                        Some(action) => ActionKey::Run(self.key.clone(), action.id.clone()),
+                        None => ActionKey::SendTo,
+                    },
+                }
+            }
+            Key::Tab | Key::Command('k') => ActionKey::Stay,
+            Key::Text(text) if mods.ctrl && text.eq_ignore_ascii_case("k") => ActionKey::Stay,
+            _ => ActionKey::Edit,
         }
-        ActionKey::Stay
     }
 
     pub(super) fn is_current(&self, session: &Session) -> bool {
@@ -216,7 +350,7 @@ impl ActionScreen {
 }
 
 impl Ui {
-    pub(super) fn show_action_screen(&mut self, id: String, confirmation: Option<String>) {
+    pub(super) fn show_action_screen(&mut self, id: String, confirmation: Option<String>, tx: &mut Tx) {
         let Some(item) = self
             .session
             .items()
@@ -244,6 +378,7 @@ impl Ui {
         }
         if let Some(screen) = ActionScreen::new(id, item, confirmation) {
             self.action_screen = Some(screen);
+            tx.focus("query", false);
         }
     }
 
@@ -258,16 +393,23 @@ impl Ui {
     }
 
     pub fn action_back(&mut self, tx: &mut Tx) {
-        if let Some(screen) = &mut self.action_screen
-            && screen.back() == ActionKey::Back
-        {
-            self.close_action_screen(tx);
+        if let Some(screen) = &mut self.action_screen {
+            if screen.back() == ActionKey::Back {
+                self.action_screen = None;
+            }
+            tx.focus("query", false);
         }
     }
 
-    fn close_action_screen(&mut self, tx: &mut Tx) {
-        self.action_screen = None;
-        tx.focus("query", false);
+    /// What was typed narrows the action screen's list to its best match.
+    pub(super) fn filter_edited(&mut self, tx: &mut Tx) -> bool {
+        let Some(filter) = self.action_screen.as_mut().and_then(ActionScreen::filter_mut) else {
+            return false;
+        };
+        filter.selected = 0;
+        tx.scroll_into_view("action-0");
+        tx.instant();
+        true
     }
 
     pub fn pick_action(&mut self, key: &str, action: &str, tx: &mut Tx) {
@@ -294,13 +436,14 @@ impl Ui {
             let path = path.clone();
             self.next_lookup += 1;
             let token = self.next_lookup;
-            self.action_screen.as_mut().unwrap().stage = ActionStage::Applications {
+            let screen = self.action_screen.as_mut().unwrap();
+            screen.select(selected);
+            screen.stage = ActionStage::Applications {
                 parent: action.into(),
                 token,
                 state: ApplicationState::Loading,
-                selected: 0,
+                filter: Filter::default(),
             };
-            self.action_screen.as_mut().unwrap().selected = selected;
             crate::trace::action_screen("applications loading");
             let me = self.me.clone();
             let key = key.to_owned();
@@ -312,12 +455,13 @@ impl Ui {
                 running.fetch_sub(1, Ordering::AcqRel);
             });
         } else if item_action.confirmation().is_some() {
-            self.action_screen.as_mut().unwrap().stage = ActionStage::Confirm {
+            let screen = self.action_screen.as_mut().unwrap();
+            screen.select(selected);
+            screen.stage = ActionStage::Confirm {
                 action_id: action.into(),
                 selected: 0,
                 from_list: true,
             };
-            self.action_screen.as_mut().unwrap().selected = selected;
             crate::trace::action_screen("confirm");
         } else {
             self.action_screen = None;
@@ -443,8 +587,11 @@ impl Ui {
         if actions.is_empty() {
             return;
         }
-        screen.selected = screen.item.actions.len();
-        screen.stage = ActionStage::Receivers { actions, selected: 0 };
+        screen.select(screen.item.actions.len());
+        screen.stage = ActionStage::Receivers {
+            actions,
+            filter: Filter::default(),
+        };
         crate::trace::action_screen("receivers");
         tx.scroll_into_view("action-0");
         if held.is_some() || screen.item.payload.nonblank_text().is_none() {
@@ -479,8 +626,9 @@ impl Ui {
         else {
             return;
         };
-        if let ActionStage::Receivers { actions, .. } = &mut screen.stage {
-            *actions = crate::receivers::for_payload(&self.kinds, &screen.item.payload, searches);
+        if matches!(screen.stage, ActionStage::Receivers { .. }) {
+            let actions = crate::receivers::for_payload(&self.kinds, &screen.item.payload, searches);
+            screen.replace_receivers(actions);
             crate::trace::action_screen("receivers with web searches");
         }
     }
@@ -497,22 +645,29 @@ impl Ui {
         self.apply(effects, tx);
     }
 
-    pub(super) fn action_screen_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
-        if let Some(screen) = &mut self.action_screen {
-            match screen.key(&ev.key, tx.key_repeat()) {
-                ActionKey::Back => self.close_action_screen(tx),
-                ActionKey::Run(key, action) => self.pick_action(&key, &action, tx),
-                ActionKey::Confirm => self.confirm_action(tx),
-                ActionKey::Choice(index) => self.pick_application(index, tx),
-                ActionKey::SendTo => self.show_receivers(tx),
-                ActionKey::Receive(index) => self.pick_receiver(index, tx),
-                ActionKey::Stay => {
-                    tx.scroll_into_view(format!("action-{}", screen.selected_index()));
-                }
+    /// Whether the open action screen takes the key or leaves it to the field; `None` without
+    /// one.
+    pub(super) fn action_screen_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> Option<bool> {
+        let screen = self.action_screen.as_mut()?;
+        match screen.key(ev, tx.key_repeat()) {
+            ActionKey::Edit => return Some(false),
+            ActionKey::Back => {
+                self.action_screen = None;
+                tx.focus("query", false);
             }
-            return true;
+            ActionKey::Run(key, action) => self.pick_action(&key, &action, tx),
+            ActionKey::Confirm => self.confirm_action(tx),
+            ActionKey::Choice(index) => self.pick_application(index, tx),
+            ActionKey::SendTo => self.show_receivers(tx),
+            ActionKey::Receive(index) => self.pick_receiver(index, tx),
+            ActionKey::Stay => {
+                if screen.filter().is_some() {
+                    tx.focus("query", false);
+                }
+                tx.scroll_into_view(format!("action-{}", screen.selected_index()));
+            }
         }
-        false
+        Some(true)
     }
 }
 
@@ -525,6 +680,90 @@ mod action_screen_tests {
     use std::assert_matches;
     use std::path::PathBuf;
 
+    fn press(screen: &mut ActionScreen, key: Key, repeat: bool) -> ActionKey {
+        let mods = Default::default();
+        screen.key(&KeyEvent { key, mods }, repeat)
+    }
+
+    fn type_filter(screen: &mut ActionScreen, text: &str) {
+        let filter = screen.filter_mut().unwrap();
+        filter.query.replace_text(text);
+        filter.selected = 0;
+    }
+
+    fn shown(screen: &ActionScreen) -> Vec<&str> {
+        let titles = screen.titles();
+        screen.found().iter().map(|found| titles[found.index]).collect()
+    }
+
+    #[test]
+    fn typing_narrows_the_actions_and_enter_runs_the_best_match() {
+        let (_, mut screen) = fixture();
+        assert_eq!(shown(&screen).len(), 3);
+        type_filter(&mut screen, "rev");
+        assert_eq!(shown(&screen), ["Reveal in Finder"]);
+        assert_eq!(screen.found()[0].matched, [0, 1, 2]);
+        assert_eq!(press(&mut screen, Key::Down, false), ActionKey::Stay);
+        assert_eq!(
+            screen.filter.selected, 0,
+            "the selection stays among the rows found"
+        );
+        assert_eq!(
+            press(&mut screen, Key::Enter, false),
+            ActionKey::Run(screen.key.clone(), "reveal".into())
+        );
+        type_filter(&mut screen, "send");
+        assert_eq!(press(&mut screen, Key::Enter, false), ActionKey::SendTo);
+        type_filter(&mut screen, "zzz");
+        assert!(shown(&screen).is_empty());
+        assert_eq!(press(&mut screen, Key::Enter, false), ActionKey::Stay);
+    }
+
+    #[test]
+    fn each_stage_has_its_own_filter_and_back_restores_the_one_before() {
+        let (_, mut screen) = fixture();
+        type_filter(&mut screen, "send");
+        screen.stage = ActionStage::Receivers {
+            actions: crate::receivers::for_payload(&dupin_mac::kinds::native(), &screen.item.payload, &[]),
+            filter: Filter::default(),
+        };
+        type_filter(&mut screen, "copy");
+        assert_eq!(shown(&screen), ["Copy path"]);
+        assert_eq!(press(&mut screen, Key::Escape, false), ActionKey::Stay);
+        assert_eq!(shown(&screen), [SEND_TO]);
+        assert_eq!(screen.filter.query.text, "send");
+    }
+
+    #[test]
+    fn back_keys_edit_the_filter_first_and_a_held_one_never_leaves() {
+        for key in [Key::Left, Key::Backspace] {
+            let (_, mut screen) = fixture();
+            type_filter(&mut screen, "re");
+            assert_eq!(press(&mut screen, key.clone(), false), ActionKey::Edit);
+            type_filter(&mut screen, "");
+            assert_eq!(press(&mut screen, key.clone(), true), ActionKey::Stay);
+            assert_eq!(press(&mut screen, key, false), ActionKey::Back);
+        }
+    }
+
+    #[test]
+    fn rows_that_join_send_to_leave_the_selected_one_selected() {
+        let (_, mut screen) = fixture();
+        let action =
+            |id: &str, title: &str| dupin_core::ItemAction::new(id, title, Action::Open("/fixture".into()));
+        screen.stage = ActionStage::Receivers {
+            actions: vec![action("copy", "Duplicate copy")],
+            filter: Filter::default(),
+        };
+        type_filter(&mut screen, "copy");
+        screen.replace_receivers(vec![
+            action("copy", "Duplicate copy"),
+            action("web", "Copy search"),
+        ]);
+        assert_eq!(shown(&screen), ["Copy search", "Duplicate copy"]);
+        assert_eq!(press(&mut screen, Key::Enter, false), ActionKey::Receive(0));
+    }
+
     #[test]
     fn enter_never_bypasses_cancel_and_repeats_never_confirm() {
         let (_, mut screen) = fixture();
@@ -533,9 +772,9 @@ mod action_screen_tests {
                 .confirm("Trash?", "Trash")
                 .consumes(),
         );
-        screen.selected = screen.item.actions.len() - 1;
+        screen.filter.selected = screen.item.actions.len() - 1;
         for _ in 0..50 {
-            let action = screen.key(&Key::Enter, false);
+            let action = press(&mut screen, Key::Enter, false);
             assert_ne!(action, ActionKey::Confirm);
             if matches!(action, ActionKey::Run(_, _)) {
                 screen.stage = ActionStage::Confirm {
@@ -550,15 +789,15 @@ mod action_screen_tests {
             selected: 0,
             from_list: true,
         };
-        screen.key(&Key::Down, false);
-        assert_eq!(screen.key(&Key::Enter, true), ActionKey::Stay);
-        assert_eq!(screen.key(&Key::Enter, false), ActionKey::Confirm);
+        press(&mut screen, Key::Down, false);
+        assert_eq!(press(&mut screen, Key::Enter, true), ActionKey::Stay);
+        assert_eq!(press(&mut screen, Key::Enter, false), ActionKey::Confirm);
     }
 
     #[test]
     fn substage_back_and_late_application_replies_keep_the_original_action() {
         let (_, mut screen) = fixture();
-        screen.selected = 1;
+        screen.filter.selected = 1;
         for stage in [
             ActionStage::Confirm {
                 action_id: "trash".into(),
@@ -569,25 +808,25 @@ mod action_screen_tests {
                 parent: "choose".into(),
                 token: 8,
                 state: ApplicationState::Loading,
-                selected: 0,
+                filter: Filter::default(),
             },
         ] {
             screen.stage = stage;
-            assert_eq!(screen.key(&Key::Left, false), ActionKey::Stay);
+            assert_eq!(press(&mut screen, Key::Left, false), ActionKey::Stay);
             assert_matches!(screen.stage, ActionStage::List);
-            assert_eq!(screen.selected, 1);
+            assert_eq!(screen.filter.selected, 1);
         }
         screen.stage = ActionStage::Applications {
             parent: "choose".into(),
             token: 8,
             state: ApplicationState::Loading,
-            selected: 0,
+            filter: Filter::default(),
         };
         assert!(!screen.accept_applications("old-key", 8, Ok(vec![])));
         let key = screen.key.clone();
         assert!(!screen.accept_applications(&key, 7, Err("old failure".into())));
         assert!(screen.accept_applications(&key, 8, Ok(vec![])));
-        assert_eq!(screen.key(&Key::Enter, false), ActionKey::Stay);
+        assert_eq!(press(&mut screen, Key::Enter, false), ActionKey::Stay);
         assert!(screen.accept_applications(&key, 8, Err("Lookup failed".into())));
         assert_matches!(
             &screen.stage, ActionStage::Applications { state: ApplicationState::Failed(error), .. } if error == "Lookup failed"
@@ -639,7 +878,7 @@ mod action_screen_tests {
         let screen = ActionScreen {
             key: session.result_key(0),
             item: session.items()[0].clone(),
-            selected: 0,
+            filter: Filter::default(),
             stage: ActionStage::List,
         };
         (session, screen)
@@ -700,18 +939,18 @@ mod action_screen_tests {
     #[test]
     fn keyboard_navigation_is_bounded_and_runs_the_captured_key() {
         let (_, mut screen) = fixture();
-        screen.key(&Key::Up, false);
-        assert_eq!(screen.selected, 0);
+        press(&mut screen, Key::Up, false);
+        assert_eq!(screen.filter.selected, 0);
         for _ in 0..10 {
-            screen.key(&Key::Down, false);
+            press(&mut screen, Key::Down, false);
         }
-        assert_eq!(screen.selected, 2);
-        screen.key(&Key::Up, false);
+        assert_eq!(screen.filter.selected, 2);
+        press(&mut screen, Key::Up, false);
         assert_eq!(
-            screen.key(&Key::Enter, false),
+            press(&mut screen, Key::Enter, false),
             ActionKey::Run(screen.key.clone(), "reveal".into())
         );
-        assert_eq!(screen.key(&Key::Text("x".into()), false), ActionKey::Stay);
+        assert_eq!(press(&mut screen, Key::Text("x".into()), false), ActionKey::Edit);
     }
 
     #[test]
@@ -728,7 +967,7 @@ mod action_screen_tests {
                 selected: 0,
                 from_list: false,
             };
-            assert_eq!(screen.key(&key, false), ActionKey::Back);
+            assert_eq!(press(&mut screen, key, false), ActionKey::Back);
             assert_eq!(
                 (
                     session.query().to_owned(),
@@ -758,8 +997,8 @@ mod action_screen_tests {
     #[test]
     fn enter_uses_the_selected_action_without_running_external_effects() {
         let (mut session, mut screen) = fixture();
-        screen.selected = 1;
-        let ActionKey::Run(key, action) = screen.key(&Key::Enter, false) else {
+        screen.filter.selected = 1;
+        let ActionKey::Run(key, action) = press(&mut screen, Key::Enter, false) else {
             panic!("expected action")
         };
         let effects = session.run_key_action(&key, &action);
@@ -773,18 +1012,18 @@ mod action_screen_tests {
     #[test]
     fn send_to_navigation_preserves_the_parent_selection() {
         let (_, mut screen) = fixture();
-        screen.selected = screen.item.actions.len();
-        assert_eq!(screen.key(&Key::Enter, false), ActionKey::SendTo);
+        screen.filter.selected = screen.item.actions.len();
+        assert_eq!(press(&mut screen, Key::Enter, false), ActionKey::SendTo);
         screen.stage = ActionStage::Receivers {
             actions: crate::receivers::for_payload(&dupin_mac::kinds::native(), &screen.item.payload, &[]),
-            selected: 0,
+            filter: Filter::default(),
         };
-        assert_eq!(screen.key(&Key::Enter, true), ActionKey::Stay);
-        screen.key(&Key::Down, false);
-        assert_eq!(screen.key(&Key::Enter, false), ActionKey::Receive(1));
-        assert_eq!(screen.key(&Key::Escape, false), ActionKey::Stay);
+        assert_eq!(press(&mut screen, Key::Enter, true), ActionKey::Stay);
+        press(&mut screen, Key::Down, false);
+        assert_eq!(press(&mut screen, Key::Enter, false), ActionKey::Receive(1));
+        assert_eq!(press(&mut screen, Key::Escape, false), ActionKey::Stay);
         assert_matches!(screen.stage, ActionStage::List);
-        assert_eq!(screen.key(&Key::Enter, false), ActionKey::SendTo);
+        assert_eq!(press(&mut screen, Key::Enter, false), ActionKey::SendTo);
     }
 
     #[test]

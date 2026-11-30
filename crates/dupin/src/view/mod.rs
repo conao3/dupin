@@ -91,7 +91,7 @@ fn launcher_parts(s: &Ui, t: &ResolvedTheme, accent: Color) -> Vec<El> {
         return scripts::script_arguments(s, entry, t).into();
     }
     let mut parts = vec![if s.action_screen.is_some() {
-        actions::action_header(s, t)
+        actions::action_header(s, t, accent)
     } else {
         header::header(s, t, accent)
     }];
