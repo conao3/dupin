@@ -1,0 +1,17 @@
+[package]
+name = "dupin-backdrop"
+description = "Draws a backdrop shader into the effect slot behind a Rune view: the pipeline, the uniforms and the compositor, for the app and the website's demo alike."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+homepage.workspace = true
+license.workspace = true
+
+[dependencies]
+dupin-shader = { workspace = true }
+rune = { workspace = true }
+wgpu = { workspace = true }
+
+[lints]
+workspace = true

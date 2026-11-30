@@ -1,0 +1,27 @@
+[package]
+name = "dupin-web"
+description = "The website's backdrop demo: a panel you type into, drawn by Rune in the browser over the same shader pipeline the app uses."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+homepage.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+dupin-backdrop = { workspace = true }
+dupin-shader = { workspace = true }
+rune = { workspace = true }
+
+# Only for the browser, so a workspace build of the app doesn't take them on: a browser has no
+# system fonts to find, so the page draws with the Inter Rune bundles, and falls back to WebGL2
+# where WebGPU is missing.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+rune = { workspace = true, features = ["embedded-fonts", "webgl"] }
+wasm-bindgen = "0.2"
+
+[lints]
+workspace = true

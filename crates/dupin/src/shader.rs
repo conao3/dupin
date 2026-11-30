@@ -1,6 +1,6 @@
-//! The backdrop's WGSL: the built-in shader or a user's file, wrapped in Dupin's prelude and
-//! entry point and validated before it reaches the GPU, so a broken file is a message in the
-//! panel instead of a crash.
+//! The backdrop config.toml picks: a user's file, an example copied beside config.toml or a
+//! package's shader, read again at each summon and compiled by `dupin-shader` with Metal's own
+//! check added, so a broken file is a message in the panel instead of a crash.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -11,34 +11,8 @@ use dupin_js_runtime::Diagnostic;
 
 mod metal;
 
-const FLOW: &str = include_str!("shaders/flow.wgsl");
-const PRELUDE: &str = include_str!("shaders/prelude.wgsl");
-const ENTRY: &str = include_str!("shaders/entry.wgsl");
-
-/// The shaders in `examples/shaders`, for Settings to copy beside config.toml: `(name, title,
-/// source)`.
-pub const EXAMPLES: [(&str, &str, &str); 4] = [
-    (
-        "aurora",
-        "Aurora",
-        include_str!("../../../examples/shaders/aurora.wgsl"),
-    ),
-    (
-        "embers",
-        "Embers",
-        include_str!("../../../examples/shaders/embers.wgsl"),
-    ),
-    (
-        "snow",
-        "Snow",
-        include_str!("../../../examples/shaders/snow.wgsl"),
-    ),
-    (
-        "matrix",
-        "Matrix",
-        include_str!("../../../examples/shaders/matrix.wgsl"),
-    ),
-];
+pub use dupin_shader::EXAMPLES;
+use dupin_shader::builtin;
 
 /// The folder beside config.toml that Settings lists shaders from, as config.toml names it.
 const SHADERS: &str = "shaders";
@@ -323,19 +297,6 @@ fn read_at_most(path: &Path) -> std::io::Result<String> {
     String::from_utf8(bytes).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
 }
 
-/// Flow, wrapped but not run through Metal: the tests check it compiles, and Dupin draws it from
-/// launch, where a Metal compile would add to the time before the panel can show.
-fn builtin() -> Arc<str> {
-    wrap(FLOW).0.into()
-}
-
-/// `user` between Dupin's prelude and entry point, and the line in the result that `user` starts on.
-fn wrap(user: &str) -> (String, u32) {
-    let head = format!("{}\n{PRELUDE}\n", rune::render::CLIP_WGSL);
-    let first_user_line = head.lines().count() as u32 + 1;
-    (format!("{head}{user}\n{ENTRY}"), first_user_line)
-}
-
 /// `~/x` under the home directory; a relative path beside config.toml.
 pub fn resolve(path: &str) -> PathBuf {
     if let Some(rest) = path.strip_prefix("~/")
@@ -350,97 +311,18 @@ pub fn resolve(path: &str) -> PathBuf {
     }
 }
 
-/// The longest backdrop shader Dupin checks. Real ones are a few KB; the limit bounds how deeply
-/// a file can nest, which naga's parser and writer recurse on.
-const MAX_LEN: usize = 32 * 1024;
-/// The stack for naga's work on a backdrop: deep enough for anything within `MAX_LEN`, which on
-/// the main thread overflows naga's recursion and aborts. Only touched pages are committed.
-const DEEP_STACK: usize = 1 << 30;
+use dupin_shader::MAX_LEN;
 
-/// Run `f` on a thread with `DEEP_STACK`: anything that has naga parse, validate or translate a
-/// user's shader, whether Dupin's check or Rune making the module and pipeline from it.
-pub fn deep<T: Send>(f: impl FnOnce() -> T + Send) -> T {
-    std::thread::scope(|scope| {
-        let worker = std::thread::Builder::new()
-            .name("backdrop shader".into())
-            .stack_size(DEEP_STACK)
-            .spawn_scoped(scope, f)
-            .expect("a thread for the backdrop shader");
-        worker
-            .join()
-            .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
-    })
-}
-
-/// `user` (which defines `fn backdrop(p: vec2f, b: Backdrop) -> vec4f`) wrapped into a module
-/// with Dupin's uniforms and entry points, validated. An error reads `line:column: message`,
-/// counted in `user`.
+/// `user` wrapped and validated as Rune's Metal backend will draw it. An error reads
+/// `line:column: message`, counted in `user`.
 pub fn compile(user: &str) -> Result<Arc<str>, String> {
-    if user.len() > MAX_LEN {
-        return Err(format!(
-            " is {} KB; a backdrop shader can be at most {} KB",
-            user.len().div_ceil(1024),
-            MAX_LEN / 1024
-        ));
-    }
-    deep(|| check(user))
-}
-
-fn check(user: &str) -> Result<Arc<str>, String> {
-    let (full, first_user_line) = wrap(user);
-    let at = |loc: Option<naga::SourceLocation>| match loc {
-        Some(loc) if loc.line_number >= first_user_line => {
-            format!(
-                "{}:{}: ",
-                loc.line_number - first_user_line + 1,
-                loc.line_position
-            )
-        }
-        _ => " ".to_owned(),
-    };
-    let module = naga::front::wgsl::parse_str(&full)
-        .map_err(|e| format!("{}{}", at(e.location(&full)), e.message()))?;
-    // Rune's clip helper unpacks half floats, which wgpu allows on Metal.
-    let caps = naga::valid::Capabilities::default() | naga::valid::Capabilities::SHADER_FLOAT16_IN_FLOAT32;
-    let info = naga::valid::Validator::new(naga::valid::ValidationFlags::all(), caps)
-        .validate(&module)
-        .map_err(|e| format!("{}{}", at(e.location(&full)), chain(e.as_inner())))?;
-    let span_at = |span: naga::Span| at(span.is_defined().then(|| span.location(&full)));
-    if let Some((h, o)) = module.overrides.iter().next() {
-        let name = o.name.as_deref().unwrap_or("");
-        return Err(format!(
-            "{}`override {name}` isn't supported; use a `const`",
-            span_at(module.overrides.get_span(h))
-        ));
-    }
-    for (h, g) in module.global_variables.iter() {
-        let name = g.name.as_deref().unwrap_or("");
-        if g.binding.is_some() && name != "dupin_u" {
-            return Err(format!(
-                "{}`{name}` binds a resource Dupin doesn't provide; a backdrop reads only `b`",
-                span_at(module.global_variables.get_span(h))
-            ));
-        }
-    }
-    metal::check(&module, &info)?;
-    Ok(full.into())
-}
-
-/// An error and its causes, innermost last: naga's outer errors only name the function.
-fn chain(e: &dyn std::error::Error) -> String {
-    let mut out = e.to_string();
-    let mut cause = e.source();
-    while let Some(c) = cause {
-        out.push_str(": ");
-        out.push_str(&c.to_string());
-        cause = c.source();
-    }
-    out
+    dupin_shader::compile(user, metal::check)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use dupin_shader::FLOW;
 
     #[test]
     fn the_builtin_shader_compiles() {
@@ -468,12 +350,6 @@ mod tests {
     }
 
     #[test]
-    fn errors_point_into_the_users_file() {
-        let e = compile("fn backdrop(p: vec2f, b: Backdrop) -> vec4f {\n    return nope;\n}\n").unwrap_err();
-        assert!(e.starts_with("2:"), "{e}");
-    }
-
-    #[test]
     fn a_file_that_fails_keeps_its_problem_and_is_tried_again() {
         let dir = std::env::temp_dir().join(format!("dupin-shader-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -495,22 +371,6 @@ mod tests {
         source.refresh();
         assert_eq!(source.problem(), None, "the same file, moved back, works again");
         std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn an_override_is_an_error() {
-        let e = compile("override k: f32 = 1.0;\nfn backdrop(p: vec2f, b: Backdrop) -> vec4f {\n    return vec4f(k);\n}\n")
-            .unwrap_err();
-        assert!(e.starts_with("1:") && e.contains("override"), "{e}");
-    }
-
-    #[test]
-    fn a_binding_dupin_doesnt_provide_is_an_error() {
-        let e = compile(
-            "@group(0) @binding(1) var<uniform> mine: vec4f;\nfn backdrop(p: vec2f, b: Backdrop) -> vec4f {\n    return mine;\n}\n",
-        )
-        .unwrap_err();
-        assert!(e.starts_with("1:") && e.contains("`mine`"), "{e}");
     }
 
     /// Shaders naga accepts, and writes MSL for, that Metal itself refuses; each would end Dupin
@@ -585,12 +445,6 @@ mod tests {
     }
 
     #[test]
-    fn a_file_past_the_limit_is_an_error() {
-        let e = compile(&" ".repeat(MAX_LEN + 1)).unwrap_err();
-        assert!(e.contains("at most"), "{e}");
-    }
-
-    #[test]
     fn a_package_check_compiles_each_shader_and_locates_its_errors() {
         let dir = tempfile::Builder::new()
             .prefix("dupin-shader-pack-")
@@ -613,10 +467,5 @@ mod tests {
         std::fs::remove_file(dir.path().join("grid.wgsl")).unwrap();
         let e = check_package(dir.path()).unwrap_err();
         assert_eq!(e.field.as_deref(), Some("dupin.shaders.grid"), "{e:?}");
-    }
-
-    #[test]
-    fn a_missing_entry_function_is_an_error() {
-        assert!(compile("fn other() {}").is_err());
     }
 }

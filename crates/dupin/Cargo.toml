@@ -37,7 +37,12 @@ zeroize = "1.8"
 dupin-core = { workspace = true }
 dupin-mac = { workspace = true }
 libc = { workspace = true }
-rune = { workspace = true }
+rune = { workspace = true, features = [
+	"accessibility",
+	"metal-backend",
+	# The settings window's icons are SVG.
+	"svg",
+] }
 rune-notify = { workspace = true }
 rune-kit = { workspace = true }
 rune-theme-opencode = { workspace = true }
@@ -46,8 +51,10 @@ serde_json = { workspace = true }
 tempfile = "3"
 toml = { workspace = true, features = ["display"] }
 toml_edit = { workspace = true }
-wgpu = { workspace = true }
-naga = { workspace = true }
+# naga's MSL writer, to check a backdrop shader as Rune's Metal backend will compile it.
+naga = { workspace = true, features = ["msl-out"] }
+dupin-shader = { workspace = true }
+dupin-backdrop = { workspace = true }
 # Metal's own compiler and pipeline builder, which Rune links, to check a backdrop shader as
 # Rune's backend will draw it.
 objc2 = { workspace = true }

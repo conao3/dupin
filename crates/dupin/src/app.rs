@@ -52,7 +52,7 @@ pub(crate) fn run() {
         .accessory()
         .fit_content_height()
         .srgb_blend(true)
-        .compositor(backdrop::Backdrop::default());
+        .compositor(backdrop::compositor());
     let handle = app.handle();
     let _control = if headless {
         None

@@ -2,6 +2,7 @@ import '../styles/site.css';
 import '../styles/docs.css';
 import { hydrate, mount } from 'svelte';
 import DocsSearch from '../components/DocsSearch.svelte';
+import { startBackdropDemo } from './backdrop-demo.ts';
 import { pages, type PageName } from '../pages/index.ts';
 
 const app = document.getElementById('app');
@@ -18,3 +19,6 @@ const searchPages = document.getElementById('docs-pages')?.textContent;
 if (search && searchPages) {
 	mount(DocsSearch, { target: search, props: { pages: JSON.parse(searchPages) } });
 }
+
+const backdropDemo = document.querySelector<HTMLElement>('[data-backdrop-demo]');
+if (backdropDemo) startBackdropDemo(backdropDemo);

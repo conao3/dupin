@@ -1,7 +1,8 @@
 name: Website
 
 # dupin.app: built on every pull request that changes it, and deployed with `cf deploy` when the
-# change reaches main. The site renders docs/, the logo and VERSION, so those count as changes.
+# change reaches main. The site renders docs/, the logo and VERSION, and serves the backdrop demo
+# built from the app's shader crates, so those count as changes.
 
 on:
   push:
@@ -11,6 +12,15 @@ on:
       - docs/**
       - assets/logo/**
       - VERSION
+      # The backdrop demo the site serves at /shaders/, built from the app's crates.
+      - crates/dupin-backdrop/**
+      - crates/dupin-shader/**
+      - crates/dupin-web/**
+      - examples/shaders/**
+      - Cargo.toml
+      - Cargo.lock
+      - rust-toolchain.toml
+      - scripts/web-demo.nu
       - .github/workflows/website.yml
   pull_request:
     paths:
@@ -18,6 +28,15 @@ on:
       - docs/**
       - assets/logo/**
       - VERSION
+      # The backdrop demo the site serves at /shaders/, built from the app's crates.
+      - crates/dupin-backdrop/**
+      - crates/dupin-shader/**
+      - crates/dupin-web/**
+      - examples/shaders/**
+      - Cargo.toml
+      - Cargo.lock
+      - rust-toolchain.toml
+      - scripts/web-demo.nu
       - .github/workflows/website.yml
   workflow_dispatch:
 
@@ -41,7 +60,13 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-nix-cache
-      - run: nix profile install --inputs-from . nixpkgs#nodejs nixpkgs#pnpm_12 nixpkgs#just
+      # The backdrop demo is Rust built for wasm with rust-toolchain.toml's toolchain, and the
+      # wasm-bindgen CLI must match the wasm-bindgen in Cargo.lock.
+      - run: >-
+          nix profile install --inputs-from .
+          nixpkgs#nodejs nixpkgs#pnpm_12 nixpkgs#just nixpkgs#nushell
+          .#rust-toolchain nixpkgs#lld nixpkgs#wasm-bindgen-cli_0_2_130
+      - run: just web-demo
       - run: just website::check
 
       # Until the repository has the credentials, main skips the deployment and says why

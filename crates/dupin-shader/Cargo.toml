@@ -1,0 +1,16 @@
+[package]
+name = "dupin-shader"
+description = "Dupin's backdrop shaders as WGSL: the built-in and example shaders, the prelude and entry point a user's file is wrapped in, and the checks a file passes before it reaches the GPU."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+homepage.workspace = true
+license.workspace = true
+
+[dependencies]
+naga = { workspace = true }
+rune = { workspace = true }
+
+[lints]
+workspace = true

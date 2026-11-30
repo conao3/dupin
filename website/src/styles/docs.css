@@ -420,6 +420,23 @@
 	margin: 28px 0;
 }
 
+.docs-content .doc-backdrop {
+	margin: 28px 0;
+}
+
+.docs-content .doc-backdrop canvas {
+	display: block;
+	width: 100%;
+	max-width: 680px;
+	margin: 0 auto;
+}
+
+.docs-content .doc-backdrop figcaption {
+	margin-top: 12px;
+	color: var(--fg-dim);
+	font-size: 13px;
+}
+
 .docs-content .doc-handoff .row {
 	display: grid;
 	grid-template-columns: 1fr 48px 1.2fr;

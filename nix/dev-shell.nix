@@ -43,6 +43,10 @@
             libwebp
             # Encodes the website's clips as MP4.
             ffmpeg-headless
+            # Link and bind the website's wasm backdrop demo (`just web-demo`). wasm-bindgen's CLI
+            # must match the wasm-bindgen in Cargo.lock.
+            lld
+            wasm-bindgen-cli_0_2_130
           ]
           ++ config.pre-commit.settings.enabledPackages;
         # The captions' typeface, the same on every Mac.

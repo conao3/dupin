@@ -9,6 +9,6 @@ Example shaders for the animation behind Dupin's panel. Turning one on, and writ
 | [`snow.wgsl`](snow.wgsl)     | Flakes drifting down in three parallax layers           | Ported from [an0sunshy/ghostty-shaders](https://github.com/an0sunshy/ghostty-shaders) (MIT) |
 | [`matrix.wgsl`](matrix.wgsl) | Columns of glyphs raining down, brightening as you type | Dupin                                                                                       |
 
-The ported shaders keep their MIT notices in their headers. The built-in `flow` shader is [`crates/dupin/src/shaders/flow.wgsl`](../../crates/dupin/src/shaders/flow.wgsl).
+The ported shaders keep their MIT notices in their headers. The built-in `flow` shader is [`crates/dupin-shader/src/shaders/flow.wgsl`](../../crates/dupin-shader/src/shaders/flow.wgsl).
 
-A new shader here also goes in `EXAMPLES` in [`crates/dupin/src/shader.rs`](../../crates/dupin/src/shader.rs); a test checks the two agree.
+A new shader here also goes in `EXAMPLES` in [`crates/dupin-shader/src/lib.rs`](../../crates/dupin-shader/src/lib.rs); a test checks the two agree.

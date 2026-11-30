@@ -2,6 +2,12 @@
 
 A backdrop shader is a WGSL file that animates behind the panel, the query field and its results while it shows, as Ghostty's `custom-shader` does behind a terminal.
 
+<BackdropDemo>
+
+On [dupin.app](https://dupin.app/docs/features/shaders/) this is a panel you type into, over the built-in and example shaders running in the browser.
+
+</BackdropDemo>
+
 ## Open it
 
 In **Settings → Appearance** (<kbd>⌘,</kbd> in the panel), pick one under **Backdrop**, or set `backdrop` in `config.toml`. The **Shaders folder** row's **Open** button shows the `shaders` folder beside `config.toml`.
@@ -70,7 +76,7 @@ fn backdrop(p: vec2f, b: Backdrop) -> vec4f
 | `field`     | `f32`   | The query field's height in points, at the panel's top; a steady unit to scale by                        |
 
 > [!TIP]
-> The shader runs for every pixel of the panel on every frame while the panel shows, so keep loops short. The examples and the built-in [`flow.wgsl`](../../crates/dupin/src/shaders/flow.wgsl) are good starting points.
+> The shader runs for every pixel of the panel on every frame while the panel shows, so keep loops short. The examples and the built-in [`flow.wgsl`](../../crates/dupin-shader/src/shaders/flow.wgsl) are good starting points.
 
 <details>
 <summary>Limits</summary>

@@ -182,9 +182,13 @@ times representative edits. On the 12-CPU macOS 27 Testbox, an incremental
 `clippy` rebuilds nothing either, so no feature difference between them
 forces rebuilds. A release build takes 126–129 seconds whichever crate changed,
 because fat LTO recompiles the whole program. These numbers justify no
-crate split: editing the `dupin` crate already costs the least. New crates
+crate split for build time: editing the `dupin` crate already costs the least. New crates
 should stay leaves that depend on `serde` and `libc`, as the extension crates
-do, rather than on `dupin-core`, `dupin-mac` or Rune.
+do, rather than on `dupin-core`, `dupin-mac` or Rune. The exception is code a
+second target needs: `dupin-shader` and `dupin-backdrop` depend on Rune because
+the website's [backdrop demo](#backdrop-demo) builds them for the browser, and
+must not depend on `dupin-mac`, which doesn't build there. `dupin-core` builds
+for `wasm32-unknown-unknown`, but its clocks and threads aren't the browser's.
 
 CI's `build` job builds Clippy and the tests, Hawk and the release app in one
 `nix build`. Across 59 recent successful runs, that step took 143–191 seconds
@@ -240,6 +244,10 @@ Screenshots for a PR: reference local files in the body and pass them with `gh p
 ## Documentation site
 
 dupin.app/docs is this folder, rendered when the website builds (`just website::build`): `website/src/docs/pages.ts` lists the pages it publishes, by section, and ox-content renders each one and indexes `docs/` for the site's search. A link to another published page goes to its page on the site, and a link to anything else, such as this page, a design document or `extensions/`, goes to GitHub. Add a new user-facing page to `pages.ts`; pages for people working on Dupin stay on GitHub only.
+
+## Backdrop demo
+
+The [Shaders](./features/shaders.md) page on dupin.app runs the built-in and example backdrop shaders in the browser, behind a panel the visitor types into. `crates/dupin-web` draws it with Rune's web target, over the same `dupin-shader` and `dupin-backdrop` crates the app draws its backdrop with, so a change to the shader pipeline reaches both. `just web-demo` builds it for `wasm32-unknown-unknown` with the `web` profile and writes the wasm, its bindings and the Inter faces Rune fetches into `website/public/demo`, which the site serves and git ignores; the Website workflow runs it before `website::check`. Without it the site still builds, and the page says the demo couldn't start.
 
 ## Documentation images
 

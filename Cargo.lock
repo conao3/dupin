@@ -914,6 +914,7 @@ name = "dupin"
 version = "0.0.0"
 dependencies = [
  "blake3",
+ "dupin-backdrop",
  "dupin-broker",
  "dupin-core",
  "dupin-ext-sdk",
@@ -925,6 +926,7 @@ dependencies = [
  "dupin-js-runtime",
  "dupin-mac",
  "dupin-plugin-protocol",
+ "dupin-shader",
  "dupin-spawn",
  "dupin-storage",
  "dupin-sync",
@@ -947,8 +949,16 @@ dependencies = [
  "tempfile",
  "toml",
  "toml_edit",
- "wgpu",
  "zeroize",
+]
+
+[[package]]
+name = "dupin-backdrop"
+version = "0.0.0"
+dependencies = [
+ "dupin-shader",
+ "rune",
+ "wgpu",
 ]
 
 [[package]]
@@ -1121,6 +1131,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "dupin-shader"
+version = "0.0.0"
+dependencies = [
+ "naga",
+ "rune",
+]
+
+[[package]]
 name = "dupin-spawn"
 version = "0.0.0"
 dependencies = [
@@ -1166,6 +1184,16 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "dupin-web"
+version = "0.0.0"
+dependencies = [
+ "dupin-backdrop",
+ "dupin-shader",
+ "rune",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -4815,6 +4843,7 @@ dependencies = [
  "thiserror 2.0.21",
  "wgpu-core-deps-apple",
  "wgpu-core-deps-emscripten",
+ "wgpu-core-deps-wasm",
  "wgpu-core-deps-windows-linux-android",
  "wgpu-hal",
  "wgpu-naga-bridge",
@@ -4835,6 +4864,15 @@ name = "wgpu-core-deps-emscripten"
 version = "30.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "55ccf093bd215ae9dc4f96df293e675513ac1f2569f8293a2911cc34ca3505d1"
+dependencies = [
+ "wgpu-hal",
+]
+
+[[package]]
+name = "wgpu-core-deps-wasm"
+version = "30.0.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b20f43aeb9962d05e61e3ccb717e2e27ba1b04e979d4ca7e361384f8ee03db56"
 dependencies = [
  "wgpu-hal",
 ]
