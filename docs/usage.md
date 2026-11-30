@@ -26,7 +26,7 @@ Dupin runs in the background with no Dock icon or menu bar. Press its hotkey (�
 | `~/` or `/` in the main search          | Browse the folder the path names; `name/` enters a subfolder                      |
 | ↑ ↓                                     | Move the selection                                                                |
 | Tab at the end of an unselected input   | Complete the selected keyword or enter the selected command, or browse the folder |
-| ↑ on an empty query, then ↑ ↓           | Recall searches in the current mode                                               |
+| ↑ on an empty query, then ↑ ↓           | Recall earlier searches                                                           |
 | ↩                                       | Open the app or file                                                              |
 | ⌘↩                                      | Reveal the file in Finder                                                         |
 | ⌘Y                                      | Preview the selected app or file with Quick Look                                  |
@@ -38,7 +38,7 @@ Dupin runs in the background with no Dock icon or menu bar. Press its hotkey (�
 <details>
 <summary>How search recall works</summary>
 
-Completed searches are remembered for the current Dupin process when you clear the input, hide the panel or activate a result. With an empty input, ↑ recalls the latest term in the current mode from the first row; further ↑ and ↓ walk through those terms and back to the empty input. Editing a recalled term restores normal result selection. This history holds up to 100 terms and is separate from app-ranking history.
+Completed searches are remembered for the current Dupin process when you clear the input, hide the panel or activate a result. With an empty input, ↑ recalls the latest term from the first row; further ↑ and ↓ walk through those terms and back to the empty input. In the main search that is every mode's terms, and recalling one enters its mode, so a file search you just closed comes back as a file search; in any other mode it is only that mode's terms. Editing a recalled term restores normal result selection. This history holds up to 100 terms and is separate from app-ranking history.
 
 </details>
 

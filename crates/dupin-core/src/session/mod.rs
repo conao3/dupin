@@ -188,9 +188,18 @@ struct SearchState {
     selection_held: bool,
     results: Results,
     refresh_selection: Option<(CommandId, String)>,
-    recalled: Option<usize>,
+    recalled: Option<Recall>,
     deleting: bool,
     before_deletion: Option<String>,
+}
+
+/// A term recalled with ↑: where it sits in the session's queries, and the mode recall started
+/// from, which decides the terms it walks and the mode walking back to the draft returns to.
+#[derive(Debug)]
+struct Recall {
+    index: usize,
+    from: CommandId,
+    explicit: bool,
 }
 
 /// Read access to the session's ranked history for the recent-items provider.
@@ -273,12 +282,19 @@ impl Session {
     /// Replace the command registry, returning effects if the active command disappears.
     pub fn set_commands(&mut self, commands: CommandRegistry) -> Result<Vec<Effect>, crate::CommandError> {
         commands.validate()?;
-        if commands.contains(&self.search.command)
+        let keeps = |search: &SearchState| {
+            commands.contains(&search.command)
+                && search
+                    .recalled
+                    .as_ref()
+                    .is_none_or(|recall| commands.contains(&recall.from))
+        };
+        if keeps(&self.search)
             && self.visits.iter().all(|visit| commands.contains(&visit.command))
             && self
                 .destination
                 .as_ref()
-                .is_none_or(|destination| commands.contains(&destination.original.command))
+                .is_none_or(|destination| keeps(&destination.original))
         {
             let previous = self.provider_ids();
             self.commands = commands;

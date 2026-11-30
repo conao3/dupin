@@ -1,6 +1,6 @@
 use crate::{Action, CommandId};
 
-use super::{Effect, Intent, QUERY_HISTORY_LIMIT, Results, SearchLocation, Session};
+use super::{Effect, Intent, QUERY_HISTORY_LIMIT, Recall, Results, SearchLocation, Session};
 
 impl Session {
     /// The text field's contents changed.
@@ -195,33 +195,51 @@ impl Session {
         if self.command().private_results {
             return;
         }
-        let previous = self
+        if self
             .queries
-            .iter()
-            .rev()
-            .find(|(command, _)| *command == self.search.command);
-        if previous.is_some_and(|(_, text)| *text == query) {
+            .back()
+            .is_some_and(|(command, text)| *command == self.search.command && *text == query)
+        {
             return;
         }
         self.queries.push_back((self.search.command.clone(), query));
         self.queries.retain_back(QUERY_HISTORY_LIMIT);
     }
 
+    /// Walks the completed terms: every mode's from the main search, entering each term's mode,
+    /// and only the current mode's from any other. Walking past the latest returns to the empty
+    /// draft in the mode recall started from.
     fn recall(&mut self, backwards: bool) -> Vec<Effect> {
+        let (from, from_explicit) = self.search.recalled.as_ref().map_or_else(
+            || (self.search.command.clone(), self.search.explicit),
+            |recall| (recall.from.clone(), recall.explicit),
+        );
+        let every_mode = from == *self.commands.default();
+        let recallable = |&i: &usize| {
+            let command = &self.queries[i].0;
+            (every_mode || *command == from) && self.commands.command(command).is_some()
+        };
+        let current = self.search.recalled.as_ref().map(|recall| recall.index);
         let next = if backwards {
-            let end = self.search.recalled.unwrap_or(self.queries.len());
-            (0..end).rev().find(|&i| self.queries[i].0 == self.search.command)
+            (0..current.unwrap_or(self.queries.len())).rev().find(recallable)
         } else {
-            (self.search.recalled.unwrap() + 1..self.queries.len())
-                .find(|&i| self.queries[i].0 == self.search.command)
+            (current.map_or(self.queries.len(), |i| i + 1)..self.queries.len()).find(recallable)
         };
         if backwards && next.is_none() {
             return Vec::new();
         }
-        self.search.recalled = next;
+        let (command, query) =
+            next.map_or_else(|| (from.clone(), String::new()), |i| self.queries[i].clone());
+        self.search.explicit = from_explicit || command != from;
+        self.search.command = command;
+        self.search.recalled = next.map(|index| Recall {
+            index,
+            from,
+            explicit: from_explicit,
+        });
         self.search.deleting = false;
         self.search.before_deletion = None;
-        self.search.query = next.map_or_else(String::new, |i| self.queries[i].1.clone());
+        self.search.query = query;
         let mut effects = vec![Effect::ReplaceQuery(self.search.query.clone())];
         effects.extend(self.search());
         effects

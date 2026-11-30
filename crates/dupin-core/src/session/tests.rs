@@ -1682,7 +1682,46 @@ fn dictionary_words_are_recalled_without_opening_dictionary() {
 }
 
 #[test]
-fn recall_is_separate_for_each_search_mode() {
+fn the_main_search_recalls_every_modes_terms_in_their_modes() {
+    let mut s = session();
+    complete_query(&mut s, "Safari");
+    s.reset();
+    s.intent(Intent::Space);
+    assert_eq!(s.command_id(), &files_command());
+    complete_query(&mut s, "invoice");
+    s.reset();
+
+    let effects = s.intent(Intent::Up).unwrap();
+    assert_eq!(effects[0], Effect::ReplaceQuery("invoice".into()));
+    assert_eq!(searched(&effects[1..]).0, files_command());
+    assert_eq!(s.command_id(), &files_command());
+    s.intent(Intent::Up);
+    assert_eq!((s.command_id(), s.query()), (&app_command(), "Safari"));
+    s.intent(Intent::Down);
+    assert_eq!((s.command_id(), s.query()), (&files_command(), "invoice"));
+    let effects = s.intent(Intent::Down).unwrap();
+    assert_eq!(effects[0], Effect::ReplaceQuery(String::new()));
+    assert_eq!((s.command_id(), s.query()), (&app_command(), ""));
+    assert!(s.search.recalled.is_none());
+}
+
+#[test]
+fn a_term_repeated_after_another_modes_is_recalled_first() {
+    let mut s = session();
+    s.intent(Intent::Space);
+    complete_query(&mut s, "invoice");
+    s.reset();
+    complete_query(&mut s, "Safari");
+    s.reset();
+    s.intent(Intent::Space);
+    complete_query(&mut s, "invoice");
+    s.reset();
+    s.intent(Intent::Up);
+    assert_eq!((s.command_id(), s.query()), (&files_command(), "invoice"));
+}
+
+#[test]
+fn other_modes_recall_only_their_own_terms() {
     let mut s = session();
     complete_query(&mut s, "Safari");
     s.reset();
@@ -1690,12 +1729,33 @@ fn recall_is_separate_for_each_search_mode() {
     assert_eq!(s.intent(Intent::Up), Some(vec![]));
     complete_query(&mut s, "word");
     s.reset();
-    s.intent(Intent::Up);
-    assert_eq!(s.query(), "Safari");
+    complete_query(&mut s, "Notes");
     s.reset();
     s.set_query("d ");
     s.intent(Intent::Up);
     assert_eq!(s.query(), "word");
+    assert_eq!(s.intent(Intent::Up), Some(vec![]));
+    assert_eq!(s.query(), "word");
+}
+
+#[test]
+fn recall_skips_terms_of_modes_no_longer_registered() {
+    let mut s = session();
+    complete_query(&mut s, "Safari");
+    s.reset();
+    s.set_query("d ");
+    complete_query(&mut s, "word");
+    let mut registry = CommandRegistry::new(app_command(), None);
+    registry
+        .register(CommandSpec::new(
+            app_command(),
+            10,
+            QueryPresentation::new("Search"),
+        ))
+        .unwrap();
+    s.set_commands(registry).unwrap();
+    s.intent(Intent::Up);
+    assert_eq!((s.command_id(), s.query()), (&app_command(), "Safari"));
 }
 
 #[test]
@@ -1809,10 +1869,10 @@ fn consuming_a_keyword_does_not_add_it_to_query_history() {
 #[test]
 fn switching_modes_starts_recall_from_that_modes_latest_term() {
     let mut s = session();
-    complete_query(&mut s, "d");
-    s.reset();
     s.set_query("d ");
     complete_query(&mut s, "word");
+    s.reset();
+    complete_query(&mut s, "d");
     s.reset();
     s.intent(Intent::Up);
     assert_eq!(s.query(), "d");
