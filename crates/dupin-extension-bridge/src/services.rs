@@ -538,8 +538,7 @@ pub(crate) mod fixture {
     #[derive(Default)]
     pub(crate) struct Clipboard {
         pub(crate) text: Mutex<Option<String>>,
-        #[allow(clippy::type_complexity)]
-        watchers: Mutex<Vec<(u64, Arc<dyn Fn(Value) + Send + Sync>)>>,
+        watchers: Mutex<Vec<(u64, crate::watch::Deliver)>>,
         next: AtomicUsize,
     }
 

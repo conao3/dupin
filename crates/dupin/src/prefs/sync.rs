@@ -70,9 +70,9 @@ fn ago(at_ms: u64) -> String {
     match minutes {
         0 => "just now".into(),
         1 => "a minute ago".into(),
-        2..=59 => format!("{minutes} minutes ago"),
-        60..=119 => "an hour ago".into(),
-        120..=2879 => format!("{} hours ago", minutes / 60),
+        2..60 => format!("{minutes} minutes ago"),
+        60..120 => "an hour ago".into(),
+        120..2880 => format!("{} hours ago", minutes / 60),
         _ => format!("{} days ago", minutes / 1440),
     }
 }

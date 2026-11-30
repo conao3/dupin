@@ -20,10 +20,10 @@ const DAY: u64 = 24 * 60 * 60;
 /// How much a visit or a pick counts by its age, as Firefox's frecency buckets do.
 fn weight(age_secs: u64) -> f64 {
     match age_secs / DAY {
-        0..=3 => 100.0,
-        4..=13 => 70.0,
-        14..=30 => 50.0,
-        31..=89 => 30.0,
+        0..4 => 100.0,
+        4..14 => 70.0,
+        14..31 => 50.0,
+        31..90 => 30.0,
         _ => 10.0,
     }
 }

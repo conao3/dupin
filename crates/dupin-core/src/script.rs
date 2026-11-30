@@ -221,7 +221,7 @@ pub fn split_args(input: &str) -> Result<Vec<String>, String> {
         match (quote, ch) {
             (Some('\''), '\'') | (Some('"'), '"') => quote = None,
             (Some('\''), _) => word.push(ch),
-            (Some('"'), '\\') if matches!(chars.peek(), Some('"' | '\\')) => word.push(chars.next().unwrap()),
+            (Some('"'), '\\') => word.push(chars.next_if(|&c| matches!(c, '"' | '\\')).unwrap_or('\\')),
             (Some('"'), _) => word.push(ch),
             (None, '\'' | '"') => {
                 quote = Some(ch);
@@ -272,7 +272,7 @@ pub struct OutputLine {
 }
 
 // The shared string allocates its reference counts even for an empty line.
-const OUTPUT_LINE_OVERHEAD: usize = std::mem::size_of::<OutputLine>() + 2 * std::mem::size_of::<usize>();
+const OUTPUT_LINE_OVERHEAD: usize = size_of::<OutputLine>() + 2 * size_of::<usize>();
 
 #[derive(Clone, Debug, Default)]
 pub struct OutputBuffer {
@@ -447,7 +447,8 @@ mod tests {
     #[test]
     fn arguments_are_literal_and_quoted_empty_values_are_retained() {
         assert_eq!(
-            split_args(r#"one 'two words' "three words" '' four\ five $HOME * ~ "a\"b" "c\\d""#).unwrap(),
+            split_args(r#"one 'two words' "three words" '' four\ five $HOME * ~ "a\"b" "c\\d" "e\f""#)
+                .unwrap(),
             [
                 "one",
                 "two words",
@@ -458,7 +459,8 @@ mod tests {
                 "*",
                 "~",
                 "a\"b",
-                "c\\d"
+                "c\\d",
+                "e\\f"
             ]
         );
         for input in ["'unfinished", "\"unfinished", "trailing\\"] {

@@ -255,7 +255,7 @@ fn event_status(target: &str, status: i32) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::Descriptor;
-    use std::mem::{align_of, offset_of, size_of};
+    use std::mem::offset_of;
 
     #[test]
     fn descriptor_matches_the_macos_sdk_layout() {
