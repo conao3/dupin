@@ -640,7 +640,7 @@ fn output(command: &mut Command) -> Result<String, String> {
         .output()
         .map_err(|e| format!("couldn't run {program}: {e}"))?;
     if out.status.success() {
-        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+        Ok(String::from_utf8_lossy_owned(out.stdout))
     } else {
         Err(format!(
             "{program} failed: {}",

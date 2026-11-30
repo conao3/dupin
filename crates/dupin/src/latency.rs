@@ -56,8 +56,8 @@ fn open() -> Option<Probe> {
         return None;
     }
     let path = std::env::var_os("DUPIN_LATENCY")?;
-    let file = File::create(&path)
-        .unwrap_or_else(|error| panic!("DUPIN_LATENCY {}: {error}", path.to_string_lossy()));
+    let file =
+        File::create(&path).unwrap_or_else(|error| panic!("DUPIN_LATENCY {}: {error}", path.display()));
     Some(Probe {
         out: BufWriter::new(file),
         sample: None,

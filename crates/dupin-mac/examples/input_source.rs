@@ -22,7 +22,7 @@ fn current() -> String {
         .args(["read", "com.apple.HIToolbox", "AppleSelectedInputSources"])
         .output()
         .map(|o| {
-            let text = String::from_utf8_lossy(&o.stdout).into_owned();
+            let text = String::from_utf8_lossy_owned(o.stdout);
             text.lines()
                 .filter(|l| l.contains("Input Mode") || l.contains("KeyboardLayout Name"))
                 .map(str::trim)

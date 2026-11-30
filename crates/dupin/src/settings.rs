@@ -126,10 +126,7 @@ pub fn check(source: &str) -> Result<Config, String> {
 
 /// The one-based line and character column of byte `offset` in `source`.
 fn location(source: &str, offset: usize) -> (usize, usize) {
-    let mut start = offset.min(source.len());
-    while !source.is_char_boundary(start) {
-        start -= 1;
-    }
+    let start = source.floor_char_boundary(offset);
     let prefix = &source[..start];
     let line = prefix.bytes().filter(|byte| *byte == b'\n').count() + 1;
     let column = prefix
@@ -156,10 +153,7 @@ fn write(path: &Path, toml: &str) -> std::io::Result<()> {
         .ok_or_else(|| std::io::Error::other("no parent directory"))?;
     std::fs::create_dir_all(dir)?;
     let mut staged = tempfile::Builder::new()
-        .prefix(&format!(
-            ".{}.",
-            target.file_name().unwrap_or_default().to_string_lossy()
-        ))
+        .prefix(&format!(".{}.", target.file_name().unwrap_or_default().display()))
         .suffix(".tmp")
         .tempfile_in(dir)?;
     match std::fs::symlink_metadata(&target) {

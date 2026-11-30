@@ -261,7 +261,7 @@ fn run(command: &mut Command) -> std::io::Result<Option<String>> {
         }
         std::thread::sleep(Duration::from_millis(20));
     };
-    let stderr = String::from_utf8_lossy(&reader.join().unwrap_or_default()).into_owned();
+    let stderr = String::from_utf8_lossy_owned(reader.join().unwrap_or_default());
     match status {
         Some(status) if status.success() => Ok(None),
         Some(_) => Ok(Some(summarize(&stderr))),
@@ -286,11 +286,7 @@ pub(crate) fn summarize(stderr: &str) -> String {
     if text.len() <= MAX_REPORTED_ERROR_BYTES {
         return text.into();
     }
-    let mut end = MAX_REPORTED_ERROR_BYTES;
-    while !text.is_char_boundary(end) {
-        end -= 1;
-    }
-    format!("{}…", &text[..end])
+    format!("{}…", &text[..text.floor_char_boundary(MAX_REPORTED_ERROR_BYTES)])
 }
 
 /// The module and the Node built-in it imports, from the report [`CONFIG`] writes.

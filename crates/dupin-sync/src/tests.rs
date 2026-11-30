@@ -945,8 +945,8 @@ fn random_interleavings_converge_on_the_last_write() {
                 6 => {
                     let dirs = files_under(&world.folder.join("ns"));
                     if let Some(file) = dirs.first() {
-                        let copy = file
-                            .with_file_name(format!("{} 2.rec", file.file_stem().unwrap().to_string_lossy()));
+                        let copy =
+                            file.with_file_name(format!("{} 2.rec", file.file_stem().unwrap().display()));
                         let _ = std::fs::copy(file, copy);
                     }
                 }

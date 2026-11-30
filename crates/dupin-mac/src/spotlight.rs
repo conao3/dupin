@@ -157,7 +157,7 @@ fn indexing_off(volume: &Path) -> bool {
         .arg(volume)
         .output()
         .is_ok_and(|output| {
-            let mut status = String::from_utf8_lossy(&output.stdout).into_owned();
+            let mut status = String::from_utf8_lossy_owned(output.stdout);
             status.push_str(&String::from_utf8_lossy(&output.stderr));
             reports_indexing_off(&status)
         })

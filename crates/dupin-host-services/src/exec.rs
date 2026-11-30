@@ -664,8 +664,8 @@ pub fn run(
         captured.stdout.truncate(limit);
         captured.stderr.truncate(limit);
         Output {
-            stdout: String::from_utf8_lossy(&captured.stdout).into_owned(),
-            stderr: String::from_utf8_lossy(&captured.stderr).into_owned(),
+            stdout: String::from_utf8_lossy_owned(captured.stdout),
+            stderr: String::from_utf8_lossy_owned(captured.stderr),
             truncated,
         }
     });

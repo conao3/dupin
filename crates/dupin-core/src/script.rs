@@ -294,10 +294,9 @@ impl OutputBuffer {
             self.stderr_tail.push_str(&text);
             self.stderr_tail.push('\n');
             if self.stderr_tail.len() > MAX_STDERR_BYTES {
-                let mut boundary = self.stderr_tail.len() - MAX_STDERR_BYTES;
-                while !self.stderr_tail.is_char_boundary(boundary) {
-                    boundary += 1;
-                }
+                let boundary = self
+                    .stderr_tail
+                    .ceil_char_boundary(self.stderr_tail.len() - MAX_STDERR_BYTES);
                 self.stderr_tail.drain(..boundary);
             }
         }
@@ -330,10 +329,7 @@ impl OutputBuffer {
 fn truncate_line(text: &mut String) {
     if text.len() > MAX_LINE_BYTES {
         let marker = "… [line truncated]";
-        let mut boundary = MAX_LINE_BYTES - marker.len();
-        while !text.is_char_boundary(boundary) {
-            boundary -= 1;
-        }
+        let boundary = text.floor_char_boundary(MAX_LINE_BYTES - marker.len());
         text.truncate(boundary);
         text.push_str(marker);
     }

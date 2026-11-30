@@ -59,7 +59,7 @@ pub(super) fn header(s: &Ui, t: &ResolvedTheme, accent: Color) -> El {
             dupin_core::item::Transfer::Copy => "Copy to",
         };
         let name = picker.path().file_name().unwrap_or(picker.path().as_os_str());
-        format!("{operation} · {}", name.to_string_lossy())
+        format!("{operation} · {}", name.display())
     });
     let folder = s
         .session

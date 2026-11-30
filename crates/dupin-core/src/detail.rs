@@ -169,10 +169,7 @@ impl Inline {
 
 impl Document {
     fn parse(markdown: &str) -> Self {
-        let mut end = markdown.len().min(MAX_MARKDOWN_BYTES);
-        while !markdown.is_char_boundary(end) {
-            end -= 1;
-        }
+        let end = markdown.floor_char_boundary(MAX_MARKDOWN_BYTES);
         let mut builder = Builder {
             truncated: end < markdown.len(),
             ..Builder::default()

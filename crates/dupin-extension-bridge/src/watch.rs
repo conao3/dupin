@@ -231,10 +231,7 @@ fn bounded(mut event: Value) -> Value {
         .and_then(|text| text.as_str().map(str::to_owned))
         && text.len() > MAX_EVENT_TEXT_BYTES
     {
-        let mut end = MAX_EVENT_TEXT_BYTES;
-        while !text.is_char_boundary(end) {
-            end -= 1;
-        }
+        let end = text.floor_char_boundary(MAX_EVENT_TEXT_BYTES);
         event["text"] = text[..end].into();
         event["truncated"] = true.into();
     }

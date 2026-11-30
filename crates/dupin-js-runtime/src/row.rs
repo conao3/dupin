@@ -715,8 +715,7 @@ pub fn is_dictionary_url(url: &str) -> bool {
 }
 
 fn is_calendar_link(url: &str) -> bool {
-    url.strip_prefix(CALENDAR_LINK)
-        .and_then(|rest| rest.strip_suffix(CALENDAR_LINK_QUERY))
+    url.strip_circumfix(CALENDAR_LINK, CALENDAR_LINK_QUERY)
         .is_some_and(|event| {
             !event.is_empty()
                 && event

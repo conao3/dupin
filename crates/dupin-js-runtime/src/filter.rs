@@ -52,13 +52,7 @@ impl FilterInput {
             .into_iter()
             .take(MAX_CANDIDATES)
             .map(|mut title| {
-                if title.len() > MAX_TITLE_BYTES {
-                    let mut end = MAX_TITLE_BYTES;
-                    while !title.is_char_boundary(end) {
-                        end -= 1;
-                    }
-                    title.truncate(end);
-                }
+                title.truncate(title.floor_char_boundary(MAX_TITLE_BYTES));
                 title
             })
             .collect();

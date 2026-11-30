@@ -181,11 +181,7 @@ impl fmt::Display for Url {
 }
 
 fn truncate(text: &str) -> &str {
-    let mut end = text.len().min(200);
-    while !text.is_char_boundary(end) {
-        end -= 1;
-    }
-    &text[..end]
+    &text[..text.floor_char_boundary(200)]
 }
 
 fn split_port(authority: &str) -> Result<(&str, Option<&str>), String> {
@@ -207,7 +203,7 @@ fn split_port(authority: &str) -> Result<(&str, Option<&str>), String> {
 }
 
 fn parse_host(host: &str) -> Result<Host, String> {
-    if let Some(inner) = host.strip_prefix('[').and_then(|h| h.strip_suffix(']')) {
+    if let Some(inner) = host.strip_circumfix('[', ']') {
         return inner
             .parse::<Ipv6Addr>()
             .map(|ip| Host::Ip(IpAddr::V6(ip)))

@@ -318,7 +318,7 @@ fn read_at_most(path: &Path) -> std::io::Result<String> {
     )?;
     if bytes.len() > MAX_LEN {
         // Cut at the limit, possibly inside a character; `compile` refuses it for its length.
-        return Ok(String::from_utf8_lossy(&bytes).into_owned());
+        return Ok(String::from_utf8_lossy_owned(bytes));
     }
     String::from_utf8(bytes).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
 }
