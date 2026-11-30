@@ -421,6 +421,8 @@ pub fn id_name<const N: usize>(name: &str, suffix: &str) -> Option<[u8; N]> {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::*;
 
     #[test]
@@ -433,10 +435,7 @@ mod tests {
         let dir = Dir::open_root(root.path()).unwrap();
         assert!(dir.open_dir("linked-dir").unwrap().is_none());
         assert!(dir.create_dir("linked-dir").is_err());
-        assert!(matches!(
-            dir.read("linked-file", 1 << 20).unwrap(),
-            Contents::Unavailable
-        ));
+        assert_matches!(dir.read("linked-file", 1 << 20).unwrap(), Contents::Unavailable);
         let staging = dir.create_dir("tmp").unwrap();
         dir.write_atomic("linked-file", b"new", &staging).unwrap();
         assert_eq!(std::fs::read(outside.path().join("secret")).unwrap(), b"outside");
@@ -465,9 +464,9 @@ mod tests {
             dir.create_new("a", b"second", &staging).unwrap_err().kind(),
             io::ErrorKind::AlreadyExists
         );
-        assert!(matches!(dir.read("a", 100).unwrap(), Contents::Bytes(b) if b == b"first"));
-        assert!(matches!(dir.read("a", 3).unwrap(), Contents::Unavailable));
-        assert!(matches!(dir.read("b", 3).unwrap(), Contents::Missing));
+        assert_matches!(dir.read("a", 100).unwrap(), Contents::Bytes(b) if b == b"first");
+        assert_matches!(dir.read("a", 3).unwrap(), Contents::Unavailable);
+        assert_matches!(dir.read("b", 3).unwrap(), Contents::Missing);
         assert!(staging.entries().unwrap().is_empty());
         assert!(dir.read("../x", 3).is_err());
     }

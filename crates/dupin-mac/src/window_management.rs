@@ -304,6 +304,8 @@ fn is_settable(window: &CFType, attribute: &CFString) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use dupin_host_services::windows::Windows as _;
 
     use super::*;
@@ -391,9 +393,9 @@ mod tests {
         let windows = Windows(Default::default());
         assert_eq!(windows.displays(), Ok(Vec::new()));
         assert_eq!(windows.focused(), Ok(None));
-        assert!(matches!(
+        assert_matches!(
             windows.set_frame(Frame::new(0.0, 0.0, 100.0, 100.0)),
             Err(ServiceError::Failed(_))
-        ));
+        );
     }
 }

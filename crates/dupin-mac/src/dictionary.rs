@@ -98,6 +98,8 @@ fn full_range(text: &CFString) -> CFRange {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::*;
 
     #[test]
@@ -126,10 +128,10 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
-        assert!(matches!(
+        assert_matches!(
             service.lookup(&Lookup::new("run", Some(vec!["Oxford".into()])).unwrap()),
             Err(ServiceError::Unsupported(_))
-        ));
+        );
     }
 
     #[test]

@@ -418,6 +418,7 @@ pub(crate) fn searches(
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
     use std::path::Path;
 
     use super::*;
@@ -578,7 +579,7 @@ mod tests {
         assert_eq!(url(&item), "https://www.google.com/search?q=rust%20lifetimes");
         assert!(!item.record_usage);
         assert_eq!((item.primary.as_deref(), item.score), (Some("open"), None));
-        assert!(matches!(&item.view, View::Text { subtitle, .. } if subtitle == "g"));
+        assert_matches!(&item.view, View::Text { subtitle, .. } if subtitle == "g");
         assert_eq!(
             url(&collect(&web, "g 日本語 +&/#?", 5)[0]),
             "https://www.google.com/search?q=%E6%97%A5%E6%9C%AC%E8%AA%9E%20%2B%26%2F%23%3F"

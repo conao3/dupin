@@ -1,3 +1,5 @@
+use std::assert_matches;
+
 use super::*;
 
 #[test]
@@ -228,13 +230,13 @@ fn an_exec_profile_may_ask_for_the_ssh_agent() {
 fn a_profile_bounds_only_output_it_reads_and_at_most_1_mib() {
     let parsed =
         caps(json!({ "exec": { "ps": { "args": ["-ax"], "output": true, "outputBytes": 1_048_576 } } }));
-    assert!(matches!(
+    assert_matches!(
         parsed.get(&key("exec:ps")),
         Some(Scope::Exec {
             output_bytes: Some(1_048_576),
             ..
         })
-    ));
+    );
     assert_eq!(
         problem(json!({ "exec": { "run": { "args": [], "outputBytes": 10 } } })),
         ("invalid-value", "capabilities.exec.run.outputBytes".into())
@@ -546,7 +548,7 @@ fn a_scope_may_name_its_folder_or_program() {
     );
     assert_eq!(files.to_string(), "list the folder ~/src");
     let exec = parsed.get(&key("exec:status")).unwrap();
-    assert!(matches!(exec, Scope::Exec { background: true, .. }));
+    assert_matches!(exec, Scope::Exec { background: true, .. });
     assert_eq!(
         exec.to_string(),
         "run /usr/bin/git with \"-C\" \"{path}\" \"status\" and read its output, even while you type and without an action you chose"

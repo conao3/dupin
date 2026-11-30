@@ -1,3 +1,5 @@
+use std::assert_matches;
+
 use super::*;
 
 fn entry(headword: &str, dictionary: &str) -> Entry {
@@ -99,11 +101,9 @@ fn invalid_lookups_are_refused_before_the_backend() {
         ("run", Some(vec!["d".into(); MAX_DICTIONARIES + 1])),
         ("run", Some(vec!["d".repeat(MAX_DICTIONARY_NAME_BYTES + 1)])),
     ] {
-        assert!(
-            matches!(
-                Lookup::new(term, dictionaries.clone()),
-                Err(ServiceError::Invalid(_))
-            ),
+        assert_matches!(
+            Lookup::new(term, dictionaries.clone()),
+            Err(ServiceError::Invalid(_)),
             "{term:?} {dictionaries:?}"
         );
     }

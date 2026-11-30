@@ -639,6 +639,8 @@ fn action_bytes(action: &Action) -> usize {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::*;
     use crate::{Payload, View};
 
@@ -1065,11 +1067,9 @@ mod tests {
                 rows: 10,
                 bytes: text.len(),
             };
-            assert!(
-                matches!(
-                    Catalogue::default().apply(Change::Reset(vec![with(action.clone())]), tight),
-                    Err(ChangeError::TooManyBytes { .. })
-                ),
+            assert_matches!(
+                Catalogue::default().apply(Change::Reset(vec![with(action.clone())]), tight),
+                Err(ChangeError::TooManyBytes { .. }),
                 "{action:?}"
             );
         }

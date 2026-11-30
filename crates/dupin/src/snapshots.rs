@@ -817,6 +817,8 @@ fn write_requests(
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::*;
 
     fn saved(id: &str, saved_at: u64) -> Snapshot {
@@ -993,8 +995,9 @@ mod tests {
         };
         let (call, reply) = open();
         s.control(call);
-        assert!(
-            matches!(reply.try_recv(), Err(std::sync::mpsc::TryRecvError::Empty)),
+        assert_matches!(
+            reply.try_recv(),
+            Err(std::sync::mpsc::TryRecvError::Empty),
             "opening replies only after the panel's final Busy check"
         );
         assert_eq!(s.selected.as_deref(), Some("other"));
@@ -1106,10 +1109,7 @@ mod tests {
         write_requests(&failing, rx, |store, result| {
             outcomes.push((store.list().len(), store.problem().is_some(), result));
         });
-        assert!(matches!(
-            outcomes.as_slice(),
-            [(0, true, None), (0, true, Some(Err(_)))]
-        ));
+        assert_matches!(outcomes.as_slice(), [(0, true, None), (0, true, Some(Err(_)))]);
         assert_eq!(running.load(std::sync::atomic::Ordering::Acquire), 0);
         let reopened = Store::open(storage(Box::new(dupin_storage::MemoryKey::new(key))));
         assert_eq!(reopened.list(), kept.as_slice());

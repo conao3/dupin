@@ -142,6 +142,8 @@ impl Folder {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::*;
 
     #[test]
@@ -156,18 +158,18 @@ mod tests {
             (data.join("storage/sync"), Refusal::InsideDataDirectory),
             (home.path().to_owned(), Refusal::ContainsDataDirectory),
         ] {
-            assert!(
-                matches!(Folder::open(&inside, &data, options), Err(Error::Refused(r)) if r == why),
+            assert_matches!(
+                Folder::open(&inside, &data, options), Err(Error::Refused(r)) if r == why,
                 "{}",
                 inside.display()
             );
         }
         let link = home.path().join("sneaky");
         std::os::unix::fs::symlink(data.join("storage"), &link).unwrap();
-        assert!(matches!(
+        assert_matches!(
             Folder::open(&link, &data, options),
             Err(Error::Refused(Refusal::InsideDataDirectory))
-        ));
+        );
         assert!(Folder::open(Path::new("relative"), &data, options).is_err());
         let file = home.path().join("file");
         std::fs::write(&file, b"").unwrap();

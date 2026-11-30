@@ -522,6 +522,7 @@ mod action_screen_tests {
     use dupin_core::{
         Action, CommandId, CommandRegistry, CommandSpec, Delivery, Effect, History, Item, QueryPresentation,
     };
+    use std::assert_matches;
     use std::path::PathBuf;
 
     #[test]
@@ -573,7 +574,7 @@ mod action_screen_tests {
         ] {
             screen.stage = stage;
             assert_eq!(screen.key(&Key::Left, false), ActionKey::Stay);
-            assert!(matches!(screen.stage, ActionStage::List));
+            assert_matches!(screen.stage, ActionStage::List);
             assert_eq!(screen.selected, 1);
         }
         screen.stage = ActionStage::Applications {
@@ -588,8 +589,8 @@ mod action_screen_tests {
         assert!(screen.accept_applications(&key, 8, Ok(vec![])));
         assert_eq!(screen.key(&Key::Enter, false), ActionKey::Stay);
         assert!(screen.accept_applications(&key, 8, Err("Lookup failed".into())));
-        assert!(
-            matches!(&screen.stage, ActionStage::Applications { state: ApplicationState::Failed(error), .. } if error == "Lookup failed")
+        assert_matches!(
+            &screen.stage, ActionStage::Applications { state: ApplicationState::Failed(error), .. } if error == "Lookup failed"
         );
     }
 
@@ -782,7 +783,7 @@ mod action_screen_tests {
         screen.key(&Key::Down, false);
         assert_eq!(screen.key(&Key::Enter, false), ActionKey::Receive(1));
         assert_eq!(screen.key(&Key::Escape, false), ActionKey::Stay);
-        assert!(matches!(screen.stage, ActionStage::List));
+        assert_matches!(screen.stage, ActionStage::List);
         assert_eq!(screen.key(&Key::Enter, false), ActionKey::SendTo);
     }
 

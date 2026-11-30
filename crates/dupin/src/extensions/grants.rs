@@ -211,6 +211,8 @@ fn records(store: &Store) -> Result<Vec<Value>, String> {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::*;
     use dupin_extension_bridge::{Capabilities, Revision, Services};
     use dupin_storage::{DataKey, MemoryKey};
@@ -407,11 +409,8 @@ mod tests {
             )])
             .unwrap();
         let mut second = Grants::new(storage(root.path(), &key));
-        assert!(matches!(second.local(), Err(Error::Busy)));
-        assert!(matches!(
-            second.forget(&PackageId::new("notes").unwrap()),
-            Err(Error::Busy)
-        ));
+        assert_matches!(second.local(), Err(Error::Busy));
+        assert_matches!(second.forget(&PackageId::new("notes").unwrap()), Err(Error::Busy));
         drop(owner);
         assert_eq!(
             second.local().unwrap(),

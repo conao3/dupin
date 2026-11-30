@@ -651,6 +651,8 @@ fn output(command: &mut Command) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::*;
 
     #[test]
@@ -828,7 +830,7 @@ mod tests {
 
         assert!(updater.install_staged().is_err());
         assert!(!updater.shared.lock().applied);
-        assert!(matches!(updater.status(), Status::Failed(_)));
+        assert_matches!(updater.status(), Status::Failed(_));
         assert_eq!(marker(&installed), "old");
         std::fs::remove_dir_all(root).unwrap();
     }

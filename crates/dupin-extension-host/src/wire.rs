@@ -340,6 +340,8 @@ pub fn read<T: for<'de> Deserialize<'de>>(reader: &mut impl Read) -> io::Result<
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::*;
 
     #[test]
@@ -375,10 +377,10 @@ mod tests {
                 ("lib.js".to_owned(), &b"de"[..])
             ]
         );
-        assert!(matches!(
+        assert_matches!(
             read::<ToHelper>(&mut reader).unwrap().unwrap().0,
             ToHelper::Cancel { id: 2 }
-        ));
+        );
         assert!(read::<ToHelper>(&mut reader).unwrap().is_none());
 
         let mut huge = Vec::new();
@@ -462,13 +464,13 @@ mod tests {
         write(&mut bytes, &message, &[]).unwrap();
         assert!(bytes.len() > 6 * MAX_PAGE_BYTES, "{}", bytes.len());
         let (read, _) = read::<FromHelper>(&mut &bytes[..]).unwrap().unwrap();
-        assert!(matches!(
+        assert_matches!(
             read,
             FromHelper::Done {
                 answer: Answer::Catalogue { .. },
                 ..
             }
-        ));
+        );
     }
 
     /// One of each message as its JSON reads, so a change of shape can't land without

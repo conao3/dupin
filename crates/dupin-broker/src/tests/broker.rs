@@ -1,3 +1,4 @@
+use std::assert_matches;
 use std::path::PathBuf;
 
 use super::*;
@@ -104,12 +105,12 @@ fn a_granted_scope_allows_only_what_it_declares() {
     let granted = permit(check(&broker, &package, &get(API), Trigger::Query));
     assert!(broker.validate(&granted));
     assert_eq!(granted.package(), &package);
-    assert!(matches!(granted.scope(), Scope::Http { .. }));
+    assert_matches!(granted.scope(), Scope::Http { .. });
     let upper = get("HTTPS://API.GITHUB.COM:443/x");
-    assert!(matches!(
+    assert_matches!(
         check(&broker, &package, &upper, Trigger::Query),
         Decision::Allow(_)
-    ));
+    );
     assert_eq!(
         denial(check(
             &broker,
@@ -128,7 +129,7 @@ fn a_granted_scope_allows_only_what_it_declares() {
         )),
         Denial::Undeclared(key("http:https://api.github.com:8443"))
     );
-    assert!(matches!(
+    assert_matches!(
         denial(check(
             &broker,
             &package,
@@ -136,15 +137,15 @@ fn a_granted_scope_allows_only_what_it_declares() {
             Trigger::Query
         )),
         Denial::Invalid(_)
-    ));
+    );
     let delete = Request::Http {
         url: API.into(),
         method: Method::Delete,
     };
-    assert!(matches!(
+    assert_matches!(
         denial(check(&broker, &package, &delete, Trigger::Activation)),
         Denial::OutOfScope { .. }
-    ));
+    );
 }
 
 #[test]
@@ -186,31 +187,29 @@ fn mutations_and_programs_need_a_user_activation() {
                 "{request:?}"
             );
         }
-        assert!(
-            matches!(
-                check(&broker, &package, &request, Trigger::Activation),
-                Decision::Allow(_)
-            ),
+        assert_matches!(
+            check(&broker, &package, &request, Trigger::Activation),
+            Decision::Allow(_),
             "{request:?}"
         );
     }
     let watch = Request::Clipboard(ClipboardAccess::Watch);
-    assert!(matches!(
+    assert_matches!(
         check(&broker, &package, &watch, Trigger::Background),
         Decision::Allow(_)
-    ));
-    assert!(matches!(
+    );
+    assert_matches!(
         check(&broker, &package, &get(API), Trigger::Background),
         Decision::Allow(_)
-    ));
+    );
     let output = Request::Script {
         name: name("open-in-zed"),
         output: true,
     };
-    assert!(matches!(
+    assert_matches!(
         denial(check(&broker, &package, &output, Trigger::Activation)),
         Denial::OutOfScope { .. }
-    ));
+    );
 }
 
 #[test]
@@ -242,25 +241,23 @@ fn files_scopes_are_bound_to_the_picked_root_and_stay_inside_it() {
         Trigger::Query,
     ));
     assert_eq!(granted.binding(), Some(std::path::Path::new("/Users/me/Notes")));
-    assert!(matches!(
+    assert_matches!(
         check(&broker, &package, &read("", FilesAccess::Read), Trigger::Query),
         Decision::Allow(_)
-    ));
+    );
     for escape in ["../secret", "/etc/passwd", "a/../../b"] {
-        assert!(
-            matches!(
-                denial(check(
-                    &broker,
-                    &package,
-                    &read(escape, FilesAccess::Read),
-                    Trigger::Query
-                )),
-                Denial::Invalid(_)
-            ),
+        assert_matches!(
+            denial(check(
+                &broker,
+                &package,
+                &read(escape, FilesAccess::Read),
+                Trigger::Query
+            )),
+            Denial::Invalid(_),
             "{escape}"
         );
     }
-    assert!(matches!(
+    assert_matches!(
         denial(check(
             &broker,
             &package,
@@ -268,7 +265,7 @@ fn files_scopes_are_bound_to_the_picked_root_and_stay_inside_it() {
             Trigger::Query
         )),
         Denial::OutOfScope { .. }
-    ));
+    );
     assert_eq!(
         broker.approve(&package, &scope, Some("/Users/me/Other".into())),
         Ok(())
@@ -302,10 +299,10 @@ fn files_scopes_are_bound_to_the_picked_root_and_stay_inside_it() {
 fn storage_needs_its_grant_and_no_activation() {
     let (mut broker, package) = enabled(caps(json!({ "storage": { "quotaBytes": 100 } })));
     let storage = |op| Request::Storage { op };
-    assert!(matches!(
+    assert_matches!(
         check(&broker, &package, &storage(StorageOp::Write), Trigger::Query),
         Decision::NeedsConsent(_)
-    ));
+    );
     assert_eq!(
         broker.approve(&package, &ScopeKey::Storage, Some("/x".into())),
         Err(BrokerError::UnexpectedBinding(ScopeKey::Storage))
@@ -339,14 +336,14 @@ fn calendar_reads_stay_within_their_window_and_need_os_access() {
         past_days,
         future_days,
     };
-    assert!(matches!(
+    assert_matches!(
         denial(check(&broker, &package, &read(2, 30), Trigger::Query)),
         Denial::OutOfScope { .. }
-    ));
-    assert!(matches!(
+    );
+    assert_matches!(
         denial(check(&broker, &package, &read(0, 31), Trigger::Query)),
         Denial::OutOfScope { .. }
-    ));
+    );
     assert_eq!(
         consent_needed(check(&broker, &package, &read(0, 7), Trigger::Query)).reason,
         ConsentReason::NotGranted
@@ -399,10 +396,7 @@ fn shared_os_access_never_grants_another_package() {
         past_days: 0,
         future_days: 1,
     };
-    assert!(matches!(
-        check(&broker, &first, &read, Trigger::Query),
-        Decision::Allow(_)
-    ));
+    assert_matches!(check(&broker, &first, &read, Trigger::Query), Decision::Allow(_));
     assert_eq!(
         consent_needed(check(&broker, &second, &read, Trigger::Query)).reason,
         ConsentReason::NotGranted
@@ -460,10 +454,10 @@ fn disabling_drops_work_and_reenabling_does_not_revive_it() {
     assert!(!broker.validate(&in_flight));
     broker.set_enabled(&package, true).unwrap();
     assert!(!broker.validate(&in_flight));
-    assert!(matches!(
+    assert_matches!(
         check(&broker, &package, &get(API), Trigger::Query),
         Decision::Allow(_)
-    ));
+    );
 }
 
 #[test]
@@ -508,11 +502,11 @@ fn a_new_revision_keeps_covered_grants_asks_again_for_wider_ones_and_drops_remov
     );
     let new = |request: &Request| broker.check(&package, &rev(R2), request, Trigger::Activation);
     assert_eq!(consent_needed(new(&get(API))).reason, ConsentReason::Changed);
-    assert!(matches!(new(&get("https://example.com/")), Decision::Allow(_)));
-    assert!(matches!(
+    assert_matches!(new(&get("https://example.com/")), Decision::Allow(_));
+    assert_matches!(
         denial(new(&post("https://example.com/"))),
         Denial::OutOfScope { .. }
-    ));
+    );
     assert_eq!(
         consent_needed(new(&Request::CalendarRead {
             past_days: 0,
@@ -696,10 +690,10 @@ fn bundled_packages_start_on_with_extension_scopes_granted_but_os_access_still_a
             ("calendar".into(), bundled.clone()),
         ]
     );
-    assert!(matches!(
+    assert_matches!(
         check(&broker, &package, &get(API), Trigger::Query),
         Decision::Allow(_)
-    ));
+    );
     let read = Request::CalendarRead {
         past_days: 0,
         future_days: 1,
@@ -708,10 +702,10 @@ fn bundled_packages_start_on_with_extension_scopes_granted_but_os_access_still_a
         consent_needed(check(&broker, &package, &read, Trigger::Activation)).reason,
         ConsentReason::OsAccess(OsPermission::Calendars)
     );
-    assert!(matches!(
+    assert_matches!(
         denial(check(&broker, &package, &post(API), Trigger::Query)),
         Denial::NeedsActivation
-    ));
+    );
 
     broker
         .revoke(&package, &key("http:https://api.github.com"))
@@ -745,10 +739,10 @@ fn a_modified_copy_of_a_bundled_package_is_third_party() {
 
     let restored = broker.install(package.clone(), rev(R1), everything());
     assert_eq!(restored, Reconciliation::default());
-    assert!(matches!(
+    assert_matches!(
         check(&broker, &package, &get(API), Trigger::Query),
         Decision::Allow(_)
-    ));
+    );
 }
 
 fn base(source: &str) -> Base {
@@ -1028,14 +1022,14 @@ fn unreadable_local_grants_fail_closed() {
         package.clone(),
         json!({ "package": "bookmarks", "enabled": false }),
     );
-    assert!(matches!(
+    assert_matches!(
         broker.save(&mut store, &Local::default()),
         Err(StoreError::Unreadable)
-    ));
-    assert!(matches!(
+    );
+    assert_matches!(
         broker.change_saved(&mut store, |broker| broker.forget(&package)),
         Err(SaveError::Refused(BrokerError::GrantsUnreadable))
-    ));
+    );
     assert_eq!(
         store.records()[&package],
         json!({ "package": "bookmarks", "enabled": false }),
@@ -1120,19 +1114,13 @@ fn a_change_that_cannot_be_saved_is_undone() {
     store.set_unwritable(Some("the disk is full"));
 
     let failed = broker.change_saved(&mut store, |broker| broker.set_enabled(&package, false));
-    assert!(
-        matches!(failed, Err(SaveError::Store(StoreError::Write(_)))),
-        "{failed:?}"
-    );
+    assert_matches!(failed, Err(SaveError::Store(StoreError::Write(_))));
     assert!(broker.is_enabled(&package));
     assert!(!broker.is_turned_off(&package));
 
     store.set_unwritable(None);
     let refused = broker.change_saved(&mut store, |broker| broker.set_enabled(&id("missing"), false));
-    assert!(matches!(
-        refused,
-        Err(SaveError::Refused(BrokerError::NotInstalled))
-    ));
+    assert_matches!(refused, Err(SaveError::Refused(BrokerError::NotInstalled)));
     assert!(store.records().is_empty());
 
     broker
@@ -1200,10 +1188,10 @@ fn only_the_pristine_bundled_revision_is_pre_granted_pasting() {
     broker.set_bundled(package.clone(), rev(R1), true);
     broker.set_os_access(OsPermission::Accessibility, OsAccess::Allowed);
     let _ = broker.install(package.clone(), rev(R1), declares());
-    assert!(matches!(
+    assert_matches!(
         check(&broker, &package, &paste, Trigger::Activation),
         Decision::Allow(_)
-    ));
+    );
 
     let _ = broker.install(package.clone(), rev(R2), declares());
     broker.set_enabled(&package, true).unwrap();
@@ -1486,18 +1474,18 @@ fn rows_and_the_query_need_their_own_grants_and_only_the_declared_fields_pass() 
     let rows = |kind, field| Request::Rows { kind, field };
     let app_titles = rows(RowKind::App, RowField::Title);
     for request in [&app_titles, &Request::Query] {
-        assert!(matches!(
+        assert_matches!(
             check(&broker, &package, request, Trigger::Query),
             Decision::NeedsConsent(_)
-        ));
+        );
     }
     broker.approve(&package, &key("rows:app"), None).unwrap();
     permit(check(&broker, &package, &app_titles, Trigger::Query));
-    assert!(matches!(
+    assert_matches!(
         check(&broker, &package, &Request::Query, Trigger::Query),
         Decision::NeedsConsent(_)
-    ));
-    assert!(matches!(
+    );
+    assert_matches!(
         denial(check(
             &broker,
             &package,
@@ -1505,8 +1493,8 @@ fn rows_and_the_query_need_their_own_grants_and_only_the_declared_fields_pass() 
             Trigger::Activation
         )),
         Denial::OutOfScope { .. }
-    ));
-    assert!(matches!(
+    );
+    assert_matches!(
         check(
             &broker,
             &package,
@@ -1514,7 +1502,7 @@ fn rows_and_the_query_need_their_own_grants_and_only_the_declared_fields_pass() 
             Trigger::Activation
         ),
         Decision::NeedsConsent(_)
-    ));
+    );
     assert_eq!(
         denial(check(
             &broker,
@@ -1528,19 +1516,19 @@ fn rows_and_the_query_need_their_own_grants_and_only_the_declared_fields_pass() 
     let held = permit(check(&broker, &package, &Request::Query, Trigger::Query));
     broker.revoke(&package, &key("rows:app")).unwrap();
     assert!(!broker.validate(&held), "revoking any grant moves the package on");
-    assert!(matches!(
+    assert_matches!(
         denial(check(&broker, &package, &app_titles, Trigger::Query)),
         Denial::Revoked(_)
-    ));
+    );
 }
 
 #[test]
 fn calculations_need_their_own_grant_and_stop_when_it_is_revoked() {
     let (mut broker, package) = enabled(caps(json!({ "calculator": ["evaluate"] })));
-    assert!(matches!(
+    assert_matches!(
         check(&broker, &package, &Request::CalculatorEvaluate, Trigger::Query),
         Decision::NeedsConsent(_)
-    ));
+    );
     assert_eq!(
         denial(check(&broker, &package, &Request::Query, Trigger::Query)),
         Denial::Undeclared(ScopeKey::Query),
@@ -1576,10 +1564,10 @@ fn writing_snippets_needs_its_own_grant_and_an_action_the_user_chose() {
         "no package reaches the user's snippets without declaring it"
     );
     let (mut broker, package) = enabled(caps(json!({ "snippets": ["write"] })));
-    assert!(matches!(
+    assert_matches!(
         check(&broker, &package, &write, Trigger::Activation),
         Decision::NeedsConsent(_)
-    ));
+    );
     broker.approve(&package, &ScopeKey::Snippets, None).unwrap();
     for trigger in [Trigger::Query, Trigger::Background] {
         assert_eq!(
@@ -1644,10 +1632,10 @@ fn running_in_the_background_widens_a_profile_and_asks_again() {
     let run = Request::Exec {
         profile: name("status"),
     };
-    assert!(matches!(
+    assert_matches!(
         broker.check(&package, &rev(R2), &run, Trigger::Activation),
         Decision::NeedsConsent(_)
-    ));
+    );
 }
 
 #[test]
@@ -1665,10 +1653,10 @@ fn a_declared_path_is_bound_like_a_picked_one_and_not_granted_by_bundling() {
         access: FilesAccess::List,
         path: String::new(),
     };
-    assert!(matches!(
+    assert_matches!(
         check(&broker, &package, &list, Trigger::Query),
         Decision::NeedsConsent(_)
-    ));
+    );
     assert_eq!(
         broker.approve(&package, &key("files:src"), None),
         Err(BrokerError::BindingRequired(key("files:src")))

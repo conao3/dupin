@@ -154,6 +154,8 @@ impl Packages {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::*;
     use crate::extensions::grants::Grants;
     use crate::extensions::tests::extension;
@@ -386,10 +388,10 @@ mod tests {
         let (bridge, unreadable) = load(&DataKey::generate().unwrap());
         assert!(unreadable.active().is_empty());
         assert!(!bridge.problems().is_empty());
-        assert!(matches!(
+        assert_matches!(
             bridge.set_enabled(&listed(&unreadable, "about").package, true),
             Err(SaveError::Refused(_))
-        ));
+        );
     }
 
     #[test]

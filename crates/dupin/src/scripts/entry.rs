@@ -42,6 +42,8 @@ impl Entry {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::*;
 
     fn active_entry(
@@ -120,8 +122,9 @@ mod tests {
             assert!(entry.is_some());
             entry.as_mut().unwrap().query = TextEdit::new("'hello world'");
             let effects = Entry::submit(&mut entry, &mut session, &catalog);
-            assert!(
-                matches!(&effects[0],Effect::Run(dupin_core::Action::RunScript(run)) if run.args==["hello world"])
+            assert_matches!(
+                &effects[0],
+                Effect::Run(dupin_core::Action::RunScript(run)) if run.args == ["hello world"]
             );
             assert_eq!(
                 effects.iter().any(|effect| matches!(effect, Effect::Hide)),
@@ -162,8 +165,10 @@ mod tests {
         session.refresh();
         assert_ne!(session.result_key(0), key);
         assert!(entry.as_ref().unwrap().is_current(&session, &catalog));
-        assert!(matches!(&Entry::submit(&mut entry, &mut session, &catalog)[0],
-                Effect::Run(dupin_core::Action::RunScript(run)) if run.args == ["hello world"]));
+        assert_matches!(
+            &Entry::submit(&mut entry, &mut session, &catalog)[0],
+            Effect::Run(dupin_core::Action::RunScript(run)) if run.args == ["hello world"]
+        );
     }
 
     #[test]

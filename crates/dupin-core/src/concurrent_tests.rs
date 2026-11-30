@@ -1,5 +1,6 @@
 use crate::session::Results;
 use crate::*;
+use std::assert_matches;
 use std::sync::{Arc, Mutex, mpsc};
 
 fn id(s: &str) -> CommandId {
@@ -125,7 +126,7 @@ fn independent_completion_limits_pinning_and_identity() {
     let app_key = s.result_key(0);
     s.deliver_from(id("apps.search"), Delivery::Done { generation: g });
     assert_eq!(s.items().len(), 3);
-    assert!(matches!(s.results(), Results::Searching { replaced: true }));
+    assert_matches!(s.results(), Results::Searching { replaced: true });
     s.deliver_from(id("slow.search"), batch(g, &["same", "slow2"]));
     assert_eq!(
         s.items().iter().map(|i| i.id.as_str()).collect::<Vec<_>>(),
@@ -201,10 +202,7 @@ fn fallback_results_wait_for_every_ordinary_provider_and_obey_the_default_limit(
     assert_eq!(session.results(), Results::Done);
     assert_eq!(visible_ids(&session), ["fallback-1", "fallback-2"]);
     let key = session.result_key(0);
-    assert!(matches!(
-        session.run_key_action(&key, "open").first(),
-        Some(Effect::Run(_))
-    ));
+    assert_matches!(session.run_key_action(&key, "open").first(), Some(Effect::Run(_)));
 }
 
 #[test]
@@ -599,10 +597,10 @@ fn an_open_menu_keeps_its_result_visible_during_ranking() {
     let mut session = ranked_session(History::default(), 1, 2);
     let generation = start(&mut session, "term");
     session.deliver_from(id("rank.search"), scored_batch(generation, &[("first", 30)]));
-    assert!(matches!(
+    assert_matches!(
         &session.intent(Intent::Actions).unwrap()[..],
         [Effect::ShowActions { .. }]
-    ));
+    );
     session.deliver_from(id("rank.search"), scored_batch(generation, &[("better", 100)]));
     assert_eq!(visible_ids(&session), ["first"]);
 }
@@ -816,10 +814,10 @@ fn a_new_menu_target_replaces_the_identity_held_before_refresh() {
         .unwrap();
     session.deliver_from(id("rank.search"), scored_batch(generation, &[("new", 100)]));
     let target = session.result_key(0);
-    assert!(matches!(
+    assert_matches!(
         &session.intent(Intent::Actions).unwrap()[..],
         [Effect::ShowActions { id, .. }] if *id == target
-    ));
+    );
     session.deliver_from(id("rank.search"), scored_batch(generation, &[("old", 200)]));
     assert_eq!(visible_ids(&session), ["new"]);
     assert!(!session.run_key_action(&target, "open").is_empty());

@@ -1,6 +1,7 @@
 //! `items()` packages through the provider: the catalogue, its sections and details, actions
 //! that invalidate it, the main search and parity with a native catalogue.
 
+use std::assert_matches;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -89,13 +90,13 @@ fn the_catalogue_lists_its_sections_and_typing_ranks_it_natively() {
         Some(dupin_core::Icon::Image(folder.path().join("icons/dupin.png")))
     );
     assert_eq!(dupin.primary.as_deref(), Some("open"));
-    assert!(matches!(
+    assert_matches!(
         dupin.action("action-1"),
         Some(Action::Extension {
             request: dupin_core::ExtensionRequest::Run { action, data },
             ..
         }) if action == "forget" && *data == Some(serde_json::json!({"id": "dupin"}))
-    ));
+    );
     let detail = &listed[0].details[&dupin.id];
     assert_eq!(
         (detail.title.as_str(), detail.metadata[0].value.as_str()),
@@ -254,10 +255,10 @@ fn a_catalogue_change_the_host_rejects_names_the_package() {
             None,
         )
         .unwrap_err();
-    assert!(
-        matches!(&error, dupin_js_runtime::RunError::Failed(diagnostic)
-            if diagnostic.code == "unknown-id" && diagnostic.file.as_deref() == Some("main.js")),
-        "{error:?}"
+    assert_matches!(
+        &error,
+        dupin_js_runtime::RunError::Failed(diagnostic)
+            if diagnostic.code == "unknown-id" && diagnostic.file.as_deref() == Some("main.js")
     );
 }
 
@@ -495,9 +496,9 @@ fn every_part_of_a_catalogue_shares_one_deadline() {
         .catalogue("", 10, started + deadline, &Call::none(), Role::Keyword, None)
         .unwrap_err();
     let elapsed = super::host_now() - started;
-    assert!(
-        matches!(&error, dupin_js_runtime::RunError::Failed(diagnostic) if diagnostic.code == "deadline"),
-        "{error:?}"
+    assert_matches!(
+        &error,
+        dupin_js_runtime::RunError::Failed(diagnostic) if diagnostic.code == "deadline"
     );
     assert!(elapsed < deadline + Duration::from_millis(300), "{elapsed:?}");
     assert_eq!(extension.catalogue.len(), 0);

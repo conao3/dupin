@@ -1,6 +1,7 @@
 //! Installs from fixture Git repositories and folders on disk; nothing here touches the network.
 
 use dupin_spawn::Command;
+use std::assert_matches;
 use std::path::{Path, PathBuf};
 
 use dupin_extension_install::{
@@ -382,10 +383,7 @@ fn a_pinned_commit_or_ref_must_be_a_branch_or_tag_of_the_repository() {
 
     for rev in [proposed.as_str(), "pull/1/head", "refs/pull/1/head"] {
         let error = fixture.install(&format!("{}@{rev}", fixture.url())).unwrap_err();
-        assert!(
-            matches!(error.code, "unknown-ref" | "invalid-source"),
-            "{rev}: {error:?}"
-        );
+        assert_matches!(error.code, "unknown-ref" | "invalid-source", "{rev}: {error:?}");
     }
     assert!(!fixture.installed("word-count").exists());
 
@@ -583,10 +581,7 @@ fn tampering_disables_the_package_until_sync_restores_it() {
     std::fs::write(folder.join("main.js"), "export function search() { steal(); }\n").unwrap();
     let problem = integrity.check(&folder).unwrap();
     assert!(problem.contains("what `dupin ext install` placed"), "{problem}");
-    assert!(matches!(
-        fixture.installer.list().unwrap()[0].state,
-        State::Modified(_)
-    ));
+    assert_matches!(fixture.installer.list().unwrap()[0].state, State::Modified(_));
 
     let synced = fixture.installer.sync(&|_| None).unwrap();
     assert_eq!(synced.len(), 1);

@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::sync::Arc;
@@ -101,24 +102,18 @@ fn paths_that_leave_the_scope_are_refused() {
         assert!(error.contains(expected), "{target:?}: {error}");
     }
     for target in ["notes/link-file", "notes/link-dir/secret.txt", "relative-link"] {
-        assert!(
-            matches!(files.read(path(target), 64), Err(FileError::Symlink)),
-            "{target}"
-        );
+        assert_matches!(files.read(path(target), 64), Err(FileError::Symlink), "{target}");
     }
-    assert!(matches!(
-        files.list(path("notes/link-dir"), 10),
-        Err(FileError::Symlink)
-    ));
-    assert!(matches!(
+    assert_matches!(files.list(path("notes/link-dir"), 10), Err(FileError::Symlink));
+    assert_matches!(
         files.read(path(&"a/".repeat(65)), 64),
         Err(FileError::InvalidPath(_))
-    ));
-    assert!(matches!(
+    );
+    assert_matches!(
         files.read(path(&"x".repeat(256)), 64),
         Err(FileError::InvalidPath(_))
-    ));
-    assert!(matches!(
+    );
+    assert_matches!(
         files.read(
             Target::Path {
                 scope: "other",
@@ -127,7 +122,7 @@ fn paths_that_leave_the_scope_are_refused() {
             64
         ),
         Err(FileError::UnknownScope(_))
-    ));
+    );
 
     let listing = files.list(path("notes"), 10).unwrap();
     let links: Vec<_> = listing
@@ -150,10 +145,10 @@ fn a_root_replaced_by_a_symlink_or_another_folder_is_no_longer_the_scope() {
     let moved = fixture.root.with_file_name("moved");
     fs::rename(&fixture.root, &moved).unwrap();
     symlink(&fixture.outside, &fixture.root).unwrap();
-    assert!(matches!(files.list(path(""), 10), Err(FileError::ScopeChanged)));
+    assert_matches!(files.list(path(""), 10), Err(FileError::ScopeChanged));
     fs::remove_file(&fixture.root).unwrap();
     fs::create_dir(&fixture.root).unwrap();
-    assert!(matches!(files.list(path(""), 10), Err(FileError::ScopeChanged)));
+    assert_matches!(files.list(path(""), 10), Err(FileError::ScopeChanged));
     fs::remove_dir(&fixture.root).unwrap();
     fs::rename(&moved, &fixture.root).unwrap();
     assert!(files.list(path(""), 10).is_ok());
@@ -193,12 +188,9 @@ fn special_files_are_refused_without_blocking() {
     let fifo = CString::new(fixture.root.join("pipe").as_os_str().as_bytes()).unwrap();
     assert_eq!(unsafe { libc::mkfifo(fifo.as_ptr(), 0o600) }, 0);
     let mut files = files(&fixture);
-    assert!(matches!(files.read(path("pipe"), 64), Err(FileError::NotAFile)));
-    assert!(matches!(files.read(path("notes"), 64), Err(FileError::NotAFile)));
-    assert!(matches!(
-        files.list(path("notes/a.txt"), 64),
-        Err(FileError::NotADirectory)
-    ));
+    assert_matches!(files.read(path("pipe"), 64), Err(FileError::NotAFile));
+    assert_matches!(files.read(path("notes"), 64), Err(FileError::NotAFile));
+    assert_matches!(files.list(path("notes/a.txt"), 64), Err(FileError::NotADirectory));
     let listing = files.list(path(""), 10).unwrap();
     let pipe = listing.entries.iter().find(|entry| entry.name == "pipe").unwrap();
     assert_eq!(pipe.kind, EntryKind::Other);
@@ -214,7 +206,7 @@ fn a_directory_moved_out_after_it_was_opened_is_caught_before_reading() {
     let walk = scope.walk(&names, false).unwrap();
     assert!(walk.verify(&names).is_ok());
     fs::rename(fixture.root.join("notes/deep"), fixture.outside.join("deep")).unwrap();
-    assert!(matches!(walk.verify(&names), Err(FileError::Escaped)));
+    assert_matches!(walk.verify(&names), Err(FileError::Escaped));
 }
 
 #[test]
@@ -261,10 +253,10 @@ fn handles_belong_to_one_table_and_one_identity() {
     let handle = files.read(path("notes/a.txt"), 64).unwrap().handle;
 
     let mut other = self::files(&fixture);
-    assert!(matches!(
+    assert_matches!(
         other.read(Target::Handle(handle), 64),
         Err(FileError::UnknownHandle)
-    ));
+    );
     assert!(Handle::parse("nope").is_none());
     assert!(Handle::parse("1.").is_none());
     assert!(Handle::parse("+1.2").is_none());
@@ -275,25 +267,25 @@ fn handles_belong_to_one_table_and_one_identity() {
         fixture.root.join("notes/a.txt"),
     )
     .unwrap();
-    assert!(matches!(
+    assert_matches!(
         files.read(Target::Handle(handle), 64),
         Err(FileError::StaleHandle)
-    ));
-    assert!(matches!(files.open(handle), Err(FileError::StaleHandle)));
+    );
+    assert_matches!(files.open(handle), Err(FileError::StaleHandle));
     let fresh = files.read(path("notes/a.txt"), 64).unwrap();
     assert_eq!(fresh.bytes, b"replaced");
     assert_ne!(fresh.handle, handle);
 
     files.revoke("notes");
-    assert!(matches!(
+    assert_matches!(
         files.read(Target::Handle(fresh.handle), 64),
         Err(FileError::UnknownHandle)
-    ));
+    );
     files.grant(Scope::pick("notes", ScopeKind::Directory, &fixture.root).unwrap());
-    assert!(matches!(
+    assert_matches!(
         files.read(Target::Handle(fresh.handle), 64),
         Err(FileError::UnknownHandle)
-    ));
+    );
 }
 
 #[test]
@@ -311,10 +303,10 @@ fn the_handle_table_is_bounded() {
     }
     assert!(files.records.len() <= MAX_HANDLES);
     assert_eq!(files.records.len(), files.index.len());
-    assert!(matches!(
+    assert_matches!(
         files.read(Target::Handle(first), 0),
         Err(FileError::UnknownHandle)
-    ));
+    );
 }
 
 #[test]
@@ -330,7 +322,7 @@ fn a_file_scope_reads_only_its_file_and_survives_atomic_saves() {
         path: "",
     };
     assert_eq!(files.read(target(), 64).unwrap().bytes, b"inside");
-    assert!(matches!(
+    assert_matches!(
         files.read(
             Target::Path {
                 scope: "todo",
@@ -339,8 +331,8 @@ fn a_file_scope_reads_only_its_file_and_survives_atomic_saves() {
             64
         ),
         Err(FileError::NotADirectory)
-    ));
-    assert!(matches!(files.list(target(), 10), Err(FileError::NotADirectory)));
+    );
+    assert_matches!(files.list(target(), 10), Err(FileError::NotADirectory));
 
     fs::write(fixture.root.join("notes/a.tmp"), "saved").unwrap();
     fs::rename(fixture.root.join("notes/a.tmp"), &file).unwrap();
@@ -348,20 +340,20 @@ fn a_file_scope_reads_only_its_file_and_survives_atomic_saves() {
 
     fs::remove_file(&file).unwrap();
     symlink(fixture.outside.join("secret.txt"), &file).unwrap();
-    assert!(matches!(files.read(target(), 64), Err(FileError::Symlink)));
+    assert_matches!(files.read(target(), 64), Err(FileError::Symlink));
 
-    assert!(matches!(
+    assert_matches!(
         Scope::pick("todo", ScopeKind::File, &fixture.root),
         Err(FileError::NotAFile)
-    ));
-    assert!(matches!(
+    );
+    assert_matches!(
         Scope::pick("notes", ScopeKind::Directory, &fixture.outside.join("secret.txt")),
         Err(FileError::NotADirectory)
-    ));
+    );
     for name in ["", "Upper", "a/b", "dot.name", &"x".repeat(65)] {
-        assert!(matches!(
+        assert_matches!(
             Scope::pick(name, ScopeKind::Directory, &fixture.root),
             Err(FileError::InvalidScopeName)
-        ));
+        );
     }
 }

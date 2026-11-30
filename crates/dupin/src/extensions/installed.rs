@@ -332,6 +332,8 @@ pub fn answer(installed: Option<&Installed>, command: &crate::control::Command) 
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::*;
     use dupin_storage::{DataKey, MemoryKey};
 
@@ -430,7 +432,7 @@ mod tests {
         let before = files(root.path());
 
         let wrong = Installed::new(storage(root.path(), &DataKey::generate().unwrap()));
-        assert!(matches!(wrong.read(), Err(Failure::Other(_))));
+        assert_matches!(wrong.read(), Err(Failure::Other(_)));
         assert!(wrong.write(&Lock::new()).is_err());
         let refusing = Installed::new(Some(Arc::new(Storage::new(root.path(), NoKey))));
         assert!(
@@ -499,8 +501,8 @@ mod tests {
             "a record naming another package is left out"
         );
         let second = Installed::new(Some(storage));
-        assert!(matches!(second.read(), Err(Failure::Busy)));
-        assert!(matches!(second.write(&Lock::new()), Err(Failure::Busy)));
+        assert_matches!(second.read(), Err(Failure::Busy));
+        assert_matches!(second.write(&Lock::new()), Err(Failure::Busy));
         drop(owner);
         assert!(second.read().is_ok());
     }

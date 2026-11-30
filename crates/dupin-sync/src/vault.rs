@@ -415,6 +415,8 @@ pub fn open_winner(
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::*;
 
     const FAST: KdfParams = KdfParams::FLOOR;
@@ -432,10 +434,10 @@ mod tests {
         assert!(parsed.verify(&key));
         let unwrapped = parsed.unwrap(&passphrase()).unwrap();
         assert_eq!(unwrapped.key().as_bytes(), key.key().as_bytes());
-        assert!(matches!(
+        assert_matches!(
             parsed.unwrap(&Passphrase::entered("wrong horse battery staple")),
             Err(Error::WrongPassphrase)
-        ));
+        );
     }
 
     #[test]
@@ -467,10 +469,7 @@ mod tests {
             let mut bytes = b"DUPV\x01".to_vec();
             bytes.extend_from_slice(text.replace(from, to).as_bytes());
             let result = VaultHeader::parse(&bytes).and_then(|parsed| parsed.unwrap(&passphrase()));
-            assert!(
-                matches!(result, Err(Error::UnacceptableKdf(_))),
-                "{to}: {result:?}"
-            );
+            assert_matches!(result, Err(Error::UnacceptableKdf(_)), "{to}");
         }
     }
 
@@ -502,7 +501,7 @@ mod tests {
             .encode();
         let mut newer = good.clone();
         newer[4] = FORMAT + 1;
-        assert!(matches!(VaultHeader::parse(&newer), Err(Error::NewerFormat)));
+        assert_matches!(VaultHeader::parse(&newer), Err(Error::NewerFormat));
         for bad in [
             &b""[..],
             b"DUPV",
@@ -511,7 +510,7 @@ mod tests {
             &good[..good.len() / 2],
             &[b'X'; 20][..],
         ] {
-            assert!(matches!(VaultHeader::parse(bad), Err(Error::BadHeader(_))));
+            assert_matches!(VaultHeader::parse(bad), Err(Error::BadHeader(_)));
         }
         let text = String::from_utf8(good[5..].to_vec()).unwrap();
         let extra = text.replacen('{', "{\"extra\": 1,", 1);
@@ -532,10 +531,7 @@ mod tests {
         let (key, header) = open_winner(&headers, Some(&passphrase()), None).unwrap();
         assert_eq!(key.id(), [1; 16]);
         assert_eq!(header.id, [1; 16]);
-        assert!(matches!(open_winner(&[], None, None), Err(Error::NoVault)));
-        assert!(matches!(
-            open_winner(&headers, None, None),
-            Err(Error::KeyUnavailable)
-        ));
+        assert_matches!(open_winner(&[], None, None), Err(Error::NoVault));
+        assert_matches!(open_winner(&headers, None, None), Err(Error::KeyUnavailable));
     }
 }

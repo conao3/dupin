@@ -1,3 +1,5 @@
+use std::assert_matches;
+
 use serde_json::json;
 
 use super::*;
@@ -124,16 +126,13 @@ fn views_answer_a_detail_a_list_or_a_form_for_the_page() {
         (form.submit.as_str(), form.submit_title.as_deref()),
         ("save", Some("Save"))
     );
-    assert!(matches!(
+    assert_matches!(
         &form.fields[0].kind,
         FieldKind::Text { required: true, placeholder: Some(placeholder), .. } if placeholder == "Untitled"
-    ));
-    assert!(matches!(&form.fields[1].kind, FieldKind::Textarea { default, .. } if default == "a\nb"));
-    assert!(matches!(
-        form.fields[2].kind,
-        FieldKind::Checkbox { default: true }
-    ));
-    assert!(matches!(&form.fields[3].kind, FieldKind::Select { default, .. } if default == "red"));
+    );
+    assert_matches!(&form.fields[1].kind, FieldKind::Textarea { default, .. } if default == "a\nb");
+    assert_matches!(form.fields[2].kind, FieldKind::Checkbox { default: true });
+    assert_matches!(&form.fields[3].kind, FieldKind::Select { default, .. } if default == "red");
 }
 
 #[test]

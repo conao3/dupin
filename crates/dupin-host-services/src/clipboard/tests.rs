@@ -1,3 +1,4 @@
+use std::assert_matches;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
@@ -206,11 +207,11 @@ fn invalid_writes_are_refused() {
     assert!(Write::url(format!("https://{}", "a".repeat(MAX_URL_BYTES))).is_err());
     assert!(Write::url("mailto:me@example.com".into()).is_ok());
     let (_folder, files, handle) = scoped_file();
-    assert!(matches!(Write::files(&files, &[]), Err(ServiceError::Invalid(_))));
-    assert!(matches!(
+    assert_matches!(Write::files(&files, &[]), Err(ServiceError::Invalid(_)));
+    assert_matches!(
         Write::files(&files, &[handle; MAX_FILES + 1]),
         Err(ServiceError::Invalid(_))
-    ));
+    );
 }
 
 /// A folder granted as the `notes` scope, and a handle to `a.txt` inside it.
@@ -244,17 +245,14 @@ fn only_files_inside_a_granted_scope_can_be_written() {
     );
 
     let (_other, _elsewhere, foreign) = scoped_file();
-    assert!(matches!(
-        Write::files(&files, &[foreign]),
-        Err(ServiceError::OutOfScope(_))
-    ));
+    assert_matches!(Write::files(&files, &[foreign]), Err(ServiceError::OutOfScope(_)));
 
     let mut revoked = files;
     revoked.revoke("notes");
-    assert!(matches!(
+    assert_matches!(
         Write::files(&revoked, &[handle]),
         Err(ServiceError::OutOfScope(_))
-    ));
+    );
 }
 
 fn watching(clipboard: &Clipboard<Arc<Fixture>>) -> (Watch, mpsc::Receiver<Clip>) {
@@ -289,10 +287,10 @@ fn a_watch_delivers_each_readable_copy_until_dropped() {
     drop(watch);
     assert_eq!(board.watches(), 0);
     board.copy(text("after drop"), &[], None, None);
-    assert!(matches!(
+    assert_matches!(
         clips.recv_timeout(QUIET),
         Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected)
-    ));
+    );
 }
 
 #[test]
@@ -316,10 +314,7 @@ fn a_watch_follows_apps_ignored_after_it_was_subscribed() {
 fn watches_share_one_read_of_each_copy_and_are_capped() {
     let (board, clipboard) = clipboard(OsAccess::Allowed);
     let watches = Vec::from_fn(MAX_WATCHES, |_| watching(&clipboard));
-    assert!(matches!(
-        clipboard.watch(|_| {}).err(),
-        Some(ServiceError::Invalid(_))
-    ));
+    assert_matches!(clipboard.watch(|_| {}).err(), Some(ServiceError::Invalid(_)));
     assert_eq!(board.watches(), 1);
 
     board.copy(text("one"), &[], None, None);

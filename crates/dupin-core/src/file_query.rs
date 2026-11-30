@@ -316,6 +316,8 @@ fn parse_modified(value: &str) -> Result<Duration, FileQueryError> {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::*;
 
     #[test]
@@ -523,12 +525,10 @@ mod tests {
             "modified:1d modified:2d",
         ] {
             let error = FileQuery::parse(raw).unwrap_err();
-            assert!(
-                matches!(
-                    error,
-                    FileQueryError::InvalidKind | FileQueryError::DuplicateQualifier
-                ),
-                "{raw}: {error}"
+            assert_matches!(
+                error,
+                FileQueryError::InvalidKind | FileQueryError::DuplicateQualifier,
+                "{raw}"
             );
         }
         assert_eq!(

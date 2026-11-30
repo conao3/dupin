@@ -245,6 +245,8 @@ fn entries(namespace: &Store) -> Result<Vec<(String, toml::Value)>, Error> {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::*;
 
     fn storage(root: &std::path::Path, key: &dupin_storage::DataKey) -> Arc<Storage> {
@@ -321,10 +323,7 @@ mod tests {
         let key = dupin_storage::DataKey::generate().unwrap();
         let overlay = Overlay::new(storage(root.path(), &key));
         overlay.write(&table("file_limit = 9\n")).unwrap();
-        assert!(matches!(
-            Overlay::new(storage(root.path(), &key)).read(),
-            Err(Error::Busy)
-        ));
+        assert_matches!(Overlay::new(storage(root.path(), &key)).read(), Err(Error::Busy));
         drop(overlay);
         let before = files(root.path());
 
@@ -333,7 +332,7 @@ mod tests {
         assert!(wrong.write(&table("file_limit = 1\n")).is_err());
         drop(wrong);
         let locked = Overlay::new(Arc::new(Storage::new(root.path(), NoKey)));
-        assert!(matches!(locked.read(), Err(Error::Key(_))));
+        assert_matches!(locked.read(), Err(Error::Key(_)));
         drop(locked);
         assert_eq!(files(root.path()).len(), before.len(), "nothing written");
 

@@ -1,3 +1,4 @@
+use std::assert_matches;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Barrier};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -40,13 +41,13 @@ fn a_record_with_no_room_is_refused_and_nothing_older_goes() {
     let store = storage.open("ext-u-a", limits(10, 30)).unwrap();
     store.put_within_limits(record("a", &[1; 10])).unwrap();
     store.put_within_limits(record("b", &[2; 10])).unwrap();
-    assert!(matches!(
+    assert_matches!(
         store.put_within_limits(record("c", &[3; 10])),
         Err(Error::QuotaExceeded {
             entries: 3,
             bytes: 39
         })
-    ));
+    );
     // The same blob again costs only the record's JSON.
     store.put_within_limits(record("d", &[1; 10])).unwrap();
     assert_eq!(
@@ -61,10 +62,10 @@ fn a_record_with_no_room_is_refused_and_nothing_older_goes() {
         drop(store);
         storage.open("ext-u-a", limits(3, 1024)).unwrap()
     };
-    assert!(matches!(
+    assert_matches!(
         store.put_within_limits(record("e", &[])),
         Err(Error::QuotaExceeded { entries: 4, .. })
-    ));
+    );
     assert_eq!(store.usage().entries, 3);
 }
 

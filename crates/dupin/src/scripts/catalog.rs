@@ -136,6 +136,8 @@ impl dupin_host_services::exec::Scripts for Catalog {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::*;
 
     struct Fixture(PathBuf);
@@ -206,10 +208,7 @@ mod tests {
                 rows[0].icon,
                 Some(dupin_core::Icon::Image(root.0.join("icon.svg")))
             );
-            assert!(matches!(
-                rows[0].action("run"),
-                Some(dupin_core::Action::RunScript(_))
-            ));
+            assert_matches!(rows[0].action("run"), Some(dupin_core::Action::RunScript(_)));
             rows.clear();
             dupin_core::Provider::search(
                 &provider,

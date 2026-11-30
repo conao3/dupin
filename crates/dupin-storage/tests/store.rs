@@ -1,3 +1,4 @@
+use std::assert_matches;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -217,10 +218,7 @@ fn equal_blobs_are_stored_once_and_kept_while_referenced() {
     assert!(!store.delete(&first.id).unwrap());
     assert_eq!(&**store.read_blob(&second.blobs[0].handle).unwrap(), b"shared");
     store.delete(&second.id).unwrap();
-    assert!(matches!(
-        store.read_blob(&second.blobs[0].handle),
-        Err(Error::NotFound)
-    ));
+    assert_matches!(store.read_blob(&second.blobs[0].handle), Err(Error::NotFound));
     assert!(files_in(&fixture.namespace().join("blobs")).is_empty());
     assert_eq!(store.usage().bytes, 0);
 }
@@ -291,7 +289,7 @@ fn a_tampered_record_is_dropped_and_the_rest_survive() {
     bytes[last] ^= 1;
     fs::write(&path, bytes).unwrap();
 
-    assert!(matches!(store.get(&ids[1]), Err(Error::Corrupt(_))));
+    assert_matches!(store.get(&ids[1]), Err(Error::Corrupt(_)));
     assert_eq!(store.get(&ids[1]).unwrap(), None);
     assert_eq!(texts(&store), ["three", "one"]);
 }
@@ -343,10 +341,7 @@ fn a_tampered_or_missing_blob_drops_only_its_record() {
     let mut bytes = fs::read(&damaged_path).unwrap();
     bytes[40] ^= 1;
     fs::write(&damaged_path, bytes).unwrap();
-    assert!(matches!(
-        store.read_blob(&damaged.blobs[0].handle),
-        Err(Error::Corrupt(_))
-    ));
+    assert_matches!(store.read_blob(&damaged.blobs[0].handle), Err(Error::Corrupt(_)));
     assert_eq!(store.get(&damaged.id).unwrap(), None);
     assert!(!damaged_path.exists());
     drop(store);
@@ -376,10 +371,7 @@ fn content_whose_blob_was_found_damaged_is_stored_afresh() {
     let last = bytes.len() - 1;
     bytes[last] ^= 1;
     fs::write(&path, bytes).unwrap();
-    assert!(matches!(
-        store.read_blob(&first.blobs[0].handle),
-        Err(Error::Corrupt(_))
-    ));
+    assert_matches!(store.read_blob(&first.blobs[0].handle), Err(Error::Corrupt(_)));
 
     let again = store
         .put(NewRecord {
@@ -416,10 +408,10 @@ fn an_unreadable_record_fails_the_open_and_deletes_nothing() {
     let records = files_in(&fixture.namespace().join("records"));
     let blobs = files_in(&fixture.namespace().join("blobs"));
 
-    assert!(matches!(
+    assert_matches!(
         fixture.storage().open("clipboard", Limits::default()),
         Err(Error::Io(_))
-    ));
+    );
     assert_eq!(files_in(&fixture.namespace().join("records")), records);
     assert_eq!(files_in(&fixture.namespace().join("blobs")), blobs);
 
@@ -442,10 +434,7 @@ fn a_damaged_key_check_is_rewritten_when_the_records_open() {
     fs::write(&check, &bytes).unwrap();
 
     let other = fixture.other_key();
-    assert!(matches!(
-        other.open("clipboard", Limits::default()),
-        Err(Error::WrongKey)
-    ));
+    assert_matches!(other.open("clipboard", Limits::default()), Err(Error::WrongKey));
     assert_eq!(fs::read(&check).unwrap(), bytes);
 
     let store = fixture.open(Limits::default());
@@ -453,10 +442,7 @@ fn a_damaged_key_check_is_rewritten_when_the_records_open() {
     assert_eq!(texts(&store), ["secret"]);
     drop(store);
     assert_ne!(fs::read(&check).unwrap(), bytes);
-    assert!(matches!(
-        other.open("clipboard", Limits::default()),
-        Err(Error::WrongKey)
-    ));
+    assert_matches!(other.open("clipboard", Limits::default()), Err(Error::WrongKey));
 }
 
 #[test]
@@ -470,10 +456,7 @@ fn an_intact_key_check_refuses_another_key_even_with_no_records_left() {
     let bytes = fs::read(&check).unwrap();
 
     let other = fixture.other_key();
-    assert!(matches!(
-        other.open("clipboard", Limits::default()),
-        Err(Error::WrongKey)
-    ));
+    assert_matches!(other.open("clipboard", Limits::default()), Err(Error::WrongKey));
     assert_eq!(fs::read(&check).unwrap(), bytes);
     assert!(texts(&fixture.open(Limits::default())).is_empty());
 }
@@ -521,18 +504,12 @@ fn a_different_key_is_refused_without_touching_the_data() {
     let before: Vec<_> = files_in(&fixture.namespace().join("records"));
 
     let other = fixture.other_key();
-    assert!(matches!(
-        other.open("clipboard", Limits::default()),
-        Err(Error::WrongKey)
-    ));
+    assert_matches!(other.open("clipboard", Limits::default()), Err(Error::WrongKey));
     assert_eq!(files_in(&fixture.namespace().join("records")), before);
 
     // Without the check file the key is judged by whether any record opens.
     fs::remove_file(fixture.namespace().join("key.check")).unwrap();
-    assert!(matches!(
-        other.open("clipboard", Limits::default()),
-        Err(Error::WrongKey)
-    ));
+    assert_matches!(other.open("clipboard", Limits::default()), Err(Error::WrongKey));
     assert_eq!(files_in(&fixture.namespace().join("records")), before);
     assert_eq!(texts(&fixture.open(Limits::default())), ["secret"]);
 }
@@ -550,7 +527,7 @@ fn namespaces_are_isolated() {
         })
         .unwrap();
     assert_eq!(b.get(&put.id).unwrap(), None);
-    assert!(matches!(b.read_blob(&put.blobs[0].handle), Err(Error::NotFound)));
+    assert_matches!(b.read_blob(&put.blobs[0].handle), Err(Error::NotFound));
     drop(b);
 
     // a's sealed files copied into b's directory don't open there.
@@ -571,11 +548,8 @@ fn one_store_per_namespace() {
     let fixture = Fixture::new();
     let storage = fixture.storage();
     let store = storage.open("clipboard", Limits::default()).unwrap();
-    assert!(matches!(
-        storage.open("clipboard", Limits::default()),
-        Err(Error::Busy)
-    ));
-    assert!(matches!(storage.discard("clipboard"), Err(Error::Busy)));
+    assert_matches!(storage.open("clipboard", Limits::default()), Err(Error::Busy));
+    assert_matches!(storage.discard("clipboard"), Err(Error::Busy));
     drop(store);
     storage.open("clipboard", Limits::default()).unwrap();
 }
@@ -585,10 +559,7 @@ fn discard_removes_a_namespace_sealed_with_a_lost_key() {
     let fixture = Fixture::new();
     fixture.open(Limits::default()).put(text("x")).unwrap();
     let other = fixture.other_key();
-    assert!(matches!(
-        other.open("clipboard", Limits::default()),
-        Err(Error::WrongKey)
-    ));
+    assert_matches!(other.open("clipboard", Limits::default()), Err(Error::WrongKey));
     other.discard("clipboard").unwrap();
     assert!(!fixture.namespace().exists());
     assert!(
@@ -708,12 +679,12 @@ fn oversized_items_are_refused_whole() {
         data: json!(null),
         blobs: vec![vec![7u8; 4 * 1024 * 1024]],
     });
-    assert!(matches!(too_big, Err(Error::TooLarge { .. })));
+    assert_matches!(too_big, Err(Error::TooLarge { .. }));
     let too_many = store.put(NewRecord {
         data: json!(null),
         blobs: vec![Vec::new(); dupin_storage::MAX_BLOBS_PER_RECORD + 1],
     });
-    assert!(matches!(too_many, Err(Error::TooManyBlobs { .. })));
+    assert_matches!(too_many, Err(Error::TooManyBlobs { .. }));
     assert_eq!(store.usage().entries, 1);
     assert!(files_in(&fixture.namespace().join("tmp")).is_empty());
 }
@@ -742,15 +713,12 @@ fn limits_are_bounded() {
             ..Limits::default()
         },
     ] {
-        assert!(matches!(
-            storage.open("clipboard", limits),
-            Err(Error::InvalidLimits(_))
-        ));
+        assert_matches!(storage.open("clipboard", limits), Err(Error::InvalidLimits(_)));
     }
-    assert!(matches!(
+    assert_matches!(
         storage.open("../x", Limits::default()),
         Err(Error::InvalidNamespace(_))
-    ));
+    );
 }
 
 #[test]
@@ -846,10 +814,10 @@ fn a_key_file_is_created_once_and_kept_private() {
     assert_eq!(provider.data_key().unwrap().as_bytes(), first.as_bytes());
 
     fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
-    assert!(matches!(provider.data_key(), Err(Error::Key(_))));
+    assert_matches!(provider.data_key(), Err(Error::Key(_)));
     fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
     fs::write(&path, b"short").unwrap();
-    assert!(matches!(provider.data_key(), Err(Error::Key(_))));
+    assert_matches!(provider.data_key(), Err(Error::Key(_)));
 }
 
 #[cfg(unix)]
@@ -885,10 +853,7 @@ fn a_key_provider_failure_is_not_cached() {
         dir.path(),
         Flaky(Default::default(), DataKey::generate().unwrap()),
     );
-    assert!(matches!(
-        storage.open("clipboard", Limits::default()),
-        Err(Error::Key(_))
-    ));
+    assert_matches!(storage.open("clipboard", Limits::default()), Err(Error::Key(_)));
     storage.open("clipboard", Limits::default()).unwrap();
 }
 
@@ -1074,10 +1039,7 @@ fn blobs_a_skipped_record_may_use_outlive_this_keys_records_and_count_against_qu
     let kept = (shared.len() + only.len()) as u64;
     assert_eq!(store.usage().entries, 1);
     assert!(store.usage().bytes > kept);
-    assert!(matches!(
-        store.read_blob(&foreign.blobs[1].handle),
-        Err(Error::NotFound)
-    ));
+    assert_matches!(store.read_blob(&foreign.blobs[1].handle), Err(Error::NotFound));
 
     store.delete(&mine.id).unwrap();
     let again = store
@@ -1137,10 +1099,10 @@ fn a_key_check_in_a_newer_format_is_kept_and_the_records_judge_the_key() {
     bump_format(&records.join(format!("{}.rec", newer.id)));
     let record_files = files_in(&records);
 
-    assert!(matches!(
+    assert_matches!(
         fixture.other_key().open("clipboard", Limits::default()),
         Err(Error::WrongKey)
-    ));
+    );
     assert_eq!(files_in(&records), record_files);
 
     let store = fixture.open(Limits::default());
@@ -1168,14 +1130,11 @@ fn a_state_in_a_newer_format_refuses_every_open_and_is_kept() {
     let bytes = bump_format(&state);
 
     let storage = fixture.storage();
-    assert!(matches!(
+    assert_matches!(
         storage.open("clipboard", Limits::default()),
         Err(Error::NewerFormat)
-    ));
-    assert!(matches!(
-        storage.open("fresh", Limits::default()),
-        Err(Error::NewerFormat)
-    ));
+    );
+    assert_matches!(storage.open("fresh", Limits::default()), Err(Error::NewerFormat));
     assert_eq!(fs::read(&state).unwrap(), bytes);
     assert!(!fixture.root().join("fresh/key.check").exists());
 
@@ -1199,14 +1158,8 @@ fn a_new_namespace_under_another_key_leaves_the_device_state_alone() {
     let bytes = fs::read(&state).unwrap();
 
     let other = fixture.other_key();
-    assert!(matches!(
-        other.open("clipboard", Limits::default()),
-        Err(Error::WrongKey)
-    ));
-    assert!(matches!(
-        other.open("ext.new", Limits::default()),
-        Err(Error::WrongKey)
-    ));
+    assert_matches!(other.open("clipboard", Limits::default()), Err(Error::WrongKey));
+    assert_matches!(other.open("ext.new", Limits::default()), Err(Error::WrongKey));
     assert_eq!(fs::read(&state).unwrap(), bytes);
     assert!(!fixture.root().join("ext.new/key.check").exists());
 
@@ -1293,21 +1246,19 @@ fn an_upsert_within_limits_counts_the_record_it_replaces_as_room() {
     };
     store.put_within_limits(text("first")).unwrap();
     store.upsert_within_limits("copy", image(&[1; 30])).unwrap();
-    assert!(
-        matches!(
-            store.put_within_limits(text("third")),
-            Err(dupin_storage::Error::QuotaExceeded { .. })
-        ),
+    assert_matches!(
+        store.put_within_limits(text("third")),
+        Err(dupin_storage::Error::QuotaExceeded { .. }),
         "a new record needs a third entry"
     );
     store
         .upsert_within_limits("copy", image(&[2; 30]))
         .expect("the replaced record and its blob make room for the new one");
     assert_eq!(texts(&store), ["image", "first"]);
-    assert!(matches!(
+    assert_matches!(
         store.upsert_within_limits("copy", image(&[3; 40])),
         Err(dupin_storage::Error::QuotaExceeded { .. })
-    ));
+    );
     assert_eq!(
         texts(&store),
         ["image", "first"],

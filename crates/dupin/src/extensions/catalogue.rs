@@ -514,6 +514,8 @@ fn now_ms() -> u64 {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::*;
     use dupin_core::{Item, Payload, View};
 
@@ -1213,20 +1215,14 @@ mod tests {
         let error = cached
             .search("", 10, keyword(&none()), &mut fetch, ENTRY)
             .unwrap_err();
-        assert!(
-            matches!(&error, RunError::Failed(diagnostic) if diagnostic.code == "unknown-id"),
-            "{error:?}"
-        );
+        assert_matches!(&error, RunError::Failed(diagnostic) if diagnostic.code == "unknown-id");
         let mut endless = |_: Option<&str>, _, _: &Arc<Preferences>| {
             Ok(page(PageChange::Reset { rows: Vec::new() }, "1", true))
         };
         let error = cached
             .search("", 10, keyword(&none()), &mut endless, ENTRY)
             .unwrap_err();
-        assert!(
-            matches!(&error, RunError::Failed(diagnostic) if diagnostic.code == "too-many-parts"),
-            "{error:?}"
-        );
+        assert_matches!(&error, RunError::Failed(diagnostic) if diagnostic.code == "too-many-parts");
     }
 
     #[test]

@@ -1,3 +1,4 @@
+use std::assert_matches;
 use std::sync::Mutex;
 
 use super::*;
@@ -221,7 +222,7 @@ fn a_service_slower_than_the_call_has_its_late_reply_dropped() {
             late.is_empty()
         })
         .unwrap();
-    assert!(matches!(&late[..], [(_, true)]), "the call had ended");
+    assert_matches!(&late[..], [(_, true)], "the call had ended");
     drop(late);
 
     // The helper that gave up on the request still answers the next call.

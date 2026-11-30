@@ -961,6 +961,8 @@ fn capitalized(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::*;
 
     fn search(provider: &ExtensionProvider, query: &str) -> Vec<Item> {
@@ -1062,10 +1064,7 @@ mod tests {
             ("word-count", "save", "Submit")
         );
         assert!(form.fields[0].required());
-        assert!(matches!(
-            form.fields[1].kind,
-            FieldKind::Select { default: 1, .. }
-        ));
+        assert_matches!(form.fields[1].kind, FieldKind::Select { default: 1, .. });
 
         let broken = page(&provider, "broken", "", serde_json::Value::Null);
         assert_eq!(broken[0].items[0].id, PROBLEM_ROW);

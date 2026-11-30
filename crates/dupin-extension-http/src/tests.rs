@@ -1,3 +1,4 @@
+use std::assert_matches;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
@@ -215,13 +216,13 @@ fn a_method_or_origin_outside_the_scope_is_refused_before_connecting() {
         method: Method::Post,
         ..Request::get(server.origin())
     };
-    assert!(matches!(
+    assert_matches!(
         fetch(&service, post, &get_only),
         Err(HttpError::OutOfScope {
             method: Method::Post,
             ..
         })
-    ));
+    );
 
     let other_port = scope(&[(
         &format!("http://127.0.0.1:{}", server.port.wrapping_add(1)),
@@ -261,7 +262,7 @@ fn a_redirect_out_of_the_scope_is_not_followed() {
     let scope = scope(&[(&start.origin(), &[Method::Get])]);
 
     let error = fetch(&service(Limits::default()), Request::get(start.origin()), &scope).unwrap_err();
-    assert!(matches!(&error, HttpError::RedirectOutOfScope { origin, .. } if *origin == target.origin()));
+    assert_matches!(&error, HttpError::RedirectOutOfScope { origin, .. } if *origin == target.origin());
     assert_eq!(start.requests().len(), 1);
     assert!(target.requests().is_empty());
 }
@@ -319,13 +320,13 @@ fn a_redirect_that_keeps_the_method_needs_that_method_in_scope() {
         ..Request::get(start.origin())
     };
     let error = fetch(&service(Limits::default()), request, &scope).unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         error,
         HttpError::RedirectOutOfScope {
             method: Method::Post,
             ..
         }
-    ));
+    );
     assert!(target.requests().is_empty());
 }
 
@@ -353,15 +354,13 @@ fn loopback_is_blocked_without_the_test_override() {
             methods: vec![Method::Get],
         }]);
         let error = fetch(&production, Request::get(url), &scope).unwrap_err();
-        assert!(
-            matches!(
-                error,
-                HttpError::BlockedAddress {
-                    reason: "a loopback address",
-                    ..
-                }
-            ),
-            "{url}: {error}"
+        assert_matches!(
+            error,
+            HttpError::BlockedAddress {
+                reason: "a loopback address",
+                ..
+            },
+            "{url}"
         );
     }
     assert!(server.requests().is_empty());
@@ -397,13 +396,13 @@ fn a_redirect_to_a_private_address_is_blocked() {
         ("http://169.254.169.254", &[Method::Get]),
     ]);
     let error = fetch(&service(Limits::default()), Request::get(start.origin()), &scope).unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         error,
         HttpError::BlockedAddress {
             reason: "a link-local address",
             ..
         }
-    ));
+    );
 }
 
 #[test]

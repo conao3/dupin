@@ -692,6 +692,8 @@ impl CommandRegistry {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::*;
 
     fn id(value: &str) -> CommandId {
@@ -784,11 +786,11 @@ mod tests {
             .set_default_providers(vec![default.clone(), recent.clone()], None)
             .unwrap();
         let effects = session.set_commands(replacement).unwrap();
-        assert!(matches!(
+        assert_matches!(
             effects.as_slice(),
             [crate::Effect::ClearQuery, crate::Effect::Search { command, query, .. }]
                 if *command == recent && query.is_empty()
-        ));
+        );
         assert_eq!(session.command_id(), &default);
         assert!(session.query().is_empty());
         assert!(!session.deliver_from(active, crate::searcher::Delivery::Done { generation }));

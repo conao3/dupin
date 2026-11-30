@@ -1,3 +1,4 @@
+use std::assert_matches;
 use std::path::PathBuf;
 
 use super::*;
@@ -148,7 +149,7 @@ fn saved_records_are_validated() {
 
     let mut store = MemoryLocal::default();
     store.set_unreadable(Some("the Keychain is locked"));
-    assert!(matches!(Local::load(&mut store), Err(StoreError::Read(_))));
+    assert_matches!(Local::load(&mut store), Err(StoreError::Read(_)));
 }
 
 #[test]

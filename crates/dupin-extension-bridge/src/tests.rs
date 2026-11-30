@@ -2,6 +2,7 @@
 //! request crosses to this process, the broker decides and a fixture service answers. Storage
 //! is the real encrypted store in a temporary folder, under an in-memory key.
 
+use std::assert_matches;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -338,7 +339,7 @@ fn a_request_without_consent_fails_and_waits_for_the_user_who_runs_nothing_by_gr
     assert_eq!(world.stored(), [serde_json::json!({ "last": "hello" })]);
 
     // A consent for another revision than the installed one is refused.
-    assert!(matches!(
+    assert_matches!(
         world.bridge.allow(
             &world.id,
             &Revision::new("sha256:other").unwrap(),
@@ -346,7 +347,7 @@ fn a_request_without_consent_fails_and_waits_for_the_user_who_runs_nothing_by_gr
             None
         ),
         Err(SaveError::Refused(BrokerError::StaleRevision))
-    ));
+    );
 }
 
 #[test]
@@ -1119,7 +1120,7 @@ fn a_choice_that_cannot_be_saved_changes_nothing() {
     let id = PackageId::new("weather").unwrap();
     bridge.install(&id, revision(), Capabilities::default());
     local.set_unwritable(Some("the disk is full"));
-    assert!(matches!(bridge.set_enabled(&id, true), Err(SaveError::Store(_))));
+    assert_matches!(bridge.set_enabled(&id, true), Err(SaveError::Store(_)));
     assert!(!bridge.is_enabled(&id));
     assert!(!bridge.is_turned_off(&id));
 }
@@ -1232,14 +1233,14 @@ fn unreadable_grants_grant_nothing_are_never_overwritten_and_are_read_once_they_
         revision(),
         Capabilities::parse(&serde_json::json!({ "dictionary": ["lookup"] })).unwrap(),
     );
-    assert!(matches!(
+    assert_matches!(
         bridge.set_enabled(&id, true),
         Err(SaveError::Refused(BrokerError::GrantsUnreadable))
-    ));
-    assert!(matches!(
+    );
+    assert_matches!(
         bridge.forget_grants(&id),
         Err(SaveError::Refused(BrokerError::GrantsUnreadable))
-    ));
+    );
     assert_eq!(local.records()[&id], saved, "what is stored is never overwritten");
 
     assert!(!bridge.grants_read());

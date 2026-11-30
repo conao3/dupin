@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 use std::cell::RefCell;
 
 fn text(max_bytes: usize) -> Input {
@@ -641,7 +642,7 @@ fn a_missing_or_non_executable_target_is_reported_before_spawning() {
             Options::default(),
         )
         .unwrap();
-        assert!(matches!(
+        assert_matches!(
             run(
                 &profile,
                 &BTreeMap::new(),
@@ -650,7 +651,7 @@ fn a_missing_or_non_executable_target_is_reported_before_spawning() {
                 &AtomicBool::new(false)
             ),
             Err(ExecError::Unavailable(_))
-        ));
+        );
     }
     assert!(spawner.launches.borrow().is_empty());
 }
@@ -705,5 +706,5 @@ fn only_a_profile_that_asks_for_the_ssh_agent_receives_its_socket() {
             ..Options::default()
         },
     );
-    assert!(matches!(script, Err(ExecError::InvalidProfile(_))));
+    assert_matches!(script, Err(ExecError::InvalidProfile(_)));
 }

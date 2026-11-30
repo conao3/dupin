@@ -179,6 +179,7 @@ fn run(
 mod tests {
     use super::*;
 
+    use std::assert_matches;
     use std::path::PathBuf;
     use std::sync::Mutex;
     use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
@@ -231,7 +232,7 @@ mod tests {
             }
         }
         assert!(got.iter().all(|d| d.generation() == 2), "{got:?}");
-        assert!(matches!(&got[0], Delivery::Batch { items, .. } if items[0].display_title() == "fast"));
+        assert_matches!(&got[0], Delivery::Batch { items, .. } if items[0].display_title() == "fast");
     }
 
     struct Sections;
@@ -264,11 +265,11 @@ mod tests {
         let searcher = Searcher::spawn("test", Arc::new(Sections), move |d| tx.send(d).unwrap());
         searcher.search(1, String::new(), None, None, 3);
         let got = Vec::from_fn(3, |_| rx.recv_timeout(Duration::from_secs(5)).unwrap());
-        assert!(matches!(
+        assert_matches!(
             &got[0],
             Delivery::Presented { batch, .. } if batch.section.as_deref() == Some("Today") && batch.items.len() == 2
-        ));
-        assert!(matches!(&got[1], Delivery::Batch { items, .. } if items.len() == 1));
+        );
+        assert_matches!(&got[1], Delivery::Batch { items, .. } if items.len() == 1);
         assert_eq!(got[2], Delivery::Done { generation: 1 });
     }
 
@@ -303,11 +304,11 @@ mod tests {
         let searcher = Searcher::spawn("test", Arc::new(Nothing), move |d| tx.send(d).unwrap());
         searcher.search(1, String::new(), None, None, 10);
         let got = Vec::from_fn(2, |_| rx.recv_timeout(Duration::from_secs(5)).unwrap());
-        assert!(matches!(
+        assert_matches!(
             &got[0],
             Delivery::Presented { batch, .. }
                 if batch.items.is_empty() && batch.empty_text.as_deref() == Some("Nothing here")
-        ));
+        );
         assert_eq!(got[1], Delivery::Done { generation: 1 });
     }
 

@@ -228,6 +228,8 @@ pub fn register(
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::*;
     use crate::features::{
         calculator::CALCULATOR,
@@ -307,16 +309,16 @@ mod tests {
         assert_eq!(listed, ["web"]);
         assert_eq!(web.preferences["webFallbacks"], serde_json::json!(["web"]));
         assert_eq!(web.aliases.keys().collect::<Vec<_>>(), ["web"]);
-        assert!(matches!(
+        assert_matches!(
             registry.holder("web"),
             Some(dupin_core::KeywordHolder::Web("Search Example"))
-        ));
+        );
 
         let mut session = Session::new(History::default(), registry).unwrap();
-        assert!(matches!(
+        assert_matches!(
             session.refresh().as_slice(),
             [Effect::Search { command, .. }] if command.as_str() == "recent.items"
-        ));
+        );
         let effects = session.set_query("manifest");
         let providers: Vec<_> = effects
             .iter()
@@ -540,10 +542,10 @@ mod tests {
             ..Config::default()
         };
         let mut session = Session::new(History::default(), configured(&config).unwrap().registry).unwrap();
-        assert!(matches!(
+        assert_matches!(
             session.refresh().as_slice(),
             [Effect::Search { command, query, .. }] if *command == id(RECENT) && query.is_empty()
-        ));
+        );
 
         config.show_recent = false;
         let effects = session
@@ -1059,11 +1061,11 @@ mod tests {
         assert!(notice.contains("web searches"));
         assert_eq!(configured.snippets["snippets"].as_array().unwrap().len(), 1);
         let mut session = Session::new(History::default(), configured.registry).unwrap();
-        assert!(matches!(
+        assert_matches!(
             session.set_query("s ").as_slice(),
             [Effect::ReplaceQuery(text), Effect::Search { command, query, .. }]
                 if text.is_empty() && *command == id(SNIPPETS) && query.is_empty()
-        ));
+        );
     }
 
     #[test]

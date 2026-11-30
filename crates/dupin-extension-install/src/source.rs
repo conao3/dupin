@@ -161,6 +161,8 @@ pub(crate) fn is_full_commit(rev: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::*;
 
     fn parse(spec: &str) -> Result<Source, Error> {
@@ -179,7 +181,7 @@ mod tests {
         );
         let plain = parse("github:ryo/word-count.git").unwrap();
         assert_eq!(plain.locator(), "github:ryo/word-count");
-        assert!(matches!(plain, Source::GitHub { rev: None, .. }));
+        assert_matches!(plain, Source::GitHub { rev: None, .. });
         for bad in [
             "github:ryo",
             "github:../x",
@@ -207,12 +209,12 @@ mod tests {
                 rev: None
             }
         );
-        assert!(matches!(
+        assert_matches!(
             parse("git@github.com:ryo/ext.git@v1").unwrap(),
             Source::Git { rev: Some(rev), .. } if rev == "v1"
-        ));
+        );
         assert!(parse("http://example.com/x.git").is_err());
-        assert!(matches!(parse("ext::sh -c touch").unwrap(), Source::Path(_)));
+        assert_matches!(parse("ext::sh -c touch").unwrap(), Source::Path(_));
         assert!(parse("https://example.com/a b.git").is_err());
         assert!(parse("git://example.com/x.git").is_err());
         assert!(parse("--upload-pack=touch").is_err());

@@ -1,3 +1,5 @@
+use std::assert_matches;
+
 use super::*;
 
 const HOUR: Millis = 3_600_000;
@@ -162,10 +164,7 @@ fn a_range_beyond_the_declared_window_is_out_of_scope() {
             future_days: 40
         }
     );
-    assert!(matches!(
-        calendar.events(&far, WEEK),
-        Err(ServiceError::OutOfScope(_))
-    ));
+    assert_matches!(calendar.events(&far, WEEK), Err(ServiceError::OutOfScope(_)));
 
     let back = Query::new(TODAY - 8 * DAY, TODAY, None, None, None).unwrap();
     assert_eq!(
@@ -175,10 +174,7 @@ fn a_range_beyond_the_declared_window_is_out_of_scope() {
             future_days: 0
         }
     );
-    assert!(matches!(
-        calendar.events(&back, WEEK),
-        Err(ServiceError::OutOfScope(_))
-    ));
+    assert_matches!(calendar.events(&back, WEEK), Err(ServiceError::OutOfScope(_)));
 
     let today_only = Bounds {
         past_days: 0,
