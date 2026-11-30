@@ -333,7 +333,7 @@ fn respond(method: &str, params: &Map<String, Value>, host: &impl Host) -> Resul
                 "serverInfo": {
                     "name": "dupin",
                     "title": "Dupin",
-                    "version": include_str!("../../../VERSION").trim(),
+                    "version": crate::VERSION,
                 },
                 "instructions": INSTRUCTIONS,
             }))

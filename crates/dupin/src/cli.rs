@@ -425,7 +425,7 @@ fn execute(action: Action, json: bool) -> Result<Value, Failure> {
             Ok(Value::Null)
         }
         Action::Version => {
-            let version = include_str!("../../../VERSION").trim();
+            let version = crate::VERSION;
             if json {
                 Ok(serde_json::json!({"version":version}))
             } else {
