@@ -114,10 +114,9 @@ impl Descriptor {
         let rest = bytes
             .strip_prefix(MAGIC.as_slice())?
             .strip_prefix(&[FILE_FORMAT])?;
-        let (nonce, ciphertext) = rest.split_at_checked(NONCE_LEN)?;
-        let nonce: [u8; NONCE_LEN] = nonce.try_into().ok()?;
+        let (nonce, ciphertext) = rest.split_first_chunk::<NONCE_LEN>()?;
         let key = seal::derive(vault, "device-descriptor");
-        let plain = seal::open(&key, &nonce, &aad(vault, device), ciphertext)?;
+        let plain = seal::open(&key, nonce, &aad(vault, device), ciphertext)?;
         serde_json::from_slice(&plain).ok()
     }
 

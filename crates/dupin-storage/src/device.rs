@@ -297,12 +297,12 @@ fn read(path: &Path, keys: &StateKeys) -> Result<Read, Error> {
         if version != VERSION {
             return None;
         }
-        let (tag, rest) = rest.split_at_checked(KEY_TAG_LEN)?;
-        if KeySource::from_tag(tag.try_into().ok()?)? != KeySource::Device {
+        let (tag, rest) = rest.split_first_chunk::<KEY_TAG_LEN>()?;
+        if KeySource::from_tag(tag)? != KeySource::Device {
             return None;
         }
-        let (nonce, ciphertext) = rest.split_at_checked(NONCE_LEN)?;
-        Some((<[u8; NONCE_LEN]>::try_from(nonce).ok()?, ciphertext))
+        let (nonce, ciphertext) = rest.split_first_chunk::<NONCE_LEN>()?;
+        Some((*nonce, ciphertext))
     })();
     let Some((nonce, ciphertext)) = sealed else {
         return Ok(Read::Damaged);

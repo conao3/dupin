@@ -42,8 +42,8 @@ impl KeySource {
     }
 
     pub fn from_tag(tag: &[u8; KEY_TAG_LEN]) -> Option<Self> {
-        let id: [u8; ID_LEN] = tag[1..1 + ID_LEN].try_into().expect("tag layout");
-        let epoch = u32::from_le_bytes(tag[1 + ID_LEN..].try_into().expect("tag layout"));
+        let id: [u8; ID_LEN] = *tag[1..].first_chunk().expect("tag layout");
+        let epoch = u32::from_le_bytes(*tag.last_chunk().expect("tag layout"));
         match tag[0] {
             0 if id == [0; ID_LEN] && epoch == 0 => Some(KeySource::Device),
             1 if epoch >= 1 => Some(KeySource::Vault { id, epoch }),
@@ -199,7 +199,7 @@ impl NamespaceKeys {
 
     pub fn blob_nonce(&self, handle: &[u8; 32]) -> [u8; NONCE_LEN] {
         let mac = hmac(self.blob_nonce.as_ref(), &[handle]);
-        mac[..NONCE_LEN].try_into().expect("an HMAC-SHA256 is 32 bytes")
+        *mac.first_chunk().expect("an HMAC-SHA256 is 32 bytes")
     }
 
     pub fn open(
@@ -223,7 +223,7 @@ impl NamespaceKeys {
     /// The record ID an owner's logical key maps to, so the key itself is never written.
     pub fn key_id(&self, key: &str) -> [u8; ID_LEN] {
         let mac = hmac(self.name.as_ref(), &[b"record-key", key.as_bytes()]);
-        mac[..ID_LEN].try_into().expect("an HMAC-SHA256 is 32 bytes")
+        *mac.first_chunk().expect("an HMAC-SHA256 is 32 bytes")
     }
 
     /// A tag the host vouches for `value` with, apart from every record ID, which an owner can

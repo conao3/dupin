@@ -323,8 +323,8 @@ pub fn read<T: for<'de> Deserialize<'de>>(reader: &mut impl Read) -> io::Result<
         Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
         Err(error) => return Err(error),
     }
-    let header_len = u32::from_be_bytes(lengths[..4].try_into().expect("four bytes")) as usize;
-    let tail_len = u32::from_be_bytes(lengths[4..].try_into().expect("four bytes")) as usize;
+    let header_len = u32::from_be_bytes(*lengths.first_chunk().expect("four bytes")) as usize;
+    let tail_len = u32::from_be_bytes(*lengths.last_chunk().expect("four bytes")) as usize;
     if header_len > MAX_HEADER_BYTES || tail_len > MAX_TAIL_BYTES {
         return Err(io::Error::new(io::ErrorKind::InvalidData, "frame too large"));
     }

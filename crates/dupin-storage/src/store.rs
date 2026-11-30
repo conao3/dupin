@@ -169,14 +169,12 @@ impl FromStr for Cursor {
 
     fn from_str(text: &str) -> Result<Self, Error> {
         let bytes = unhex::<{ 8 + 2 * ID_LEN }>(text).ok_or(Error::NotFound)?;
-        let (hlc, rest) = bytes.split_at(8);
-        let (device, id) = rest.split_at(ID_LEN);
         Ok(Self {
             stamp: Stamp {
-                hlc: u64::from_be_bytes(hlc.try_into().expect("8 bytes")),
-                device: DeviceId(device.try_into().expect("ID length")),
+                hlc: u64::from_be_bytes(*bytes.first_chunk().expect("8 bytes")),
+                device: DeviceId(*bytes[8..].first_chunk().expect("ID length")),
             },
-            id: RecordId(id.try_into().expect("ID length")),
+            id: RecordId(*bytes.last_chunk().expect("ID length")),
         })
     }
 }
@@ -1088,13 +1086,9 @@ fn parse_sealed<'a>(
     bytes: &'a [u8],
 ) -> Option<(Option<KeySource>, [u8; NONCE_LEN], &'a [u8])> {
     let rest = bytes.strip_prefix(magic.as_slice())?.strip_prefix(&[VERSION])?;
-    let (tag, rest) = rest.split_at_checked(KEY_TAG_LEN)?;
-    let (nonce, ciphertext) = rest.split_at_checked(NONCE_LEN)?;
-    Some((
-        KeySource::from_tag(tag.try_into().ok()?),
-        nonce.try_into().ok()?,
-        ciphertext,
-    ))
+    let (tag, rest) = rest.split_first_chunk::<KEY_TAG_LEN>()?;
+    let (nonce, ciphertext) = rest.split_first_chunk::<NONCE_LEN>()?;
+    Some((KeySource::from_tag(tag), *nonce, ciphertext))
 }
 
 enum Prefix {
@@ -1114,7 +1108,7 @@ fn classify(magic: &[u8; 4], prefix: &[u8], source: KeySource) -> Prefix {
         VERSION => {}
         _ => return Prefix::Damaged,
     }
-    let tag: &[u8; KEY_TAG_LEN] = rest[1..1 + KEY_TAG_LEN].try_into().expect("prefix length");
+    let tag: &[u8; KEY_TAG_LEN] = rest[1..].first_chunk().expect("prefix length");
     match KeySource::from_tag(tag) {
         Some(tagged) if tagged == source => Prefix::Ours,
         Some(_) => Prefix::Skip,
@@ -1188,12 +1182,8 @@ fn read_header(keys: &NamespaceKeys, path: &Path, id: &RecordId) -> Result<Optio
         Prefix::Skip => return Ok(None),
         Prefix::Damaged => return Err(corrupt()),
     }
-    let origin = DeviceId(
-        prefix[PREFIX_LEN..PREFIX_LEN + ID_LEN]
-            .try_into()
-            .expect("ID length"),
-    );
-    let header_len = u32::from_le_bytes(prefix[PREFIX_LEN + ID_LEN..].try_into().expect("4 bytes")) as usize;
+    let origin = DeviceId(*prefix[PREFIX_LEN..].first_chunk().expect("ID length"));
+    let header_len = u32::from_le_bytes(*prefix.last_chunk().expect("4 bytes")) as usize;
     if header_len > MAX_HEADER_LEN {
         return Err(corrupt());
     }
@@ -1874,27 +1864,24 @@ struct Opened {
 /// that the file is exactly as long as its header says.
 fn open_record(keys: &NamespaceKeys, id: &RecordId, bytes: &[u8]) -> Result<Opened, Error> {
     let corrupt = || Error::Corrupt(format!("record {id}"));
-    let (prefix, rest) = bytes.split_at_checked(RECORD_PREFIX_LEN).ok_or_else(corrupt)?;
+    let (prefix, rest) = bytes
+        .split_first_chunk::<RECORD_PREFIX_LEN>()
+        .ok_or_else(corrupt)?;
     match classify(RECORD_MAGIC, prefix, keys.source()) {
         Prefix::Ours => {}
         Prefix::Skip => return Err(Error::NewerFormat),
         Prefix::Damaged => return Err(corrupt()),
     }
-    let origin = DeviceId(
-        prefix[PREFIX_LEN..PREFIX_LEN + ID_LEN]
-            .try_into()
-            .expect("ID length"),
-    );
-    let header_len = u32::from_le_bytes(prefix[PREFIX_LEN + ID_LEN..].try_into().expect("4 bytes")) as usize;
+    let origin = DeviceId(*prefix[PREFIX_LEN..].first_chunk().expect("ID length"));
+    let header_len = u32::from_le_bytes(*prefix.last_chunk().expect("4 bytes")) as usize;
     if header_len > MAX_HEADER_LEN {
         return Err(corrupt());
     }
-    let (header_nonce, rest) = rest.split_at_checked(NONCE_LEN).ok_or_else(corrupt)?;
-    let header_nonce: [u8; NONCE_LEN] = header_nonce.try_into().expect("nonce length");
+    let (header_nonce, rest) = rest.split_first_chunk::<NONCE_LEN>().ok_or_else(corrupt)?;
     let (header_ct, rest) = rest.split_at_checked(header_len).ok_or_else(corrupt)?;
     let header_plain = keys
         .open(
-            &header_nonce,
+            header_nonce,
             &RecordFile::header_aad(keys, &origin, id),
             header_ct.to_vec(),
         )
@@ -1909,14 +1896,13 @@ fn open_record(keys: &NamespaceKeys, id: &RecordId, bytes: &[u8]) -> Result<Open
         }
         Zeroizing::new(Vec::new())
     } else {
-        let (body_nonce, body_ct) = rest.split_at_checked(NONCE_LEN).ok_or_else(corrupt)?;
+        let (body_nonce, body_ct) = rest.split_first_chunk::<NONCE_LEN>().ok_or_else(corrupt)?;
         if body_ct.len() as u64 != header.body_len + TAG_LEN as u64 {
             return Err(corrupt());
         }
-        let body_nonce: [u8; NONCE_LEN] = body_nonce.try_into().expect("nonce length");
         keys.open(
-            &body_nonce,
-            &RecordFile::body_aad(keys, &origin, id, &header_nonce),
+            body_nonce,
+            &RecordFile::body_aad(keys, &origin, id, header_nonce),
             body_ct.to_vec(),
         )
         .ok_or_else(corrupt)?
@@ -1974,7 +1960,7 @@ fn file_source(magic: &[u8; 4], path: &Path) -> Result<Option<KeySource>, Error>
     if rest[0] != VERSION {
         return Ok(None);
     }
-    Ok(KeySource::from_tag(rest[1..].try_into().expect("prefix length")))
+    Ok(KeySource::from_tag(prefix.last_chunk().expect("prefix length")))
 }
 
 #[cfg(test)]
