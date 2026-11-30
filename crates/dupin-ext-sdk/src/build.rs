@@ -117,6 +117,8 @@ pub(crate) fn missing_rolldown() -> Diagnostic {
     .hint("Add it to the package with `bun add -d rolldown` or `pnpm add -D rolldown`; Dupin never downloads a bundler.")
 }
 
+// Appended to the path's bytes rather than added as an extension, which would drop a trailing
+// separator and name a sibling's map: a failed build restores or removes this path.
 fn map_path(outfile: &Path) -> PathBuf {
     let mut map = outfile.as_os_str().to_owned();
     map.push(".map");

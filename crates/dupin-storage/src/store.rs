@@ -463,11 +463,7 @@ impl Storage {
 
     fn state_path(&self) -> PathBuf {
         match self.dir.file_name() {
-            Some(name) => {
-                let mut name = name.to_owned();
-                name.push(".state");
-                self.dir.with_file_name(name)
-            }
+            Some(_) => self.dir.with_added_extension("state"),
             // A root with no name of its own; `.state` can never be a namespace.
             None => self.dir.join(".state"),
         }

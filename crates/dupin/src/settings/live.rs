@@ -346,7 +346,7 @@ fn roots<'a>(files: impl IntoIterator<Item = &'a Path>) -> WatchRoots {
     let mut problem = None;
     let mut paths = Vec::new();
     for path in files {
-        let configured = match absolute(path) {
+        let configured = match std::path::absolute(path) {
             Ok(path) => path,
             Err(error) => {
                 problem = Some(format!(
@@ -367,14 +367,6 @@ fn roots<'a>(files: impl IntoIterator<Item = &'a Path>) -> WatchRoots {
     paths.sort();
     paths.dedup();
     WatchRoots { paths, problem }
-}
-
-fn absolute(path: &Path) -> io::Result<PathBuf> {
-    if path.is_absolute() {
-        Ok(path.to_owned())
-    } else {
-        Ok(std::env::current_dir()?.join(path))
-    }
 }
 
 fn add_parent(path: &Path, roots: &mut Vec<PathBuf>) {

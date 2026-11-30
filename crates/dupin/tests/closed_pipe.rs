@@ -3,15 +3,12 @@
 #![cfg(unix)]
 
 use dupin_spawn::{Command, Stdio};
-use std::fs::File;
-use std::os::fd::FromRawFd;
+use std::os::fd::OwnedFd;
 
 /// A stdout whose read end is already closed, so every write fails with EPIPE.
 fn closed_pipe() -> Stdio {
-    let mut fds = [0; 2];
-    assert_eq!(unsafe { libc::pipe(fds.as_mut_ptr()) }, 0);
-    unsafe { libc::close(fds[0]) };
-    Stdio::from(unsafe { File::from_raw_fd(fds[1]) })
+    let (_, writer) = std::io::pipe().unwrap();
+    Stdio::from(OwnedFd::from(writer))
 }
 
 fn exits_quietly(args: &[&str]) {

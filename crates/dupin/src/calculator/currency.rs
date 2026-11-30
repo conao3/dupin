@@ -331,7 +331,7 @@ fn refresh_locked(
 
 fn write_cache(directory: &Path, xml: &str) -> io::Result<SystemTime> {
     let destination = directory.join(XML_FILE);
-    let temporary = destination.with_extension("xml.tmp");
+    let temporary = destination.with_added_extension("tmp");
     // The refresh lock gives this writer exclusive access, including to a previous crash's file.
     match fs::remove_file(&temporary) {
         Ok(()) => {}
@@ -381,6 +381,7 @@ pub(super) fn fixture() -> Snapshot {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs::FileTimes;
 
     #[test]
     fn parses_only_valid_ecb_rates() {
@@ -458,18 +459,17 @@ mod tests {
         };
         refresh(path, &state, &|| Some(FIXTURE.into()), &|| {}).unwrap();
         assert_eq!(fs::read_to_string(path.join(XML_FILE)).unwrap(), FIXTURE);
-        fs::OpenOptions::new()
-            .write(true)
-            .open(path.join(XML_FILE))
-            .unwrap()
-            .set_modified(SystemTime::now() - INTERVAL)
-            .unwrap();
+        fs::set_times(
+            path.join(XML_FILE),
+            FileTimes::new().set_modified(SystemTime::now() - INTERVAL),
+        )
+        .unwrap();
         for bad in ["<html/>".into(), FIXTURE.replace("2026-11-20", "2026-11-19")] {
-            let marker = fs::OpenOptions::new()
-                .write(true)
-                .open(path.join(ATTEMPT_FILE))
-                .unwrap();
-            marker.set_modified(SystemTime::now() - INTERVAL).unwrap();
+            fs::set_times(
+                path.join(ATTEMPT_FILE),
+                FileTimes::new().set_modified(SystemTime::now() - INTERVAL),
+            )
+            .unwrap();
             let attempts = std::cell::Cell::new(0);
             refresh(
                 path,
@@ -492,7 +492,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let other = dir.path().join("other");
         fs::write(&other, "original").unwrap();
-        let temporary = dir.path().join(XML_FILE).with_extension("xml.tmp");
+        let temporary = dir.path().join(XML_FILE).with_added_extension("tmp");
         std::os::unix::fs::symlink(&other, &temporary).unwrap();
         write_cache(dir.path(), FIXTURE).unwrap();
         assert!(!temporary.exists());
