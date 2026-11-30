@@ -8,6 +8,7 @@ use crate::build::CONFIG;
 use crate::manifest::MANIFEST_FILE;
 
 const TS_SOURCE: &str = "src/main.ts";
+const JS_SOURCE: &str = "src/main.js";
 const TS_MAIN: &str = "dist/main.js";
 const TS_MAIN_DIR: &str = "dist";
 /// The icon a new package starts with, which its author swaps for one of their own.
@@ -17,7 +18,7 @@ const ROLLDOWN_VERSION: &str = "1.3.2";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Template {
-    /// `main.js`, run as written.
+    /// `src/main.js`, run as written.
     JavaScript,
     /// `src/main.ts`, run as written once Dupin erases its types.
     TypeScript,
@@ -75,7 +76,7 @@ fn files(name: &str, title: &str, template: Template) -> Vec<(&'static str, Stri
     // Written by hand to keep the conventional key order; serde_json's maps sort their keys.
     let string = |value: &str| Value::from(value).to_string();
     let (source, main) = match template {
-        Template::JavaScript => (String::new(), String::new()),
+        Template::JavaScript => (String::new(), format!(",\n\t\t\"main\": {}", string(JS_SOURCE))),
         Template::TypeScript => (String::new(), format!(",\n\t\t\"main\": {}", string(TS_SOURCE))),
         Template::Bundled => (
             format!(
@@ -135,7 +136,7 @@ fn files(name: &str, title: &str, template: Template) -> Vec<(&'static str, Stri
     ];
     match template {
         Template::JavaScript => files.extend([
-            ("main.js", include_str!("../templates/main.js").to_owned()),
+            (JS_SOURCE, include_str!("../templates/main.js").to_owned()),
             (
                 "jsconfig.json",
                 include_str!("../templates/jsconfig.json").to_owned(),

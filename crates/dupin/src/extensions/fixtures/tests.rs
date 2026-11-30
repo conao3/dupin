@@ -49,7 +49,7 @@ fn a_scaffolded_package_passes_its_own_fixture() {
 fn a_mismatch_fails_with_the_path_and_both_values_and_update_rewrites_it() {
     dupin_extension_host::skip_inside_a_sandbox!();
     let (_root, package) = scaffolded(dupin_ext_sdk::Template::JavaScript);
-    let main = package.join("main.js");
+    let main = package.join("src/main.js");
     let source = fs::read_to_string(&main).unwrap();
     fs::write(&main, source.replace("`Hello, ${name}!`", "`Hi, ${name}!`")).unwrap();
 
@@ -86,7 +86,7 @@ fn a_mismatch_fails_with_the_path_and_both_values_and_update_rewrites_it() {
 fn errors_steps_that_cannot_run_and_broken_fixtures_are_reported_apart() {
     dupin_extension_host::skip_inside_a_sandbox!();
     let (_root, package) = scaffolded(dupin_ext_sdk::Template::JavaScript);
-    let main = package.join("main.js");
+    let main = package.join("src/main.js");
     let source = fs::read_to_string(&main).unwrap();
     fs::write(
         &main,
@@ -130,7 +130,7 @@ fn errors_steps_that_cannot_run_and_broken_fixtures_are_reported_apart() {
     assert_eq!(boom["code"], "search-threw");
     assert_eq!(
         (boom["file"].as_str(), boom["line"].as_u64()),
-        (Some("main.js"), Some(10))
+        (Some("src/main.js"), Some(10))
     );
 
     assert_eq!(fixtures[1]["passed"], false);
@@ -162,7 +162,7 @@ fn the_fixture_fixes_the_clock_seed_and_time_zone() {
     dupin_extension_host::skip_inside_a_sandbox!();
     let (_root, package) = scaffolded(dupin_ext_sdk::Template::JavaScript);
     fs::write(
-        package.join("main.js"),
+        package.join("src/main.js"),
         "export function search() {\n\tconst now = new Date();\n\treturn [{ title: `${now.toISOString()} ${now.getHours()}:${now.getMinutes()} ${Math.random()}` }];\n}\n",
     )
     .unwrap();
@@ -199,14 +199,14 @@ fn the_fixture_fixes_the_clock_seed_and_time_zone() {
     );
 }
 
-/// A package whose `package.json` declares `capabilities`, with `main.js`.
+/// A package whose `package.json` declares `capabilities`, with `src/main.js`.
 fn capable(capabilities: Value, main: &str) -> (tempfile::TempDir, PathBuf) {
     let (root, package) = scaffolded(dupin_ext_sdk::Template::JavaScript);
     let manifest = package.join("package.json");
     let mut json: Value = serde_json::from_str(&fs::read_to_string(&manifest).unwrap()).unwrap();
     json["dupin"]["capabilities"] = capabilities;
     fs::write(&manifest, json.to_string()).unwrap();
-    fs::write(package.join("main.js"), main).unwrap();
+    fs::write(package.join("src/main.js"), main).unwrap();
     fs::remove_file(package.join("fixtures/search.json")).unwrap();
     (root, package)
 }
@@ -725,7 +725,7 @@ fn render_scripts_type_each_query_and_move_to_each_selection() {
     dupin_extension_host::skip_inside_a_sandbox!();
     let (_root, package) = scaffolded(dupin_ext_sdk::Template::JavaScript);
     fs::write(
-        package.join("main.js"),
+        package.join("src/main.js"),
         "export function search(query) { return [1, 2, 3].map((n) => ({ title: `${query} ${n}`, text: query || '-' })); }",
     )
     .unwrap();

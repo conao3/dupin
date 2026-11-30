@@ -35,7 +35,7 @@ Every command compiles and runs the package in the same sandboxed extension host
 
 | Flag       | `dupin.main`   | For                                                          |
 | ---------- | -------------- | ------------------------------------------------------------ |
-| None       | `main.js`      | Plain JavaScript.                                            |
+| None       | `src/main.js`  | Plain JavaScript.                                            |
 | `--ts`     | `src/main.ts`  | TypeScript that Dupin runs as written.                       |
 | `--bundle` | `dist/main.js` | A package with npm dependencies, bundled from `src/main.ts`. |
 
@@ -47,7 +47,7 @@ The folder must be new or empty. Its name becomes the id, so it takes 1–64 low
 | File                          | Purpose                                                                                                                                                                                 |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `package.json`                | The name, version 0.1.0, `"keywords": ["dupin-extension"]` and the `dupin` key, with the id as the keyword and `sf:puzzlepiece.extension` as the [icon](./extension-manifest.md#icons). |
-| `main.js` or `src/main.ts`    | A `search` that greets the query: `src/main.ts` with `--ts` or `--bundle`.                                                                                                              |
+| `src/main.js`, `src/main.ts`  | A `search` that greets the query: JavaScript by default, TypeScript with `--ts` or `--bundle`.                                                                                          |
 | `dupin.d.ts`                  | The API's declarations, for editors and `tsc --noEmit`.                                                                                                                                 |
 | `fixtures/search.json`        | A [fixture](#fixtures): a query, the row it answers with and what Enter on it does.                                                                                                     |
 | `README.md`                   | How to develop, build and share the package.                                                                                                                                            |

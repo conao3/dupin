@@ -139,8 +139,8 @@ fn javascript_scaffold_checks_and_answers_its_fixture() {
             "dupin.d.ts",
             "fixtures/search.json",
             "jsconfig.json",
-            "main.js",
-            "package.json"
+            "package.json",
+            "src/main.js"
         ]
         .map(std::path::PathBuf::from)
     );
@@ -150,7 +150,7 @@ fn javascript_scaffold_checks_and_answers_its_fixture() {
     assert_eq!(manifest["keywords"], json!(["dupin-extension"]));
     assert_eq!(
         manifest["dupin"],
-        json!({ "title": "Hello World", "keyword": "hello-world", "icon": "sf:puzzlepiece.extension" })
+        json!({ "title": "Hello World", "keyword": "hello-world", "icon": "sf:puzzlepiece.extension", "main": "src/main.js" })
     );
     assert!(manifest.get("source").is_none());
     assert_eq!(
@@ -165,7 +165,7 @@ fn javascript_scaffold_checks_and_answers_its_fixture() {
     assert!(!readme.contains("## Build"));
 
     validate(&dir).unwrap();
-    assert_eq!(crate::manifest::read_package(&dir).unwrap().main, "main.js");
+    assert_eq!(crate::manifest::read_package(&dir).unwrap().main, "src/main.js");
     assert_fixture_matches(&dir);
 
     let built = build(&dir, None, BuildOptions::default(), &validate).unwrap();

@@ -89,7 +89,7 @@ fn test_replays_fixtures_and_render_draws_the_same_bytes_every_time() {
         "an activation doesn't change the panel"
     );
 
-    let main = package.join("main.js");
+    let main = package.join("src/main.js");
     let source = std::fs::read_to_string(&main).unwrap();
     std::fs::write(&main, source.replace("`Hello, ${name}!`", "`Hi, ${name}!`")).unwrap();
     let failed = dupin(&["ext".as_ref(), "test".as_ref(), package.as_os_str()]);

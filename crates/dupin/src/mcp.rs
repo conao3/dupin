@@ -1216,7 +1216,7 @@ mod tests {
         let package = root.join("spinner");
         dupin_ext_sdk::scaffold(&package, dupin_ext_sdk::Template::JavaScript).unwrap();
         std::fs::write(
-            package.join("main.js"),
+            package.join("src/main.js"),
             "export function search() { return [{ title: 'Spin', actions: [{ title: 'Spin', run: 'spin' }] }]; }\n\
              export const actions = { spin() { for (;;) {} } };\n",
         )
