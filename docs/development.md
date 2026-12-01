@@ -311,7 +311,7 @@ The `Docs glass` workflow (`.github/workflows/docs-glass.yml`) runs the same on 
 
 ## Native E2E evidence
 
-The suite runs in two launches of the app. The second is a recording (`run-suite --recording`, with a home of its own), which is the only way a runner has calendar events: it opens Calendar search on the fixture events and joins Design review's Google Meet call from ⌘K, which opens Safari. Its screenshots and video sit beside the first launch's under `calendar-` names.
+The suite runs in two launches of the app. The second is a recording (`run-suite --recording`, with a home of its own), which is the only way a runner has calendar events: it opens Calendar search on the fixture events and joins Design review's Google Meet call from ⌘K: Dupin's trace must show, by host alone, that macOS took the held link to `meet.google.com`. A recording alone traces that host, since elsewhere even a host such as a company's own `acme.zoom.us` is the user's. Which app then opens the link is the Mac's choice, so the stage only screenshots what came to the front. Its screenshots and video sit beside the first launch's under `calendar-` names.
 
 CI collects screenshots and any MP4, MOV or WebM recordings in `e2e-media`, with
 logs and detailed replies in `e2e`. The reporting workflow uses the same body
@@ -372,7 +372,7 @@ nu scripts/footprint.nu
 
 ## Timing a summon
 
-`DUPIN_TRACE=1` prints when the launch hotkey is registered and, for each summon, when the hotkey handler ran and when the next frame was drawn, with wall-clock times to line up with an outside measurement of when the window reached the screen.
+`DUPIN_TRACE=1` prints when the launch hotkey is registered and, for each summon, when the hotkey handler ran and when the next frame was drawn, with wall-clock times to line up with an outside measurement of when the window reached the screen. In a recording it also prints the host of each held link macOS took.
 
 ## Keypress latency
 

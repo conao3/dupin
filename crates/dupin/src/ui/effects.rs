@@ -152,7 +152,7 @@ impl Ui {
         self.run_native_action(move || dupin_mac::workspace::run(&action));
     }
 
-    fn run_native_action(&self, run: impl FnOnce() -> Result<(), String> + Send + 'static) {
+    pub(super) fn run_native_action(&self, run: impl FnOnce() -> Result<(), String> + Send + 'static) {
         let me = self.me.clone();
         let busy = Busy::new(self.running.clone());
         std::thread::spawn(move || {

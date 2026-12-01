@@ -526,7 +526,11 @@ impl Ui {
     /// knows, now the user chose it.
     fn open_held(&mut self, extension: &Extension, link: &str) {
         match self.extensions.bridge.open_held(&extension.package, link) {
-            Ok(url) => self.run_workspace_action(dupin_mac::workspace::Action::OpenUrl(url)),
+            Ok(url) => self.run_native_action(move || {
+                dupin_mac::workspace::run(&dupin_mac::workspace::Action::OpenUrl(url.clone()))?;
+                crate::trace::held_link_opened(&url);
+                Ok(())
+            }),
             Err(refused) => {
                 self.notice_after_close = Some(format!("{} couldn't open it: {refused}", extension.name));
             }
