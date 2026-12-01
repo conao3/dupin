@@ -9,6 +9,9 @@ use crate::prefs::Prefs;
 
 /// How wide the list of saved snapshots is, beside the selected one.
 const LIST_WIDTH: f32 = 260.0;
+/// How tall the list of saved snapshots is, above the selected one, when they don't fit side
+/// by side.
+const STACKED_LIST_HEIGHT: f32 = 180.0;
 
 /// The saved snapshots, as Settings' Snapshots page lists them, and the writer that saves and
 /// deletes them.
@@ -300,8 +303,49 @@ fn kind(saved: &Snapshot) -> &'static str {
 
 /// Settings' Snapshots page: a search over the saved snapshots and their list on the left, the
 /// selected one's saved content and actions on the right.
-pub fn page(s: &Snapshots, k: &Kit, now: u64) -> El {
+pub fn page(s: &Snapshots, k: &Kit, now: u64, narrow: bool) -> El {
     let c = &k.c;
+    let search = text_input(&s.query, k.ty.ui)
+        .key("snapshot-search")
+        .label("Search saved snapshots")
+        .single_line()
+        .placeholder("Search snapshots", c.text_muted)
+        .color(c.text_base)
+        .px(8.0)
+        .py(6.0)
+        .radius(k.radius.sm)
+        .fill(c.layer_02)
+        .on_edit(|p: &mut Prefs| &mut p.snapshots.query)
+        .on_input_change(|p: &mut Prefs, tx: &mut Tx| p.snapshots.filter(tx))
+        .on_input_key(|p: &mut Prefs, ev: &KeyEvent, tx: &mut Tx| p.snapshots.key(ev, tx));
+    if s.entries.is_empty() && s.archive_problem.is_none() {
+        return col()
+            .key("snapshots")
+            .w_full()
+            .grow(1.0)
+            .min_h(0.0)
+            .gap(12.0)
+            .child(search)
+            .children(problem(s, k))
+            .child(
+                col()
+                    .key("snapshot-empty")
+                    .w_full()
+                    .grow(1.0)
+                    .min_h(0.0)
+                    .center()
+                    .gap(6.0)
+                    .child(text("No snapshots yet").font(k.ty.body_medium).color(c.text_base))
+                    .child(
+                        text(
+                            "Save a settled calculation, search or extension view with ⇧⌘S in the launcher.",
+                        )
+                        .font(k.ty.small)
+                        .color(c.text_muted)
+                        .wrap(),
+                    ),
+            );
+    }
     let mut list = col()
         .key("snapshot-list")
         .role("list")
@@ -362,28 +406,13 @@ pub fn page(s: &Snapshots, k: &Kit, now: u64) -> El {
                 .wrap(),
         );
     }
-    let left = col()
-        .key("snapshot-sidebar")
-        .w(LIST_WIDTH)
-        .h_full()
-        .gap(8.0)
-        .child(
-            text_input(&s.query, k.ty.ui)
-                .key("snapshot-search")
-                .label("Search saved snapshots")
-                .single_line()
-                .placeholder("Search snapshots", c.text_muted)
-                .color(c.text_base)
-                .px(8.0)
-                .py(6.0)
-                .radius(k.radius.sm)
-                .fill(c.layer_02)
-                .on_edit(|p: &mut Prefs| &mut p.snapshots.query)
-                .on_input_change(|p: &mut Prefs, tx: &mut Tx| p.snapshots.filter(tx))
-                .on_input_key(|p: &mut Prefs, ev: &KeyEvent, tx: &mut Tx| p.snapshots.key(ev, tx)),
-        )
-        .child(list);
-    row()
+    let left = col().key("snapshot-sidebar").gap(8.0).child(search).child(list);
+    let left = if narrow {
+        left.w_full().h(STACKED_LIST_HEIGHT)
+    } else {
+        left.w(LIST_WIDTH).h_full()
+    };
+    (if narrow { col() } else { row() })
         .key("snapshots")
         .w_full()
         .grow(1.0)
@@ -393,17 +422,22 @@ pub fn page(s: &Snapshots, k: &Kit, now: u64) -> El {
         .child(detail(s, k))
 }
 
+/// Why the snapshots couldn't be read, else why the last thing done with one failed.
+fn problem(s: &Snapshots, k: &Kit) -> Option<El> {
+    let problem = s.archive_problem.as_deref().or(s.problem.as_deref())?;
+    Some(text(problem).key("snapshot-problem").color(k.c.text_base).wrap())
+}
+
 fn detail(s: &Snapshots, k: &Kit) -> El {
     let c = &k.c;
     let mut detail = col()
         .key("snapshot-detail")
         .grow(1.0)
         .min_w(0.0)
-        .h_full()
+        .min_h(0.0)
         .gap(12.0)
         .scroll(ScrollSpec { stick_bottom: false });
-    let problem = s.archive_problem.as_deref().or(s.problem.as_deref());
-    detail = detail.children(problem.map(|p| text(p).key("snapshot-problem").color(c.text_base).wrap()));
+    detail = detail.children(problem(s, k));
     let Some(saved) = s
         .selected
         .as_deref()
@@ -413,11 +447,6 @@ fn detail(s: &Snapshots, k: &Kit) -> El {
             (
                 "Snapshots are unavailable",
                 "Saved snapshots stay unreadable until their encrypted storage can be opened.",
-            )
-        } else if s.entries.is_empty() {
-            (
-                "No snapshots yet",
-                "Save a settled calculation, search or extension view with ⇧⌘S in the launcher.",
             )
         } else {
             ("", "Select a snapshot.")
@@ -836,6 +865,62 @@ mod tests {
             }],
             state: None,
         }
+    }
+
+    #[test]
+    fn an_empty_archive_problem_is_not_shown_as_a_successful_empty_state() {
+        let panel = rune::App::new(rune::AppSpec::new(
+            "panel",
+            (1.0, 1.0),
+            || unreachable!(),
+            crate::view::view,
+        ))
+        .handle();
+        let (writer, _received) = std::sync::mpsc::channel();
+        let state = Snapshots {
+            loaded: true,
+            sources: None,
+            entries: vec![],
+            filtered: vec![],
+            search: vec![],
+            writer,
+            archive_problem: None,
+            query: TextEdit::new(""),
+            selected: None,
+            pending_delete: None,
+            copied: None,
+            problem: None,
+            panel,
+            running: Default::default(),
+        };
+        let view = |s: &Snapshots, cx: &mut rune::Cx<Snapshots>| {
+            page(s, rune_theme_opencode::kit(cx.system_dark()), 0, false)
+        };
+        let mut runtime = rune::Runtime::new(state, view, (900.0, 600.0), rune::Env::default());
+        runtime.frame(0.0);
+        let contains = |runtime: &rune::Runtime<Snapshots>, words: &str| {
+            runtime.accessibility_tree().nodes.iter().any(|(_, node)| {
+                node.label().is_some_and(|value| value.contains(words))
+                    || node.value().is_some_and(|value| value.contains(words))
+            })
+        };
+        assert!(contains(&runtime, "No snapshots yet"));
+
+        runtime.update(|s, _| s.archive_problem = Some("Archive can't be opened".into()));
+        runtime.frame(0.0);
+        assert!(contains(&runtime, "Snapshots are unavailable"));
+        assert!(contains(&runtime, "Archive can't be opened"));
+        assert!(!contains(&runtime, "No snapshots yet"));
+
+        // A save that failed leaves the archive readable, and still empty.
+        runtime.update(|s, _| {
+            s.archive_problem = None;
+            s.problem = Some("Snapshot writer is unavailable.".into());
+        });
+        runtime.frame(0.0);
+        assert!(contains(&runtime, "Snapshot writer is unavailable."));
+        assert!(contains(&runtime, "No snapshots yet"));
+        assert!(!contains(&runtime, "Snapshots are unavailable"));
     }
 
     #[test]
