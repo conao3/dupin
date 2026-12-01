@@ -305,10 +305,9 @@ impl services::Clipboard for Pasteboard {
             .map_err(Failure::from)
     }
 
-    fn write_image(&self, png: &[u8]) -> Result<(), Failure> {
-        let content = clipboard::Write::image(png.to_vec()).map_err(Failure::from)?;
+    fn write_image(&self, image: clipboard::Image) -> Result<(), Failure> {
         self.service()
-            .write(Trigger::Activation, &content)
+            .write(Trigger::Activation, &clipboard::Write::Image(image))
             .map_err(Failure::from)
     }
 

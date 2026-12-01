@@ -20,8 +20,8 @@ use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::{NSObjectProtocol, ProtocolObject};
 use objc2::sel;
 use objc2_app_kit::{
-    NSPasteboard, NSPasteboardAccessBehavior, NSPasteboardTypeFileURL, NSPasteboardTypePNG,
-    NSPasteboardTypeString, NSPasteboardWriting, NSRunningApplication, NSWorkspace,
+    NSPasteboard, NSPasteboardAccessBehavior, NSPasteboardTypeFileURL, NSPasteboardTypeString,
+    NSPasteboardWriting, NSRunningApplication, NSWorkspace,
 };
 use objc2_foundation::{NSArray, NSData, NSString, NSURL};
 use objc2_uniform_type_identifiers::UTType;
@@ -481,11 +481,12 @@ impl Pasteboard for GeneralPasteboard {
                 write_urls(&NSPasteboard::generalPasteboard(), vec![url])
             })
             .ok_or_else(failed),
-            Write::Image(png) => autoreleasepool(|_| {
+            Write::Image(image) => autoreleasepool(|_| {
                 let board = NSPasteboard::generalPasteboard();
                 board.clearContents();
+                let pasteboard_type = NSString::from_str(image.format.pasteboard_type());
                 board
-                    .setData_forType(Some(&NSData::with_bytes(png)), unsafe { NSPasteboardTypePNG })
+                    .setData_forType(Some(&NSData::with_bytes(&image.bytes)), &pasteboard_type)
                     .then_some(())
                     .ok_or_else(failed)
             }),

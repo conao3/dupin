@@ -1,6 +1,7 @@
 use ../e2e-recording.nu record
 use ../e2e-script-fixtures.nu [prepare-scripts cleanup-scripts]
 use ../e2e-file-fixtures.nu [prepare cleanup viewer-running]
+use image-extension-fixture.nu prepare-image-extension
 use keys.nu key-script
 
 # agent-desktop takes every process run from Dupin.app/Contents/MacOS for an instance of the app
@@ -53,7 +54,8 @@ export def run-suite [
     # Spotlight holds ⌘Space on a fresh macOS.
     let config = $out | path join config
     mkdir ($config | path join dupin)
-    "hotkey = \"alt+space\"\nbackdrop = \"flow\"\nup_key = \"ctrl+p\"\ndown_key = \"ctrl+n\"\n" | save --force ($config | path join dupin config.toml)
+    prepare-image-extension $out
+    "hotkey = \"alt+space\"\nbackdrop = \"flow\"\nup_key = \"ctrl+p\"\ndown_key = \"ctrl+n\"\nextensions = true\n" | save --force ($config | path join dupin config.toml)
     try { prepare-scripts $out } catch {|failure|
         try { cleanup-scripts $out }
         try { cleanup $out }

@@ -141,8 +141,8 @@ pub trait Clipboard: Send + Sync {
     /// none when it is empty or withheld.
     fn read(&self) -> Result<Option<Value>, Failure>;
     fn write_text(&self, text: &str) -> Result<(), Failure>;
-    /// Puts a PNG on the clipboard.
-    fn write_image(&self, _png: &[u8]) -> Result<(), Failure> {
+    /// Puts a validated image on the clipboard.
+    fn write_image(&self, _image: dupin_host_services::clipboard::Image) -> Result<(), Failure> {
         Err(Failure::new("unavailable", "images can't be copied here"))
     }
     /// Puts files on the clipboard as Finder's Copy does. The bridge has checked that a watch
@@ -576,8 +576,8 @@ pub(crate) mod fixture {
             *self.text.lock().unwrap() = Some(text.into());
             Ok(())
         }
-        fn write_image(&self, png: &[u8]) -> Result<(), Failure> {
-            *self.text.lock().unwrap() = Some(format!("image of {} bytes", png.len()));
+        fn write_image(&self, image: dupin_host_services::clipboard::Image) -> Result<(), Failure> {
+            *self.text.lock().unwrap() = Some(format!("image of {} bytes", image.bytes.len()));
             Ok(())
         }
         fn write_files(&self, paths: &[std::path::PathBuf]) -> Result<(), Failure> {

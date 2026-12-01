@@ -16,6 +16,7 @@ dupin-host-services = { path = "../dupin-host-services" }
 dupin-spawn = { workspace = true }
 libc = { workspace = true }
 rune = { workspace = true }
+resvg = { version = "0.45.1", default-features = false, features = ["text", "system-fonts"] }
 objc2 = { workspace = true }
 block2 = "0.6"
 objc2-foundation = { workspace = true, features = [

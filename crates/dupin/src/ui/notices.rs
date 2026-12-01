@@ -5,7 +5,7 @@ use rune::Tx;
 
 use super::Ui;
 
-#[derive(PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub(super) enum FileAction {
     Rename,
     Transfer(Transfer),
@@ -14,14 +14,20 @@ pub(super) enum FileAction {
     Trash,
 }
 
-#[derive(PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub(super) struct FileOperation {
     pub(super) action: FileAction,
     pub(super) path: PathBuf,
 }
 
+#[derive(PartialEq, Eq)]
+pub(super) enum NoticeOwner {
+    File(FileOperation),
+    Extension(String),
+}
+
 enum Lifetime {
-    Persistent(Option<FileOperation>),
+    Persistent(Option<NoticeOwner>),
     Timed(f64),
 }
 
@@ -42,14 +48,14 @@ impl Notices {
         self.0 = None;
     }
 
-    pub(super) fn persistent(&mut self, message: String, owner: Option<FileOperation>) {
+    pub(super) fn persistent(&mut self, message: String, owner: Option<NoticeOwner>) {
         self.0 = Some(Notice {
             message,
             lifetime: Lifetime::Persistent(owner),
         });
     }
 
-    pub(super) fn timed(&mut self, message: String, owner: Option<&FileOperation>, until: f64) -> bool {
+    pub(super) fn timed(&mut self, message: String, owner: Option<&NoticeOwner>, until: f64) -> bool {
         if let Some(Notice {
             lifetime: Lifetime::Persistent(current),
             ..
@@ -85,7 +91,7 @@ impl Ui {
         owner: Option<FileOperation>,
         tx: &mut Tx,
     ) {
-        self.notices.persistent(message, owner);
+        self.notices.persistent(message, owner.map(NoticeOwner::File));
         tx.instant();
         self.show(tx);
     }
@@ -100,7 +106,23 @@ impl Ui {
 
     pub(super) fn show_timed_notice(&mut self, message: String, owner: Option<&FileOperation>, tx: &mut Tx) {
         let until = tx.clock() + 5.0;
-        if self.notices.timed(message, owner, until) {
+        let owner = owner.cloned().map(NoticeOwner::File);
+        if self.notices.timed(message, owner.as_ref(), until) {
+            tx.wake_at(until);
+        }
+    }
+
+    pub(super) fn show_extension_failure(&mut self, message: String, extension: &str, tx: &mut Tx) {
+        self.notices
+            .persistent(message, Some(NoticeOwner::Extension(extension.to_owned())));
+        tx.instant();
+        self.show(tx);
+    }
+
+    pub(super) fn show_extension_timed_notice(&mut self, message: String, extension: &str, tx: &mut Tx) {
+        let until = tx.clock() + 5.0;
+        let owner = NoticeOwner::Extension(extension.to_owned());
+        if self.notices.timed(message, Some(&owner), until) {
             tx.wake_at(until);
         }
     }
@@ -117,12 +139,23 @@ mod tests {
             action: FileAction::Duplicate,
             path: "report.txt".into(),
         };
-        notices.persistent("Couldn't duplicate".into(), Some(operation()));
+        notices.persistent("Couldn't duplicate".into(), Some(NoticeOwner::File(operation())));
 
-        assert!(notices.timed("Duplicated".into(), Some(&operation()), 5.0));
+        assert!(notices.timed("Duplicated".into(), Some(&NoticeOwner::File(operation())), 5.0));
         assert_eq!(notices.message(), Some("Duplicated"));
         assert!(notices.expire(5.0));
         assert_eq!(notices.message(), None);
+
+        notices.persistent(
+            "Image action needs access".into(),
+            Some(NoticeOwner::Extension("image-output".into())),
+        );
+        assert!(notices.timed(
+            "Copied SVG".into(),
+            Some(&NoticeOwner::Extension("image-output".into())),
+            10.0
+        ));
+        assert_eq!(notices.message(), Some("Copied SVG"));
     }
 
     #[test]
@@ -133,28 +166,47 @@ mod tests {
             path: "report.txt".into(),
         };
         notices.persistent("Couldn't register hotkey".into(), None);
-        assert!(!notices.timed("Duplicated".into(), Some(&operation), 5.0));
+        assert!(!notices.timed(
+            "Duplicated".into(),
+            Some(&NoticeOwner::File(operation.clone())),
+            5.0
+        ));
         assert_eq!(notices.message(), Some("Couldn't register hotkey"));
 
         notices.persistent(
             "Couldn't duplicate another file".into(),
-            Some(FileOperation {
+            Some(NoticeOwner::File(FileOperation {
                 action: FileAction::Duplicate,
                 path: "other.txt".into(),
-            }),
+            })),
         );
-        assert!(!notices.timed("Duplicated".into(), Some(&operation), 5.0));
+        assert!(!notices.timed(
+            "Duplicated".into(),
+            Some(&NoticeOwner::File(operation.clone())),
+            5.0
+        ));
         assert_eq!(notices.message(), Some("Couldn't duplicate another file"));
 
         notices.persistent(
             "Couldn't compress".into(),
-            Some(FileOperation {
+            Some(NoticeOwner::File(FileOperation {
                 action: FileAction::Compress,
                 path: "report.txt".into(),
-            }),
+            })),
         );
-        assert!(!notices.timed("Duplicated".into(), Some(&operation), 5.0));
+        assert!(!notices.timed("Duplicated".into(), Some(&NoticeOwner::File(operation)), 5.0));
         assert!(!notices.timed("Snapshot saved".into(), None, 5.0));
         assert_eq!(notices.message(), Some("Couldn't compress"));
+
+        notices.persistent(
+            "Another extension failed".into(),
+            Some(NoticeOwner::Extension("other".into())),
+        );
+        assert!(!notices.timed(
+            "Copied SVG".into(),
+            Some(&NoticeOwner::Extension("image-output".into())),
+            5.0
+        ));
+        assert_eq!(notices.message(), Some("Another extension failed"));
     }
 }

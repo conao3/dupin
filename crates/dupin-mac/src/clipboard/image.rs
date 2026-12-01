@@ -80,7 +80,7 @@ pub(crate) fn to_png(data: &[u8], max_pixels: u32, max_bytes: usize) -> Option<I
 /// An ImageIO source for the image in `data`, or `None` unless it holds an image of one of
 /// [`TYPES`]. Its leading bytes are checked before ImageIO reads any of it, and the type ImageIO
 /// then finds after, which tells a TIFF from a camera RAW built on TIFF.
-pub(crate) fn source(data: &[u8]) -> Option<CFRetained<CGImageSource>> {
+fn source(data: &[u8]) -> Option<CFRetained<CGImageSource>> {
     let allowed: &[&str] = if data.starts_with(b"\x89PNG\r\n\x1a\n") {
         &[PNG]
     } else if data.starts_with(b"II*\0") || data.starts_with(b"MM\0*") {

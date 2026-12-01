@@ -128,12 +128,121 @@ pub struct Clip {
 pub enum Write {
     Text(String),
     Url(String),
-    /// A PNG.
-    Image(Vec<u8>),
+    /// An image in its original format.
+    Image(Image),
     Files(ScopedFiles),
     /// Files a clipboard watch delivered to the package that writes them back, which the
     /// broker bridge checked by the handles that came with them.
     CopiedFiles(Vec<PathBuf>),
+}
+
+/// An image with a recognized format that can be written to the clipboard. Format detection
+/// checks a file signature or SVG root; it does not prove the bytes are valid or decodable.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Image {
+    pub format: ImageFormat,
+    pub bytes: Vec<u8>,
+}
+
+/// Image formats the extension clipboard API can put on the system pasteboard. Detection is a
+/// format check, not image decoding or content validation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ImageFormat {
+    Png,
+    Jpeg,
+    Tiff,
+    Heic,
+    Heif,
+    Gif,
+    WebP,
+    Svg,
+}
+
+impl ImageFormat {
+    pub const fn media_type(self) -> &'static str {
+        match self {
+            Self::Png => "image/png",
+            Self::Jpeg => "image/jpeg",
+            Self::Tiff => "image/tiff",
+            Self::Heic => "image/heic",
+            Self::Heif => "image/heif",
+            Self::Gif => "image/gif",
+            Self::WebP => "image/webp",
+            Self::Svg => "image/svg+xml",
+        }
+    }
+
+    pub const fn pasteboard_type(self) -> &'static str {
+        match self {
+            Self::Png => "public.png",
+            Self::Jpeg => "public.jpeg",
+            Self::Tiff => "public.tiff",
+            Self::Heic => "public.heic",
+            Self::Heif => "public.heif",
+            Self::Gif => "com.compuserve.gif",
+            Self::WebP => "org.webmproject.webp",
+            Self::Svg => "public.svg",
+        }
+    }
+
+    /// Detects a supported image format from its file signature or SVG root. This does not
+    /// decode the image or guarantee that its contents are valid.
+    pub fn detect(bytes: &[u8]) -> Option<Self> {
+        if bytes.starts_with(PNG_MAGIC) {
+            Some(Self::Png)
+        } else if bytes.starts_with(b"\xff\xd8\xff") {
+            Some(Self::Jpeg)
+        } else if bytes.starts_with(b"II*\0") || bytes.starts_with(b"MM\0*") {
+            Some(Self::Tiff)
+        } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+            Some(Self::Gif)
+        } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
+            Some(Self::WebP)
+        } else if bytes.get(4..8) == Some(b"ftyp") {
+            match bytes.get(8..12)? {
+                b"heic" | b"heix" | b"heim" | b"heis" | b"hevc" | b"hevx" | b"hevm" | b"hevs" => {
+                    Some(Self::Heic)
+                }
+                b"mif1" | b"msf1" => Some(Self::Heif),
+                _ => None,
+            }
+        } else if is_svg(bytes) {
+            Some(Self::Svg)
+        } else {
+            None
+        }
+    }
+}
+
+/// Recognizes an SVG root after an optional XML declaration and comments. DTDs are refused so
+/// clipboard validation never accepts documents with entity declarations.
+fn is_svg(bytes: &[u8]) -> bool {
+    let Ok(text) = std::str::from_utf8(bytes) else {
+        return false;
+    };
+    let mut rest = text.strip_prefix('\u{feff}').unwrap_or(text).trim_start();
+    if let Some(xml) = rest.strip_prefix("<?xml") {
+        let Some(end) = xml.find("?>") else {
+            return false;
+        };
+        rest = xml[end + 2..].trim_start();
+    }
+    loop {
+        if rest.starts_with("<!DOCTYPE") {
+            return false;
+        }
+        if let Some(comment) = rest.strip_prefix("<!--") {
+            let Some(end) = comment.find("-->") else {
+                return false;
+            };
+            rest = comment[end + 3..].trim_start();
+            continue;
+        }
+        break;
+    }
+    rest.strip_prefix("<svg")
+        .and_then(|rest| rest.chars().next())
+        .is_some_and(|next| next.is_ascii_whitespace() || matches!(next, '>' | '/'))
 }
 
 /// Paths of entries inside the extension's granted file scopes, only made by [`Write::files`],
@@ -171,15 +280,21 @@ impl Write {
         Ok(Self::Url(url))
     }
 
-    /// A PNG of at most [`MAX_WATCHED_IMAGE_BYTES`].
-    pub fn image(png: Vec<u8>) -> Result<Self, ServiceError> {
-        if !png.starts_with(PNG_MAGIC) || png.len() > MAX_WATCHED_IMAGE_BYTES {
+    /// An image in a supported format, of at most [`MAX_WATCHED_IMAGE_BYTES`].
+    pub fn image(bytes: Vec<u8>) -> Result<Self, ServiceError> {
+        if bytes.len() > MAX_WATCHED_IMAGE_BYTES {
             return Err(ServiceError::Invalid(format!(
-                "an image is a PNG of at most {} MiB",
+                "an image is at most {} MiB",
                 MAX_WATCHED_IMAGE_BYTES / 1024 / 1024
             )));
         }
-        Ok(Self::Image(png))
+        let Some(format) = ImageFormat::detect(&bytes) else {
+            return Err(ServiceError::Invalid(format!(
+                "an image is PNG, JPEG, TIFF, HEIC, HEIF, GIF, WebP or SVG, of at most {} MiB",
+                MAX_WATCHED_IMAGE_BYTES / 1024 / 1024
+            )));
+        };
+        Ok(Self::Image(Image { format, bytes }))
     }
 
     /// Files a watch delivered, which the caller has proven by their handles; each must
@@ -620,11 +735,11 @@ impl Pasteboard for Fixture {
         state.content = Some(match content {
             Write::Text(text) => Content::Text { text: text.clone() },
             Write::Url(url) => Content::Url { url: url.clone() },
-            Write::Image(png) => Content::Image {
-                media_type: "image/png".into(),
+            Write::Image(image) => Content::Image {
+                media_type: image.format.media_type().into(),
                 width: 0,
                 height: 0,
-                data: png.clone(),
+                data: image.bytes.clone(),
             },
             Write::Files(files) => Content::Files {
                 files: files.paths().iter().map(|path| FileRef::new(path)).collect(),

@@ -590,15 +590,15 @@ impl Session {
                     .parse()
                     .map_err(|_| Failure::invalid("`blob` is a stored blob's handle"))?;
                 let (read, namespace) = self.storage(StorageOp::Read, asker)?;
-                let png = namespace.with(|store| store.read_blob(&handle))?;
-                let png =
-                    dupin_host_services::clipboard::Write::image(png.to_vec()).map_err(Failure::from)?;
+                let data = namespace.with(|store| store.read_blob(&handle))?;
+                let image =
+                    dupin_host_services::clipboard::Write::image(data.to_vec()).map_err(Failure::from)?;
                 self.release(&read, asker)?;
                 self.release(&permit, asker)?;
-                let dupin_host_services::clipboard::Write::Image(png) = png else {
+                let dupin_host_services::clipboard::Write::Image(image) = image else {
                     unreachable!("`Write::image` makes an image");
                 };
-                clipboard.write_image(&png)
+                clipboard.write_image(image)
             }
             (Some("files"), None, None, Some(files)) => {
                 let permit = self.permit(&Request::Clipboard(ClipboardAccess::Write), asker)?;

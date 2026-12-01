@@ -1,0 +1,16 @@
+{
+	"name": "e2e-image-output",
+	"version": "0.1.0",
+	"dupin": {
+		"title": "E2E Image Output",
+		"keyword": "e2eimage",
+		"capabilities": {
+			"storage": {
+				"quotaBytes": 4096
+			},
+			"clipboard": [
+				"write"
+			]
+		}
+	}
+}

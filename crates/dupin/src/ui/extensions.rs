@@ -666,7 +666,11 @@ impl Ui {
             Err(RunError::Cancelled) => None,
             Err(RunError::Failed(diagnostic)) => {
                 crate::log::warn(&format!("extension {name}: {}", diagnostic.for_log()));
-                self.show_notice(format!("{name} failed: {}", diagnostic.message), tx);
+                self.show_extension_failure(
+                    format!("{name} failed: {}", diagnostic.message),
+                    &extension.id,
+                    tx,
+                );
                 None
             }
         };
@@ -674,7 +678,7 @@ impl Ui {
             if bound && !self.shown {
                 self.show_notice(text.to_owned(), tx);
             } else {
-                self.timed_notice(text.to_owned(), tx);
+                self.show_extension_timed_notice(text.to_owned(), &extension.id, tx);
             }
         }
         // What the action opens needs the panel, which a shortcut's action ran without.
@@ -828,8 +832,8 @@ impl Ui {
         }
         match outcome {
             Ok(text) if text.is_empty() => {}
-            Ok(text) => self.timed_notice(text, tx),
-            Err(error) => self.show_notice(error, tx),
+            Ok(text) => self.show_extension_timed_notice(text, &extension.id, tx),
+            Err(error) => self.show_extension_failure(error, &extension.id, tx),
         }
     }
 
