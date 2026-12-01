@@ -49,6 +49,7 @@ Shipped with Dupin as extensions, each one yours to eject and change.
 - [Web searches](./features/web-searches.md)
 - [Maps](./features/maps.md)
 - [Running apps](./features/running-apps.md)
+- [Contacts](./features/contacts.md)
 
 ## Example extensions
 

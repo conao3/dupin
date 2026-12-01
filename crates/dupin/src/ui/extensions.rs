@@ -72,6 +72,30 @@ impl Extensions {
         }
     }
 
+    /// Build the catalogue rows of each package that needs `permission` again on next use, as
+    /// after macOS answered a request for it: whether `current` lists one of them.
+    pub(super) fn forget_os_consumers_catalogues(
+        &self,
+        permission: dupin_mac::privacy::Permission,
+        current: &CommandId,
+    ) -> bool {
+        let consumers: Vec<_> = self
+            .bridge
+            .os_consumers()
+            .into_iter()
+            .filter(|consumer| dupin_mac::privacy::Permission::of(consumer.permission) == permission)
+            .map(|consumer| consumer.package)
+            .collect();
+        for (extension, _) in self.registered.values() {
+            if consumers.contains(&extension.package) {
+                extension.forget_catalogue();
+            }
+        }
+        consumers
+            .iter()
+            .any(|package| self.lists_catalogue_of(current, package))
+    }
+
     /// The package that answers `command`, if an extension does.
     pub(super) fn package(&self, command: &CommandId) -> Option<&str> {
         self.registered
@@ -794,8 +818,12 @@ impl Ui {
             },
             ExtensionRequest::RequestAccess { scope } => {
                 match pending(&scope).and_then(|request| request.permission) {
-                    Some(dupin_extension_bridge::OsPermission::Calendars) => {
-                        self.calendar_access.request();
+                    Some(
+                        permission @ (dupin_extension_bridge::OsPermission::Calendars
+                        | dupin_extension_bridge::OsPermission::Contacts),
+                    ) => {
+                        self.prompts
+                            .request(dupin_mac::privacy::Permission::of(permission));
                         Ok(String::new())
                     }
                     Some(dupin_extension_bridge::OsPermission::Pasteboard) => {

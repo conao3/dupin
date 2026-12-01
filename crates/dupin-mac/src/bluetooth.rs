@@ -50,7 +50,7 @@ pub(crate) fn access() -> Access {
 
 /// macOS's answer for Bluetooth access, or unavailable while macOS hasn't been asked and this
 /// build can't ask.
-pub fn status() -> PermissionStatus {
+pub(crate) fn status() -> PermissionStatus {
     match access() {
         Access::NotDetermined if !askable() => PermissionStatus::Unavailable,
         access => PermissionStatus::Access(access),

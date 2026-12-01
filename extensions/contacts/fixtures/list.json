@@ -1,0 +1,265 @@
+{
+	"fixture": 1,
+	"description": "contact lists everyone in Contacts by name, with their organisation, first address and first number; a card with nothing to name it by is left out, and typing an organisation, address or number finds its contact.",
+	"environment": {
+		"now": "2026-11-29T12:00:00Z",
+		"seed": 1,
+		"locale": "en-GB",
+		"timeZone": "UTC",
+		"theme": "dark",
+		"window": {
+			"width": 680,
+			"scale": 2
+		}
+	},
+	"replies": {
+		"contacts": [
+			{
+				"emails": [
+					{
+						"label": "home",
+						"value": "ada@example.com"
+					},
+					{
+						"label": "work",
+						"value": "ada@engines.example"
+					}
+				],
+				"id": "410FE041-5C4E-48DA-B4DE-04C15EA3DBAC:ABPerson",
+				"name": "Ada Lovelace",
+				"organization": "Analytical Engines",
+				"phones": [
+					{
+						"label": "mobile",
+						"value": "+44 20 7946 0000"
+					}
+				]
+			},
+			{
+				"emails": [
+					{
+						"label": "work",
+						"value": "grace@navy.example"
+					}
+				],
+				"id": "6F2C0C8E-3A1B-4D57-9E0A-2B7C1D9E4F10:ABPerson",
+				"name": "Grace Hopper",
+				"organization": "US Navy",
+				"phones": [
+					{
+						"label": "work",
+						"value": "+1 (202) 555-0142 x12"
+					},
+					{
+						"label": "home",
+						"value": "202.555.0199"
+					}
+				]
+			},
+			{
+				"emails": [
+					{
+						"label": "work",
+						"value": "hello@acme.example"
+					}
+				],
+				"id": "8B3D9A72-1C44-4E1F-A6B2-5D0E7C3F2A91:ABPerson",
+				"name": "",
+				"organization": "Acme Corporation",
+				"phones": [
+					{
+						"label": "main",
+						"value": "020 7946 0123"
+					}
+				]
+			},
+			{
+				"id": "C41E7B2D-9F05-4A3C-8D61-0B2E5F7A9C34:ABPerson",
+				"name": "Alan Turing",
+				"phones": [
+					{
+						"label": "mobile",
+						"value": "+44 161 496 0000"
+					}
+				]
+			},
+			{
+				"id": "E7A90C15-6B28-4D3F-9C47-1A5E8B0D2F63:ABPerson",
+				"name": ""
+			}
+		]
+	},
+	"steps": [
+		{
+			"query": "",
+			"expect": {
+				"rows": [
+					{
+						"actions": [
+							{
+								"run": {
+									"action": "show",
+									"data": {
+										"id": "410FE041-5C4E-48DA-B4DE-04C15EA3DBAC:ABPerson",
+										"name": "Ada Lovelace"
+									}
+								},
+								"title": "Show Addresses and Numbers"
+							},
+							{
+								"copy": "Ada Lovelace",
+								"title": "Copy Name"
+							}
+						],
+						"id": "410FE041-5C4E-48DA-B4DE-04C15EA3DBAC:ABPerson",
+						"subtitle": "Analytical Engines · ada@example.com · +44 20 7946 0000",
+						"title": "Ada Lovelace"
+					},
+					{
+						"actions": [
+							{
+								"run": {
+									"action": "show",
+									"data": {
+										"id": "6F2C0C8E-3A1B-4D57-9E0A-2B7C1D9E4F10:ABPerson",
+										"name": "Grace Hopper"
+									}
+								},
+								"title": "Show Addresses and Numbers"
+							},
+							{
+								"copy": "Grace Hopper",
+								"title": "Copy Name"
+							}
+						],
+						"id": "6F2C0C8E-3A1B-4D57-9E0A-2B7C1D9E4F10:ABPerson",
+						"subtitle": "US Navy · grace@navy.example · +1 (202) 555-0142 x12",
+						"title": "Grace Hopper"
+					},
+					{
+						"actions": [
+							{
+								"run": {
+									"action": "show",
+									"data": {
+										"id": "8B3D9A72-1C44-4E1F-A6B2-5D0E7C3F2A91:ABPerson",
+										"name": "Acme Corporation"
+									}
+								},
+								"title": "Show Addresses and Numbers"
+							},
+							{
+								"copy": "Acme Corporation",
+								"title": "Copy Name"
+							}
+						],
+						"id": "8B3D9A72-1C44-4E1F-A6B2-5D0E7C3F2A91:ABPerson",
+						"subtitle": "hello@acme.example · 020 7946 0123",
+						"title": "Acme Corporation"
+					},
+					{
+						"actions": [
+							{
+								"run": {
+									"action": "show",
+									"data": {
+										"id": "C41E7B2D-9F05-4A3C-8D61-0B2E5F7A9C34:ABPerson",
+										"name": "Alan Turing"
+									}
+								},
+								"title": "Show Addresses and Numbers"
+							},
+							{
+								"copy": "Alan Turing",
+								"title": "Copy Name"
+							}
+						],
+						"id": "C41E7B2D-9F05-4A3C-8D61-0B2E5F7A9C34:ABPerson",
+						"subtitle": "+44 161 496 0000",
+						"title": "Alan Turing"
+					}
+				],
+				"selected": 0
+			}
+		},
+		{
+			"query": "navy",
+			"expect": {
+				"rows": [
+					{
+						"actions": [
+							{
+								"run": {
+									"action": "show",
+									"data": {
+										"id": "6F2C0C8E-3A1B-4D57-9E0A-2B7C1D9E4F10:ABPerson",
+										"name": "Grace Hopper"
+									}
+								},
+								"title": "Show Addresses and Numbers"
+							},
+							{
+								"copy": "Grace Hopper",
+								"title": "Copy Name"
+							}
+						],
+						"id": "6F2C0C8E-3A1B-4D57-9E0A-2B7C1D9E4F10:ABPerson",
+						"subtitle": "US Navy · grace@navy.example · +1 (202) 555-0142 x12",
+						"title": "Grace Hopper"
+					}
+				],
+				"selected": 0
+			}
+		},
+		{
+			"query": "7946",
+			"expect": {
+				"rows": [
+					{
+						"actions": [
+							{
+								"run": {
+									"action": "show",
+									"data": {
+										"id": "410FE041-5C4E-48DA-B4DE-04C15EA3DBAC:ABPerson",
+										"name": "Ada Lovelace"
+									}
+								},
+								"title": "Show Addresses and Numbers"
+							},
+							{
+								"copy": "Ada Lovelace",
+								"title": "Copy Name"
+							}
+						],
+						"id": "410FE041-5C4E-48DA-B4DE-04C15EA3DBAC:ABPerson",
+						"subtitle": "Analytical Engines · ada@example.com · +44 20 7946 0000",
+						"title": "Ada Lovelace"
+					},
+					{
+						"actions": [
+							{
+								"run": {
+									"action": "show",
+									"data": {
+										"id": "8B3D9A72-1C44-4E1F-A6B2-5D0E7C3F2A91:ABPerson",
+										"name": "Acme Corporation"
+									}
+								},
+								"title": "Show Addresses and Numbers"
+							},
+							{
+								"copy": "Acme Corporation",
+								"title": "Copy Name"
+							}
+						],
+						"id": "8B3D9A72-1C44-4E1F-A6B2-5D0E7C3F2A91:ABPerson",
+						"subtitle": "hello@acme.example · 020 7946 0123",
+						"title": "Acme Corporation"
+					}
+				],
+				"selected": 0
+			}
+		}
+	]
+}

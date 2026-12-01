@@ -751,6 +751,26 @@ fn the_clipboard_history_lists_copies_past_what_one_answer_or_a_catalogue_carrie
 }
 
 #[test]
+fn a_permission_macos_refuses_only_shows_a_row_once_a_request_needed_it() {
+    dupin_extension_host::skip_inside_a_sandbox!();
+    use dupin_extension_bridge::{OsAccess, OsPermission};
+
+    let history = History::new(&clipboard_history(), Vec::new());
+    history.copy("foo");
+    // Clipboard history holds pre-granted watch and paste scopes, but its keyword reads only its
+    // storage: the feature explains the pasteboard itself, and pasting falls back to copying.
+    history
+        .bridge
+        .set_os_access(OsPermission::Pasteboard, OsAccess::Denied);
+    history
+        .bridge
+        .set_os_access(OsPermission::Accessibility, OsAccess::Restricted);
+    let keyword =
+        ExtensionProvider::with_bridge(history.extension.clone(), Role::Keyword, history.bridge.clone());
+    assert_eq!(titles_of(&keyword, ""), ["foo"]);
+}
+
+#[test]
 fn copying_back_and_forth_keeps_both_copies_in_the_clipboard_history() {
     dupin_extension_host::skip_inside_a_sandbox!();
     let history = History::new(&clipboard_history(), Vec::new());
@@ -854,4 +874,101 @@ fn a_binding_finds_one_catalogue_row_by_its_id() {
             .is_none(),
         "a package without a catalogue lists no row"
     );
+}
+
+#[test]
+fn a_keyword_catalogue_loads_outside_the_helper_the_main_search_waits_for() {
+    dupin_extension_host::skip_inside_a_sandbox!();
+    // Bundled, so its calls share the resident helper the main search's packages use. Its
+    // catalogue reads as long as a host service slow to answer would.
+    let (folder, _) = package(
+        "",
+        &[(
+            "main.js",
+            r#"export function items() {
+                 const until = Date.now() + 300;
+                 while (Date.now() < until) {}
+                 return [{ id: 'slow', title: 'Slow' }];
+               }"#,
+        )],
+    );
+    let slow = super::load_bundled(folder.path()).unwrap();
+    let rows = |role| {
+        slow.forget_catalogue();
+        slow.catalogue(
+            "",
+            10,
+            super::deadline_in(QUERY_DEADLINE),
+            &Call::none(),
+            role,
+            None,
+        )
+        .unwrap()
+        .iter()
+        .map(|batch| batch.items.len())
+        .sum::<usize>()
+    };
+    assert_eq!(rows(Role::Keyword), 1);
+    assert_eq!(
+        super::host().helper_pid(&slow.compiled),
+        None,
+        "the keyword's load held no resident helper, so a calculation in the main search never waits for it"
+    );
+    // The main search waits for its own catalogue whichever helper reads it.
+    assert_eq!(rows(Role::DefaultSearch), 1);
+    assert!(super::host().helper_pid(&slow.compiled).is_some());
+}
+
+#[test]
+fn a_refusal_from_macos_shows_where_to_change_it_instead_of_a_request() {
+    dupin_extension_host::skip_inside_a_sandbox!();
+    let (_folder, extension) = package(
+        r#", "capabilities": { "contacts": ["read"] }"#,
+        &[(
+            "main.js",
+            r#"import { contacts } from 'dupin';
+               export async function items() {
+                 return (await contacts.list().catch(() => ({ contacts: [] }))).contacts
+                   .map((contact) => ({ id: contact.id, title: contact.name }));
+               }"#,
+        )],
+    );
+    let (keyword, bridge) = bridged(&extension, Role::Keyword);
+    let id = &extension.package;
+    bridge.set_enabled(id, true).unwrap();
+    titles_of(&keyword, "");
+    let request = &bridge.pending(Some(id))[0];
+    bridge.allow(id, &request.revision, &request.scope, None).unwrap();
+    use dupin_extension_bridge::{OsAccess, OsPermission};
+
+    let shown = |access| {
+        bridge.set_os_access(OsPermission::Contacts, access);
+        extension.forget_catalogue();
+        batches(&keyword, "")
+            .into_iter()
+            .flat_map(|batch| batch.items)
+            .map(|item| {
+                let actions: Vec<_> = item.actions.iter().map(|action| action.title.clone()).collect();
+                (item.display_title().to_owned(), actions)
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        shown(OsAccess::NotDetermined)[0].1,
+        ["Request Access", "Open Settings", "Deny"],
+        "macOS hasn't been asked"
+    );
+    assert_eq!(
+        shown(OsAccess::Denied),
+        [(
+            "macOS doesn't allow Dupin Contacts access".to_owned(),
+            vec!["Open System Settings".to_owned()]
+        )],
+        "the request is answered, and the row says where to change it"
+    );
+    assert_eq!(
+        shown(OsAccess::Restricted),
+        [("macOS doesn't allow Dupin Contacts access".to_owned(), vec![])]
+    );
+    assert!(shown(OsAccess::Allowed).is_empty());
 }

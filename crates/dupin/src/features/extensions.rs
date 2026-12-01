@@ -3,7 +3,7 @@ use std::sync::{Arc, RwLock};
 
 use dupin_core::{CommandId, CommandSpec, Config, Provider, QueryEligibility};
 use dupin_extension_bridge::OsPermission;
-use dupin_host_services::{bluetooth, calendar, clipboard};
+use dupin_host_services::{bluetooth, calendar, clipboard, contacts};
 use dupin_mac::privacy::Permission;
 
 use super::apps::APPS;
@@ -26,6 +26,12 @@ pub(super) const FEATURE: Feature = Feature {
         PermissionUse {
             capability: Capability::Permission(Permission::of(clipboard::PERMISSION)),
             label: "extensions that read the clipboard",
+            enabled: |config| config.extensions,
+            request_on_enable: false,
+        },
+        PermissionUse {
+            capability: Capability::Permission(Permission::of(contacts::PERMISSION)),
+            label: "extensions that read contacts",
             enabled: |config| config.extensions,
             request_on_enable: false,
         },

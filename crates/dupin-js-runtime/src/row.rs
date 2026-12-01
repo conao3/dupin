@@ -590,7 +590,7 @@ pub(crate) fn validate_actions(actions: &[RowAction], source: Source) -> Result<
                 return Err(match source {
                     Source::Items => "a catalogue's open action needs an http, https or dict URL",
                     Source::Search => {
-                        "an open action needs an http, https or dict URL, or a calendar event's link"
+                        "an open action needs an http, https or dict URL, or a calendar event's or contact's link"
                     }
                 }
                 .into());
@@ -697,13 +697,17 @@ pub(crate) fn check_file(file: &str) -> Result<(), String> {
 }
 
 /// What a row may open: a web URL; a `dict://` URL, which only shows a word in Dictionary; or,
-/// outside a catalogue, which reaches no host service, the `link` the calendar service gave an
-/// event, which only shows that event in Calendar.
+/// outside a catalogue, which Dupin keeps beyond the call that made it, a link shaped as a host
+/// service gives one: the `link` the calendar service gave an event, which only shows that event
+/// in Calendar, or one the contacts service gave a contact. The extension host lets a row open
+/// such a link only once a reply of its own call gave it.
 pub(crate) fn is_openable(url: &str, source: Source) -> bool {
     if url.len() > MAX_URL_BYTES {
         return false;
     }
-    is_web_url(url) || is_dictionary_url(url) || (source == Source::Search && is_calendar_link(url))
+    is_web_url(url)
+        || is_dictionary_url(url)
+        || (source == Source::Search && (is_calendar_link(url) || is_contact_link(url)))
 }
 
 /// Whether `url` only shows a word in Dictionary, which any row may open without a host
@@ -722,6 +726,29 @@ fn is_calendar_link(url: &str) -> bool {
                     .bytes()
                     .all(|byte| byte.is_ascii_alphanumeric() || b"%-._~/".contains(&byte))
         })
+}
+
+/// A link as the contacts service writes them: the contact in Contacts, a new message to one
+/// of its addresses, or a call or FaceTime call to one of its numbers.
+fn is_contact_link(url: &str) -> bool {
+    let all = |text: &str, allowed: fn(u8) -> bool| !text.is_empty() && text.bytes().all(allowed);
+    let dialled = |number: &str| {
+        all(number.strip_prefix('+').unwrap_or(number), |byte| {
+            byte.is_ascii_digit()
+        })
+    };
+    if let Some(id) = url.strip_prefix("addressbook://") {
+        all(id, |byte| byte.is_ascii_alphanumeric() || b"-_.:".contains(&byte))
+    } else if let Some(address) = url.strip_prefix("mailto:") {
+        address.contains('@')
+            && all(address, |byte| {
+                byte.is_ascii_alphanumeric() || b"@.-_+%".contains(&byte)
+            })
+    } else if let Some(number) = url.strip_prefix("tel:").or_else(|| url.strip_prefix("facetime:")) {
+        dialled(number)
+    } else {
+        false
+    }
 }
 
 const CALENDAR_LINK: &str = "ical://ekevent/";

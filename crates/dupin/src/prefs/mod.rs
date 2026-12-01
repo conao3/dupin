@@ -22,7 +22,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use dupin_core::Config;
-use dupin_mac::privacy::{CalendarAccess, PermissionStatus};
+use dupin_mac::privacy::{PermissionStatus, Prompts};
 use rune::{AppHandle, Cx, El, Icon, ScrollSpec, Shortcut, ShortcutError, Tx, col, el, icon, row, text};
 use rune_kit::Kit;
 
@@ -140,7 +140,7 @@ pub struct Prefs {
     login: Option<LoginPreference>,
     /// Each visible permission's status in row order, read while the page shows.
     permissions: Vec<PermissionStatus>,
-    calendar_access: CalendarAccess,
+    prompts: Prompts,
     /// Whether General shows its Advanced cards, kept while Dupin runs.
     advanced: bool,
     /// The first-run welcome's step while it covers the pages.
@@ -181,7 +181,7 @@ impl Prefs {
         updater: Updater,
         settings: Arc<crate::settings::Service>,
         welcome: bool,
-        calendar_access: CalendarAccess,
+        prompts: Prompts,
     ) -> Prefs {
         let config = current.borrow().clone();
         let recorders = LauncherShortcut::ALL.map(|kind| {
@@ -227,7 +227,7 @@ impl Prefs {
             scripts_notice: None,
             login: LoginPreference::current(),
             permissions: Vec::new(),
-            calendar_access,
+            prompts,
             advanced: false,
             welcome: welcome.then_some(welcome::Step::Hotkey),
         }
@@ -235,9 +235,9 @@ impl Prefs {
 
     pub fn refresh_permissions(&mut self) {
         if self.welcome.is_none() && matches!(self.page, Page::Permissions | Page::Extensions) {
-            self.permissions = permissions::read(&self.calendar_access);
+            self.permissions = permissions::read(&self.prompts);
             if let Some(bridge) = &self.access {
-                crate::extensions::access::refresh_os_access(bridge, &self.calendar_access);
+                crate::extensions::access::refresh_os_access(bridge, &self.prompts);
             }
         }
     }
@@ -762,7 +762,7 @@ mod tests {
             updater,
             settings,
             welcome,
-            CalendarAccess::new(|| {}),
+            Prompts::new(|_| {}),
         )
     }
 

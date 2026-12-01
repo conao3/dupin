@@ -1,8 +1,8 @@
 use std::path::{Component, Path};
 
 use crate::scope::{
-    AppsAccess, BluetoothAccess, ClipboardAccess, ContextAccess, FilesAccess, Method, Origin, RowField,
-    RowKind, Scope, ScopeKey, ScopeName, StorageOp, WindowsAccess,
+    AppsAccess, BluetoothAccess, ClipboardAccess, ContactsAccess, ContextAccess, FilesAccess, Method, Origin,
+    RowField, RowKind, Scope, ScopeKey, ScopeName, StorageOp, WindowsAccess,
 };
 
 /// One operation a host service is about to perform for a package.
@@ -47,6 +47,8 @@ pub enum Request {
     Context(ContextAccess),
     /// Listing the running apps, or hiding or quitting one.
     Apps(AppsAccess),
+    /// Reading the people in Contacts.
+    Contacts(ContactsAccess),
     /// Listing the paired Bluetooth devices, or connecting or disconnecting one.
     Bluetooth(BluetoothAccess),
     /// Handing the package `field` of rows of `kind` that Dupin's own sources found.
@@ -88,6 +90,7 @@ impl Request {
             Self::Windows(access) => ScopeKey::Windows(*access),
             Self::Context(access) => ScopeKey::Context(*access),
             Self::Apps(access) => ScopeKey::Apps(*access),
+            Self::Contacts(access) => ScopeKey::Contacts(*access),
             Self::Bluetooth(access) => ScopeKey::Bluetooth(*access),
             Self::Rows { kind, .. } => ScopeKey::Rows(*kind),
             Self::Query => ScopeKey::Query,
@@ -112,6 +115,7 @@ impl Request {
             | Self::CalculatorEvaluate
             | Self::CalendarRead { .. }
             | Self::Context(_)
+            | Self::Contacts(_)
             | Self::Rows { .. }
             | Self::Query => false,
         }

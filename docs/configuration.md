@@ -71,7 +71,7 @@ When `config.toml` is read-only, Dupin saves edits in its [encrypted storage](./
 
 Focused window (`display = "active"`) uses any existing Accessibility grant. If access or the focused window is unavailable, the panel opens on the main display with a notice. When access is missing, choose **Set Up Accessibility** in the notice to request access or open Accessibility Settings.
 
-Enabling Calendar search or Paste snippets, setting a Selection hotkey for the first time, or turning on an extension such as Running Apps in Settings, requests the required macOS access when needed. Startup, opening Settings and edits to `config.toml` only read access status. You can request access before using a feature in Settings → Permissions. See [Permissions](./features/permissions.md).
+Enabling Calendar search or Paste snippets, setting a Selection hotkey for the first time, or turning on an extension such as Contacts in Settings, requests the required macOS access when needed. Startup, opening Settings and edits to `config.toml` only read access status. You can request access before using a feature in Settings → Permissions. See [Permissions](./features/permissions.md).
 
 </details>
 

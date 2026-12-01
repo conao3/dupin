@@ -8,7 +8,9 @@ use dupin_core::{
     Accessory, Action, Batch, Detail, ExtensionRequest, HostImage, HostImageSource, Icon, Item, ItemAction,
     Page, Payload, Provider, ProviderError, Request, RowState, View, snippets,
 };
-use dupin_extension_bridge::{Bridge, Call, ConsentReason, ConsentRequest, PackageId, Trigger};
+use dupin_extension_bridge::{
+    Bridge, Call, ConsentReason, ConsentRequest, ConsentState, OsAccess, PackageId, Trigger,
+};
 use dupin_js_runtime::row::{self, Row, RowEffect, RowImage};
 use dupin_js_runtime::view::{self, ViewAnswer};
 use dupin_js_runtime::{PageContext, RunError};
@@ -792,6 +794,7 @@ impl Provider for ExtensionProvider {
             if bridge.asked_while_off(id) {
                 asking.insert(0, turn_on_row(&self.extension));
             }
+            asking.extend(os_refused_rows(&self.extension, bridge, id));
             if !asking.is_empty() {
                 asked = true;
                 emit(Batch::from(asking));
@@ -954,6 +957,56 @@ pub(crate) fn is_answered_consent_row(row: &Item, bridge: &Bridge, id: &PackageI
         .pending(Some(id))
         .iter()
         .any(|request| request.key().to_string() == asked)
+}
+
+/// What the panel shows once macOS refused Dupin access a granted scope needs to one of the
+/// package's own requests: no question to answer, only where it is changed, so nothing waits on
+/// a request macOS already answered. Holding such a scope isn't enough: a package that never
+/// asked, or whose need Dupin meets another way, as pasting falls back to copying, works.
+fn os_refused_rows(extension: &Extension, bridge: &Bridge, id: &PackageId) -> Vec<Item> {
+    let granted: Vec<_> = bridge
+        .scopes(id)
+        .into_iter()
+        .filter(|entry| matches!(entry.state, ConsentState::Granted(_)))
+        .filter_map(|entry| entry.permission)
+        .collect();
+    bridge
+        .os_refused(id)
+        .into_iter()
+        .filter(|permission| granted.contains(permission))
+        .filter_map(|permission| {
+            let restricted = match bridge.os_access(permission) {
+                OsAccess::Denied => false,
+                OsAccess::Restricted => true,
+                OsAccess::Allowed | OsAccess::NotDetermined => return None,
+            };
+            let row = dupin_mac::privacy::Permission::of(permission);
+            Some(notice_row(
+                format!("os-refused-{}", permission.name()),
+                format!("macOS doesn't allow Dupin {} access", permission.name()),
+                if restricted {
+                    format!(
+                        "It can't be allowed here, so {} can't use it. Settings → Permissions says why.",
+                        extension.name
+                    )
+                } else {
+                    format!(
+                        "{} can use it once you allow Dupin in System Settings → Privacy & Security.",
+                        extension.name
+                    )
+                },
+                if restricted {
+                    Vec::new()
+                } else {
+                    vec![ItemAction::new(
+                        "open-settings",
+                        "Open System Settings",
+                        Action::OpenUrl(row.settings_url().into()),
+                    )]
+                },
+            ))
+        })
+        .collect()
 }
 
 fn turn_on_row(extension: &Extension) -> Item {
@@ -1327,7 +1380,7 @@ script = "app"
             ),
             (
                 "export function search() { return [{ title: 'x', url: 'file:///' }]; }",
-                "main.js: `items[0].url` must be an http or https URL with a host, a dict:// URL, or a calendar event's `link`",
+                "main.js: `items[0].url` must be an http or https URL with a host, a dict:// URL, or a link a calendar event or contact came with",
             ),
         ] {
             let (_folder, provider) = javascript(source);

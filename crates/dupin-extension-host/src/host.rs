@@ -80,7 +80,7 @@ pub trait Services: Send + Sync {
         let _ = (run, answered);
     }
     /// Whether one of this call's replies gave the guest `url`, a link not on the web such as
-    /// a calendar event's, which its rows may then open.
+    /// a calendar event's or a contact's, which its rows may then open.
     fn opens(&self, url: &str) -> bool {
         let _ = url;
         false
@@ -1529,7 +1529,7 @@ fn validate(items: &[Row], limit: usize) -> Result<(), String> {
 
 /// Fails unless every link that `items` open, other than a web URL or a Dictionary word, came
 /// from one of the call's own replies, so only a package that read an event can show it in
-/// Calendar, and only that one.
+/// Calendar, only one that read a contact can write to or call it, and only that one.
 fn issued<'a>(
     actions: impl IntoIterator<Item = &'a RowAction>,
     services: &dyn Services,
@@ -1545,10 +1545,12 @@ fn issued<'a>(
     Err(RunError::Failed(
         Diagnostic::new(
             "invalid-url",
-            "an `open` action names a calendar link that no `calendar.events` reply in this search gave",
+            "an `open` action names a link that no reply to this call gave",
         )
         .file(package.entry())
-        .hint("Open the `link` of an event `calendar.events` returned while answering this query."),
+        .hint(
+            "Open the `link` of an event `calendar.events` returned, or a link of a contact `contacts.list` or `contacts.get` returned, while answering this query.",
+        ),
     ))
 }
 

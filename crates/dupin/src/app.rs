@@ -95,11 +95,11 @@ pub(crate) fn run() {
         let prefs = prefs_handle.clone();
         move || prefs.update(|_, _| {})
     });
-    let calendar_access = dupin_mac::privacy::CalendarAccess::new({
+    let prompts = dupin_mac::privacy::Prompts::new({
         let panel = handle.clone();
         let prefs = prefs_handle.clone();
-        move || {
-            panel.update(ui::Ui::calendar_access_changed);
+        move |permission| {
+            panel.update(move |ui, tx| ui.os_access_changed(permission, tx));
             prefs.update(|s, _| s.refresh_permissions());
         }
     });
@@ -147,7 +147,7 @@ pub(crate) fn run() {
         }
     }
     let prefs = prefs.init({
-        let calendar_access = calendar_access.clone();
+        let prompts = prompts.clone();
         let locked_keys = locked_keys.clone();
         let (config, binding, panel, me, updater, settings, running) = (
             current_config.clone(),
@@ -166,7 +166,7 @@ pub(crate) fn run() {
                 updater,
                 settings,
                 welcome,
-                calendar_access,
+                prompts,
             )
         }
     });
@@ -201,7 +201,7 @@ pub(crate) fn run() {
                         true => crate::store::headless_history(),
                         false => dupin_core::History::default(),
                     },
-                    calendar_access,
+                    prompts,
                     quick_look,
                     running,
                 );

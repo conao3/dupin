@@ -137,6 +137,15 @@ package = "bundled:running-apps"
 extensions = "scripts/latency/running-apps.extensions"
 budget_ms = 5.0
 
+# Contacts under its keyword, from its fixture, since a headless run reads no Mac's contacts,
+# held to the keystroke budget, since nothing native ever answered it.
+[features.contacts.extension]
+config = "scripts/headless/config/dupin/config.toml"
+provider = "extension.contacts"
+package = "bundled:contacts"
+extensions = "scripts/latency/contacts.extensions"
+budget_ms = 5.0
+
 # The main search on a display tall enough for the list's maximum, 832 points (16 rows at the
 # default height), so a regression from drawing more rows shows. `display` is the simulated
 # display's usable area in points; without it the panel lays out its default 416-point list.
@@ -235,6 +244,12 @@ id = "running-apps.no"
 feature = "running-apps"
 prefix = "quit "
 typed = "no"
+
+[[scenarios]]
+id = "contacts.gr"
+feature = "contacts"
+prefix = "contact "
+typed = "gr"
 
 [[scenarios]]
 id = "search-tall.s"

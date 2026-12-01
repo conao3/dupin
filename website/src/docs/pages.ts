@@ -49,6 +49,7 @@ export const sections = [
 			'features/web-searches.md',
 			'features/maps.md',
 			'features/running-apps.md',
+			'features/contacts.md',
 		],
 	},
 	{

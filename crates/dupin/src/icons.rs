@@ -136,3 +136,8 @@ line_icon!(
     "calendar",
     r#"<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>"#
 );
+line_icon!(
+    CONTACTS,
+    "contacts",
+    r#"<rect x="4" y="3.5" width="14" height="17" rx="2"/><circle cx="11" cy="10" r="2.5"/><path d="M7.5 17a3.5 3.5 0 0 1 7 0M20.5 7.5v2M20.5 14.5v2"/>"#
+);

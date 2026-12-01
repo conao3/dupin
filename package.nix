@@ -67,6 +67,7 @@ let
             "windows"
             "context"
             "apps"
+            "contacts"
             "bluetooth"
           ]
         then

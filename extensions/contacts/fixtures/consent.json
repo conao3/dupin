@@ -1,0 +1,103 @@
+{
+	"fixture": 1,
+	"description": "Until reading contacts is allowed, contact lists nothing and leaves the request to allow it to Dupin.",
+	"environment": {
+		"now": "2026-11-29T12:00:00Z",
+		"seed": 1,
+		"locale": "en-GB",
+		"timeZone": "UTC",
+		"theme": "dark",
+		"window": {
+			"width": 680,
+			"scale": 2
+		}
+	},
+	"replies": {
+		"contacts": [
+			{
+				"emails": [
+					{
+						"label": "home",
+						"value": "ada@example.com"
+					},
+					{
+						"label": "work",
+						"value": "ada@engines.example"
+					}
+				],
+				"id": "410FE041-5C4E-48DA-B4DE-04C15EA3DBAC:ABPerson",
+				"name": "Ada Lovelace",
+				"organization": "Analytical Engines",
+				"phones": [
+					{
+						"label": "mobile",
+						"value": "+44 20 7946 0000"
+					}
+				]
+			},
+			{
+				"emails": [
+					{
+						"label": "work",
+						"value": "grace@navy.example"
+					}
+				],
+				"id": "6F2C0C8E-3A1B-4D57-9E0A-2B7C1D9E4F10:ABPerson",
+				"name": "Grace Hopper",
+				"organization": "US Navy",
+				"phones": [
+					{
+						"label": "work",
+						"value": "+1 (202) 555-0142 x12"
+					},
+					{
+						"label": "home",
+						"value": "202.555.0199"
+					}
+				]
+			},
+			{
+				"emails": [
+					{
+						"label": "work",
+						"value": "hello@acme.example"
+					}
+				],
+				"id": "8B3D9A72-1C44-4E1F-A6B2-5D0E7C3F2A91:ABPerson",
+				"name": "",
+				"organization": "Acme Corporation",
+				"phones": [
+					{
+						"label": "main",
+						"value": "020 7946 0123"
+					}
+				]
+			},
+			{
+				"id": "C41E7B2D-9F05-4A3C-8D61-0B2E5F7A9C34:ABPerson",
+				"name": "Alan Turing",
+				"phones": [
+					{
+						"label": "mobile",
+						"value": "+44 161 496 0000"
+					}
+				]
+			},
+			{
+				"id": "E7A90C15-6B28-4D3F-9C47-1A5E8B0D2F63:ABPerson",
+				"name": ""
+			}
+		],
+		"consent": {
+			"contacts:read": "pending"
+		}
+	},
+	"steps": [
+		{
+			"query": "",
+			"expect": {
+				"rows": []
+			}
+		}
+	]
+}

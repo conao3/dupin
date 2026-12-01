@@ -11,8 +11,10 @@ use dupin_extension_bridge::{
     Base, Bridge, Broker, Failure, Local, OsAccess, OsPermission, PackageStorage, Scope, Trigger,
 };
 use dupin_extension_http::{HttpConfig, HttpService, Limits};
-use dupin_host_services::{apps, bluetooth, calendar, clipboard, context, dictionary, exec, windows};
-use dupin_mac::privacy::CalendarAccess;
+use dupin_host_services::{
+    apps, bluetooth, calendar, clipboard, contacts, context, dictionary, exec, windows,
+};
+use dupin_mac::privacy::Prompts;
 use serde_json::Value;
 
 use crate::scripts::catalog::Catalog;
@@ -70,7 +72,7 @@ pub const DEBUG_KEY_FILE_ENV: &str = "DUPIN_DEBUG_STORAGE_KEY_FILE";
 pub struct Platform {
     pub scripts: Arc<RwLock<Catalog>>,
     pub runner: Runner,
-    pub calendar_access: CalendarAccess,
+    pub prompts: Prompts,
     /// Clipboard history's settings, whose ignored apps and limits every extension follows.
     pub clipboard: Arc<RwLock<dupin_core::config::Clipboard>>,
     /// The app the panel opened over, whose focused window the `windows` capability moves.
@@ -161,7 +163,7 @@ pub fn open(platform: Platform) -> Bridge {
         calculator: Box::new(platform.calculator),
         snippets: Box::new(crate::snippets::library()),
         calendar: Box::new(Calendars(calendar::Calendar::new(dupin_mac::EventStore::new(
-            platform.calendar_access,
+            platform.prompts.clone(),
         )))),
         windows: Box::new(Windows(windows::Service::new(
             dupin_mac::window_management::Windows(platform.front.clone()),
@@ -175,6 +177,13 @@ pub fn open(platform: Platform) -> Bridge {
             false => Box::new(RunningApps(apps::Service::new(
                 dupin_mac::running_apps::RunningApps,
             ))),
+        },
+        // Nor reads the contacts of the Mac that records it.
+        contacts: match crate::recording::active() {
+            true => Box::new(services::Unavailable("a recording reads no contacts")),
+            false => Box::new(Contacts(contacts::Service::new(dupin_mac::ContactStore::new(
+                platform.prompts,
+            )))),
         },
         // A recording never lists the devices paired with the Mac that records it.
         bluetooth: match crate::recording::active() {
@@ -223,25 +232,22 @@ pub fn read_grants(bridge: &Bridge) {
 /// the user's grants again while they couldn't be read, as a locked Keychain may have been
 /// unlocked since. Reading what macOS allows never prompts, so this runs at startup, when the panel shows and when
 /// Settings regains focus.
-pub fn refresh_os_access(bridge: &Bridge, calendar: &CalendarAccess) {
+pub fn refresh_os_access(bridge: &Bridge, prompts: &Prompts) {
     bridge.reload();
     read_grants(bridge);
     if cfg!(test) || rune::tooling::is_headless() {
         return;
     }
     for permission in OsPermission::ALL {
-        bridge.set_os_access(permission, os_access(permission, calendar));
+        bridge.set_os_access(permission, os_access(permission, prompts));
     }
 }
 
 /// The broker's view of the Settings → Permissions row `permission` joins.
-pub fn os_access(permission: OsPermission, calendar: &CalendarAccess) -> OsAccess {
-    use dupin_mac::privacy::Permission;
-    match Permission::of(permission) {
-        Permission::Calendars => calendar.status().os_access(),
-        Permission::Bluetooth => dupin_mac::bluetooth::status().os_access(),
-        row => row.status().os_access(),
-    }
+pub fn os_access(permission: OsPermission, prompts: &Prompts) -> OsAccess {
+    prompts
+        .status(dupin_mac::privacy::Permission::of(permission))
+        .os_access()
 }
 
 /// Asks macOS to trust Dupin with Accessibility, which pasting or arranging windows for an
@@ -407,6 +413,23 @@ impl services::Apps for RunningApps {
 
     fn quit(&self, target: &apps::Target, force: bool) -> Result<Value, Failure> {
         encoded(self.0.quit(target, force))
+    }
+}
+
+struct Contacts(contacts::Service<dupin_mac::ContactStore>);
+
+impl services::Contacts for Contacts {
+    fn list(
+        &self,
+        start: &contacts::Start,
+        limit: Option<usize>,
+        stop: &dyn Fn() -> bool,
+    ) -> Result<Value, Failure> {
+        encoded(self.0.list(start, limit, stop)?)
+    }
+
+    fn get(&self, id: &str) -> Result<Value, Failure> {
+        encoded(self.0.get(id)?)
     }
 }
 

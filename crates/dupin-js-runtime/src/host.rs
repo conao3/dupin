@@ -298,6 +298,15 @@ export const apps = Object.freeze({
 	},
 });
 
+export const contacts = Object.freeze({
+	async list(page = {}) {
+		return call('contacts.list', { after: page.after, offset: page.offset, limit: page.limit });
+	},
+	async get(id) {
+		return (await call('contacts.get', { id })).contact;
+	},
+});
+
 export const bluetooth = Object.freeze({
 	async devices() {
 		return (await call('bluetooth.devices', {})).devices;

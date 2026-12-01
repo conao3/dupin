@@ -26,9 +26,9 @@ use std::time::{Instant, SystemTime};
 
 pub use dupin_broker::{
     AppsAccess, Base, BluetoothAccess, Broker, BrokerError, Capabilities, ClipboardAccess, ConsentReason,
-    ConsentState, Denial, FilesKind, Generation, GrantSource, Local, LocalStore, MemoryLocal, OsAccess,
-    OsConsumer, OsPermission, PackageId, Permit, Reconciliation, Request, Revision, SaveError, Scope,
-    ScopeKey, StorageOp, StoreError, Trigger, WindowsAccess,
+    ConsentState, ContactsAccess, Denial, FilesKind, Generation, GrantSource, Local, LocalStore, MemoryLocal,
+    OsAccess, OsConsumer, OsPermission, PackageId, Permit, Reconciliation, Request, Revision, SaveError,
+    Scope, ScopeKey, StorageOp, StoreError, Trigger, WindowsAccess,
 };
 pub use dupin_extension_host::HostRequest;
 use dupin_extension_host::Services as HostServices;
@@ -116,22 +116,17 @@ pub struct Session {
     trigger: Trigger,
     /// The package's own storage namespace, for the origin it was installed from.
     namespace: String,
-    /// The calendar event links this call's replies gave the guest, the only ones not on the
-    /// web its rows may open.
+    /// The links this call's replies gave the guest, such as a calendar event's or a contact's
+    /// address, the only ones not on the web its rows may open.
     links: Mutex<HashSet<String>>,
 }
 
 impl Session {
-    fn issue_links(&self, events: &serde_json::Value) {
-        let links = events
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|event| event.get("link")?.as_str());
+    fn issue_links<'a>(&self, links: impl IntoIterator<Item = &'a str>) {
         self.links
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .extend(links.map(str::to_owned));
+            .extend(links.into_iter().map(str::to_owned));
     }
 }
 
@@ -264,6 +259,9 @@ struct State {
     askers: HashMap<(PackageId, Ask), Askers>,
     /// What the host last reported for each OS permission.
     os: HashMap<OsPermission, OsAccess>,
+    /// The OS permissions whose refusal failed a request of each package's own code since
+    /// macOS last changed its answer.
+    os_refused: HashSet<(PackageId, OsPermission)>,
     /// Problems reading or saving grants, for Settings.
     problems: Vec<String>,
     /// The base file as the bridge last read it.
@@ -316,6 +314,7 @@ impl Bridge {
                     asked_while_off: HashSet::new(),
                     askers: HashMap::new(),
                     os: HashMap::new(),
+                    os_refused: HashSet::new(),
                     problems: Vec::new(),
                     seen,
                     origins: HashMap::new(),
@@ -598,6 +597,7 @@ impl Bridge {
         self.change(id, |broker| broker.forget(id))?;
         let mut state = self.inner.lock();
         state.asked_while_off.remove(id);
+        state.os_refused.retain(|(package, _)| package != id);
         state.pending.retain(|request| request.package != *id);
         Ok(())
     }
@@ -616,10 +616,19 @@ impl Bridge {
             .discard(&storage::namespace(id, origin))
     }
 
-    /// Reports what macOS allows, read without prompting.
+    /// Reports what macOS allows, read without prompting. Losing access takes authority from
+    /// each package that needs it. Whenever macOS's answer changes, the requests waiting for it
+    /// are answered and each package that needs it is reported changed, so what it read under
+    /// the old answer, such as an empty catalogue before access was allowed, is read again.
     pub fn set_os_access(&self, permission: OsPermission, access: OsAccess) {
         let changed: Vec<_> = {
             let mut state = self.inner.lock();
+            let previous = state
+                .os
+                .get(&permission)
+                .copied()
+                .unwrap_or(OsAccess::NotDetermined);
+            let answered = access != OsAccess::NotDetermined && access != previous;
             let before: Vec<_> = state
                 .broker
                 .os_consumers()
@@ -634,11 +643,21 @@ impl Bridge {
                 .collect();
             state.broker.set_os_access(permission, access);
             state.os.insert(permission, access);
-            before
+            if access != previous {
+                state.os_refused.retain(|(_, refused)| *refused != permission);
+            }
+            if answered {
+                state
+                    .pending
+                    .retain(|request| request.reason != ConsentReason::OsAccess(permission));
+            }
+            let mut changed: Vec<_> = before
                 .into_iter()
-                .filter(|(id, generation)| state.broker.generation(id) != *generation)
+                .filter(|(id, generation)| answered || state.broker.generation(id) != *generation)
                 .map(|(id, _)| id)
-                .collect()
+                .collect();
+            changed.dedup();
+            changed
         };
         for id in changed {
             self.inner.forget_files(&id);
@@ -655,6 +674,22 @@ impl Bridge {
             .get(&permission)
             .copied()
             .unwrap_or(OsAccess::NotDetermined)
+    }
+
+    /// The OS permissions macOS refused a request of `id`'s own code for since it last changed
+    /// its answer. Effects Dupin performs itself, such as pasting, and watches aren't counted:
+    /// those explain a refusal, or fall back, on their own.
+    pub fn os_refused(&self, id: &PackageId) -> Vec<OsPermission> {
+        let mut refused: Vec<_> = self
+            .inner
+            .lock()
+            .os_refused
+            .iter()
+            .filter(|(package, _)| package == id)
+            .map(|(_, permission)| *permission)
+            .collect();
+        refused.sort();
+        refused
     }
 
     /// Consent requests waiting for an answer, newest first: all of them, or `id`'s.

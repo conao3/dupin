@@ -5,7 +5,7 @@ use dupin_core::kind::Kinds;
 use dupin_core::{
     CommandError, CommandId, CommandRegistry, Config, History, Provider, QueryPresentation, Session,
 };
-use dupin_mac::privacy::CalendarAccess;
+use dupin_mac::privacy::Prompts;
 use dupin_mac::{AppsProvider, system_commands};
 
 use crate::features::{MANIFEST, apps::APPS, files::FILES};
@@ -156,7 +156,7 @@ pub(super) struct Providers<'a> {
     pub kinds: Kinds,
     composition: &'a crate::composition::Composition,
     /// `None` in a headless run, which reads fixture events.
-    pub calendar_access: Option<CalendarAccess>,
+    pub prompts: Option<Prompts>,
 }
 
 impl Providers<'_> {
@@ -185,7 +185,7 @@ pub fn register(
     apps: Arc<AppsProvider>,
     composition: &crate::composition::Composition,
     history: History,
-    calendar_access: Option<CalendarAccess>,
+    prompts: Option<Prompts>,
 ) -> Result<Registration, CommandError> {
     let ConfiguredCommands {
         registry,
@@ -218,7 +218,7 @@ pub fn register(
         apps,
         kinds: composition.kinds().clone(),
         composition,
-        calendar_access,
+        prompts,
     };
     for feature in MANIFEST {
         (feature.start)(&mut providers);

@@ -55,20 +55,20 @@ Enter runs the first action: **Open URL** when the item has a `url`, then **Copy
 <details>
 <summary>Every item field</summary>
 
-| Item field    | Limit                       | Meaning                                                                                                                                |
-| ------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `title`       | One line, 512 bytes         | Required.                                                                                                                              |
-| `subtitle`    | 2,048 bytes                 |                                                                                                                                        |
-| `id`          | 128 bytes                   | Unique among the items. Optional for `search`, where Dupin numbers items without one; required for `items`.                            |
-| `url`         | 2,048 bytes                 | An `http`, `https` or `dict://` URL, or from `search` an event's [`link`](./extension-permissions.md#calendar): **Open URL** opens it. |
-| `text`        | 16 KiB                      | **Copy** copies it.                                                                                                                    |
-| `icon`        |                             | An image in the package or `sf:` and an SF Symbol's name, such as `sf:star.fill`.                                                      |
-| `image`       |                             | A stored image, by its handle, in place of `icon`; see [Images](#images).                                                              |
-| `section`     | One line, 128 bytes         | The heading the item is listed under.                                                                                                  |
-| `detail`      |                             | `{ image, markdown, metadata }`, shown while the row is selected; see [Details](#details).                                             |
-| `actions`     | Eight in all                | More actions, after the ones `url` and `text` add; see [Actions](#actions).                                                            |
-| `accessories` | Three                       | At the row's end; see [Accessories](#accessories).                                                                                     |
-| `answer`      | One or two lines, 512 bytes | From `search` or a [view](#views-and-forms) only: shown beside the `title` as two values, as a calculation is.                         |
+| Item field    | Limit                       | Meaning                                                                                                                                                                                                                      |
+| ------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`       | One line, 512 bytes         | Required.                                                                                                                                                                                                                    |
+| `subtitle`    | 2,048 bytes                 |                                                                                                                                                                                                                              |
+| `id`          | 128 bytes                   | Unique among the items. Optional for `search`, where Dupin numbers items without one; required for `items`.                                                                                                                  |
+| `url`         | 2,048 bytes                 | An `http`, `https` or `dict://` URL, or from `search` or a view a link the same call's [calendar](./extension-permissions.md#calendar) or [contacts](./extension-permissions.md#contacts) reads gave: **Open URL** opens it. |
+| `text`        | 16 KiB                      | **Copy** copies it.                                                                                                                                                                                                          |
+| `icon`        |                             | An image in the package or `sf:` and an SF Symbol's name, such as `sf:star.fill`.                                                                                                                                            |
+| `image`       |                             | A stored image, by its handle, in place of `icon`; see [Images](#images).                                                                                                                                                    |
+| `section`     | One line, 128 bytes         | The heading the item is listed under.                                                                                                                                                                                        |
+| `detail`      |                             | `{ image, markdown, metadata }`, shown while the row is selected; see [Details](#details).                                                                                                                                   |
+| `actions`     | Eight in all                | More actions, after the ones `url` and `text` add; see [Actions](#actions).                                                                                                                                                  |
+| `accessories` | Three                       | At the row's end; see [Accessories](#accessories).                                                                                                                                                                           |
+| `answer`      | One or two lines, 512 bytes | From `search` or a [view](#views-and-forms) only: shown beside the `title` as two values, as a calculation is.                                                                                                               |
 
 </details>
 
@@ -145,7 +145,7 @@ export function items() {
 <details>
 <summary>How the catalogue is listed and ranked</summary>
 
-`items` returns an array of items, or a list with `items` or `sections` as for `search`. It runs on first use, and again only after its `ttl` or when one of its actions or event handlers invalidates it. Once only its `ttl` has passed, Dupin keeps matching the rows it holds while it asks again in the background, in a host of its own so a slow program never holds up other packages' searches, and takes the answer unless something invalidated the catalogue meanwhile, so typing never waits for it. While the panel lists the catalogue, Dupin asks again each time the `ttl` passes, without a keystroke, and searches the current query again with what came back; once the panel hides or moves on, it waits for the next search that lists it. A catalogue with a short `ttl`, such as running processes every 2 seconds, keeps itself current while you look at it and costs nothing once you don't.
+`items` returns an array of items, or a list with `items` or `sections` as for `search`. It runs on first use, under its keyword in a host of its own, so a slow first read never holds up the main search's packages, and again only after its `ttl` or when one of its actions or event handlers invalidates it. Once only its `ttl` has passed, Dupin keeps matching the rows it holds while it asks again in the background, in a host of its own so a slow program never holds up other packages' searches, and takes the answer unless something invalidated the catalogue meanwhile, so typing never waits for it. While the panel lists the catalogue, Dupin asks again each time the `ttl` passes, without a keystroke, and searches the current query again with what came back; once the panel hides or moves on, it waits for the next search that lists it. A catalogue with a short `ttl`, such as running processes every 2 seconds, keeps itself current while you look at it and costs nothing once you don't.
 
 Typing the keyword and Space (such as `bm`) lists the catalogue in its own order, under its sections. Typing more ranks every item by how well its title or keywords match, as apps are ranked, and puts the items you pick most often for that query first; the headings then give way to one ranked list.
 
@@ -202,7 +202,7 @@ A change of preferences drops the catalogue, so the next use lists it with them.
 <details>
 <summary>What items may use</summary>
 
-`items` reaches host services as `search` does. It runs while you type, never because you chose an action, so it may use what you allowed that needs no action of yours (files, GET and HEAD, the dictionary, calendars, `storage`, whose writes and deletes need none either, and programs whose profile is declared `background`), and anything that needs an action you chose, such as reading the clipboard, fails with `needs-activation`. A request that needs consent shows its question under the keyword.
+`items` reaches host services as `search` does. It runs while you type, never because you chose an action, so it may use what you allowed that needs no action of yours (files, GET and HEAD, the dictionary, calendars, contacts, `storage`, whose writes and deletes need none either, and programs whose profile is declared `background`), and anything that needs an action you chose, such as reading the clipboard, fails with `needs-activation`. A request that needs consent shows its question under the keyword.
 
 A catalogue belongs to the access it was read under: revoking a scope or turning the extension off drops it, allowing a scope drops it too, and either way the next use asks for it from the start with `reason` `"load"`.
 
@@ -399,14 +399,14 @@ export const actions = {
 
 Each action has a one-line `title` of up to 512 bytes and exactly one of:
 
-| Action   | Does                                                                                                                                                      |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `copy`   | Copies the text, 1 byte to 16 KiB.                                                                                                                        |
-| `paste`  | Pastes the text, 1 byte to 16 KiB, into the app in front of Dupin once the panel closes; needs [`clipboard:paste`](./extension-permissions.md#clipboard). |
-| `open`   | Opens the `http`, `https` or `dict://` URL, or a [calendar event's `link`](./extension-permissions.md#calendar).                                          |
-| `reveal` | Shows the file at the absolute path selected in Finder; it opens nothing.                                                                                 |
-| `run`    | Calls `actions[run](data, ctx)` in the package.                                                                                                           |
-| `push`   | `{ view, state }`: opens `views[view](ctx)` on a [page](#views-and-forms) of its own, titled with the action's title, holding `state`.                    |
+| Action   | Does                                                                                                                                                                                                         |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `copy`   | Copies the text, 1 byte to 16 KiB.                                                                                                                                                                           |
+| `paste`  | Pastes the text, 1 byte to 16 KiB, into the app in front of Dupin once the panel closes; needs [`clipboard:paste`](./extension-permissions.md#clipboard).                                                    |
+| `open`   | Opens the `http`, `https` or `dict://` URL, or from `search` or a view a link the same call's [calendar](./extension-permissions.md#calendar) or [contacts](./extension-permissions.md#contacts) reads gave. |
+| `reveal` | Shows the file at the absolute path selected in Finder; it opens nothing.                                                                                                                                    |
+| `run`    | Calls `actions[run](data, ctx)` in the package.                                                                                                                                                              |
+| `push`   | `{ view, state }`: opens `views[view](ctx)` on a [page](#views-and-forms) of its own, titled with the action's title, holding `state`.                                                                       |
 
 | Option      | On              | Does                                                                                    |
 | ----------- | --------------- | --------------------------------------------------------------------------------------- |
@@ -758,12 +758,12 @@ The module is plain modern JavaScript ([QuickJS-ng](https://quickjs-ng.github.io
 
 The engine has modules, `async`/`await`, regular expressions, `Date` and `JSON`, but no `Intl`, and no files, network, processes, clipboard, timers or console of its own; [imports](./extension-manifest.md#modules-and-typescript) reach only its own folder and the host module `dupin`.
 
-| `dupin` export                                                                                                            | What it is                                                                           |
-| ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `apiVersion`                                                                                                              | `5`                                                                                  |
-| `DupinError`                                                                                                              | What a failed request rejects with; see [Errors](./extension-permissions.md#errors). |
-| `items`                                                                                                                   | Its `invalidate()` is called from an action or event handler.                        |
-| `http`, `files`, `exec`, `storage`, `clipboard`, `dictionary`, `calculator`, `snippets`, `calendar`, `windows`, `context` | One object per capability, whose functions return promises.                          |
+| `dupin` export                                                                                                                                | What it is                                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `apiVersion`                                                                                                                                  | `5`                                                                                  |
+| `DupinError`                                                                                                                                  | What a failed request rejects with; see [Errors](./extension-permissions.md#errors). |
+| `items`                                                                                                                                       | Its `invalidate()` is called from an action or event handler.                        |
+| `http`, `files`, `exec`, `storage`, `clipboard`, `dictionary`, `calculator`, `snippets`, `calendar`, `contacts`, `windows`, `context`, `apps` | One object per capability, whose functions return promises.                          |
 
 Each capability works only for what the package declares and you allow, from `search`, `items`, actions and events alike. Each query, `items` call, view, action and event runs in a fresh engine, so module-level variables never carry from one call to the next; `cursor` is how `items` knows where it left off, and `storage` keeps what else must last. The engine runs in a separate, sandboxed process; see [Security model](./extension-permissions.md#security-model).
 

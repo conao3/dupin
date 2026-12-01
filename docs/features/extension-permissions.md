@@ -19,6 +19,7 @@ An extension reaches nothing on its own. It declares the host services it wants 
 | [`calculator`](#calculator)        | `calculator`                                   | Evaluating            |                           |               |
 | [`snippets`](#snippets)            | `snippets`                                     |                       | Changing snippets         |               |
 | [`calendar`](#calendar)            | `calendar`                                     | Reading events        |                           | Calendars     |
+| [`contacts`](#contacts)            | `contacts:read`                                | Reading               |                           | Contacts      |
 | [`windows`](#windows)              | `windows:read`, `windows:arrange`              | Reading               | Moving a window           | Accessibility |
 | [`context`](#context)              | `context:frontmost`, `context:document`        | Reading               |                           |               |
 | [`apps`](#apps)                    | `apps:read`, `apps:control`                    | Reading               | Hiding, quitting          |               |
@@ -40,6 +41,7 @@ An extension reaches nothing on its own. It declares the host services it wants 
 	"calculator": ["evaluate"],
 	"snippets": ["write"],
 	"calendar": { "access": ["read"], "pastDays": 0, "futureDays": 30 },
+	"contacts": ["read"],
 	"windows": ["read", "arrange"],
 	"context": ["frontmost", "document"],
 	"apps": ["read", "control"],
@@ -67,7 +69,7 @@ Dupin checks every request against the declaration, the version you allowed and 
 <summary>The rules in full</summary>
 
 - **A declaration is the most an extension can get.** Anything malformed, unknown or out of range rejects the package with a diagnostic naming the field, such as `dupin.capabilities.http[0].origin`.
-- **Each item is a scope you allow on its own**: one origin, one named folder, one profile. Its name, such as `http:https://api.github.com`, `files:notes`, `exec:git-status`, `script:open-in-zed`, `storage`, `clipboard:read`, `dictionary`, `calculator`, `snippets`, `calendar`, `windows:arrange`, `context:document`, `rows:file` or `query`, is what errors, Settings and grant files call it.
+- **Each item is a scope you allow on its own**: one origin, one named folder, one profile. Its name, such as `http:https://api.github.com`, `files:notes`, `exec:git-status`, `script:open-in-zed`, `storage`, `clipboard:read`, `dictionary`, `calculator`, `snippets`, `calendar`, `contacts:read`, `windows:arrange`, `context:document`, `rows:file` or `query`, is what errors, Settings and grant files call it.
 - **It starts off.** An extension that declares capabilities starts off. Its first request while off fails with `disabled`, and the panel offers **Turn on _Name_?** in place of the failure; <kbd>↩</kbd> turns it on. Turning it on grants nothing.
 - **Each scope asks once.** A request for a scope you haven't decided on fails with `needs-consent`, and the panel shows **Allow _Name_ to …?** above the extension's rows, in place of the failure, with **Allow** on <kbd>↩</kbd> and **Deny** in <kbd>⌘K</kbd>, until you answer. A request that needs macOS access offers **Request Access** on <kbd>↩</kbd> instead, and for a files or exec scope you pick a path for, <kbd>↩</kbd> opens Settings. **Answering in the panel** below lists every key.
 - **Requests end with their call.** A request still running when its call ends, by returning, failing, being cancelled or running out of time, asks nothing, stores nothing and runs nothing, and a question it asked that the extension never saw is withdrawn.
@@ -103,14 +105,14 @@ Revoking a scope or turning an extension off takes effect at once: a request in 
 <details>
 <summary>What needs an action you chose</summary>
 
-While you type, an extension may use what you allowed to read: GET and HEAD, files, the dictionary, the calculator, calendars, the displays and the focused window, the app and file you were using, its own `storage`, writes included, and a program whose profile you allowed to run in the background. Any other HTTP method, any other program or script, reading, writing or pasting from the clipboard, moving a window and changing your snippets need an action you chose. Dupin, not the extension, says which: a query, an event or an action of yours.
+While you type, an extension may use what you allowed to read: GET and HEAD, files, the dictionary, the calculator, calendars, contacts, the displays and the focused window, the app and file you were using, its own `storage`, writes included, and a program whose profile you allowed to run in the background. Any other HTTP method, any other program or script, reading, writing or pasting from the clipboard, moving a window and changing your snippets need an action you chose. Dupin, not the extension, says which: a query, an event or an action of yours.
 
 </details>
 
 <details>
 <summary>macOS access</summary>
 
-Calendars, reading or watching the clipboard, pasting, windows and Bluetooth devices also need macOS access. Dupin never asks macOS on its own: not at startup, on opening Settings, on reload or while an extension runs. Turning on a bundled extension that ships off is turning on its feature and asks for what its grants need; turning on any other extension never asks. A request that needs it fails with `needs-consent` and `permission` set, and **Request Access** in the panel or Settings asks macOS once.
+Calendars, contacts, reading or watching the clipboard, pasting, windows and Bluetooth devices also need macOS access. Dupin never asks macOS on its own: not at startup, on opening Settings, on reload or while an extension runs. Turning on a bundled extension that ships off is turning on its feature and asks for what its grants need; turning on any other extension never asks. A request that needs it fails with `needs-consent` and `permission` set, and **Request Access** in the panel or Settings asks macOS once.
 
 </details>
 
@@ -534,8 +536,56 @@ With `query`, a search sends the extension only what matches.
 - `color` is the calendar's colour in sRGB.
 - A title comes as one line of up to 512 bytes, so it fits a row's `title` as it is; locations and names are cut to 1 KiB.
 - `url` is the event's own link, if its calendar holds one.
-- `link` shows the occurrence in Calendar: give it as an [`open` action](./extension-api.md#actions) of the `search` that read it, the only scheme besides `http` and `https` one opens. A link no read in that search returned, or one in an `items()` catalogue, fails the answer with `invalid-url`.
+- `link` shows the occurrence in Calendar: give it as a row's `url` or an [`open` action](./extension-api.md#actions) of the `search` or view that read it. A link no read in that call returned, or one in an `items()` catalogue, fails the answer with `invalid-url`.
 - The guest has no `Intl`, so `labels` has the event's dates as this Mac's locale and time zone write them: `day` the weekday and date it starts, `time` only its time, or `All day`, when it falls within one day and `null` otherwise, and `dates` its dates and times, each with the year when it isn't this year.
+
+</details>
+
+## Contacts
+
+`"contacts": ["read"]` lets an extension read your contacts' names, organisations, email addresses and phone numbers with `contacts.list({ after, offset, limit })` and `contacts.get(id)`. It never writes to Contacts. It also needs macOS Contacts access, which only **Request Access**, or turning on the bundled [Contacts](./contacts.md), asks for; until macOS has been asked, a read fails with `needs-consent`.
+
+```js
+const { contacts: people, next } = await contacts.list({ limit: 200 });
+const person = await contacts.get(people[0].id); // the same contact, or null
+```
+
+<details>
+<summary>Functions, a contact and its links</summary>
+
+| Function                                  | Returns                                                                                                                                                                                                                       |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `contacts.list({ after, offset, limit })` | `{ contacts, next }`: up to `limit` contacts (200 by default, 500 at most) in the order Contacts lists them, from the first or where the last page's `next` says, and `next` (`{ after, offset }`), or `null` after the last. |
+| `contacts.get(id)`                        | The contact with `id`, or `null` when no contact has it. An `id` that isn't 1–128 bytes of letters, digits, `-`, `_`, `.` and `:` fails with `invalid`.                                                                       |
+
+Contacts are the unified cards Contacts shows, in your sort order. A card with no name, organisation, address or number, or whose identifier can't go in a link, is left out, and a page stops early once it holds 256 KiB of text, so it may hold fewer than `limit`; `next` is always where the next page starts. A page starts just after the contact `next.after` names, wherever it is by then, so contacts that sync in or out while a list is read move nothing; if that contact is gone, it starts where it was. A read stops, and fails, once its call's time is up.
+
+```json
+{
+	"id": "410FE041-5C4E-48DA-B4DE-04C15EA3DBAC:ABPerson",
+	"name": "Ada Lovelace",
+	"organization": "Analytical Engines",
+	"emails": [{ "label": "home", "address": "ada@example.com", "url": "mailto:ada@example.com" }],
+	"phones": [
+		{
+			"label": "mobile",
+			"number": "+44 20 7946 0000",
+			"url": "tel:+442079460000",
+			"facetime": "facetime:+442079460000"
+		}
+	],
+	"link": "addressbook://410FE041-5C4E-48DA-B4DE-04C15EA3DBAC:ABPerson"
+}
+```
+
+- `id` is the contact's own, up to 128 bytes, and stays the same while the card does.
+- `name` is one line of up to 512 bytes: the full name as Contacts writes it, or for a card without one its organisation, first address or first number. `organization` is one line of up to 256 bytes, `null` when it is the name.
+- Each contact has up to 16 `emails` and 16 `phones`. A `label`, such as `home` or `mobile`, is one line of up to 64 bytes as this Mac's language writes it, or `null`.
+- `url` on an address is `mailto:` and the address, encoded so nothing can add a subject, a body or another recipient. An address that isn't one plain address, with an `@`, a dot in its domain, no spaces or `,;:<>()[]\"`, and up to 254 bytes, is left out.
+- `url` on a number is `tel:` and the digits it dials, with a leading `+` kept, separators dropped and anything from an extension or pause (`x`, `ext`, `,`, `;`, `#`, `*`) on cut off; `facetime` is `facetime:` and the same digits. A number with letters in it or fewer than 3 digits is left out.
+- `link` shows the contact in Contacts.
+- Give `link`, `url` or `facetime` as a row's `url` or an [`open` action](./extension-api.md#actions) of the `search` or view whose own read returned it. A link no read in that call returned fails the answer with `invalid-url`, and so does one in an `items()` catalogue, which Dupin keeps beyond the call that made it: open them from a view instead, as the bundled [Contacts](./contacts.md) does.
+- If you turn Dupin's Contacts access off in System Settings, a read fails with `os-denied`.
 
 </details>
 

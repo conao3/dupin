@@ -262,13 +262,21 @@ impl Extension {
             refresher.refresh_in_background(settings.clone(), call);
         }
         let never = || false;
+        // A keyword's catalogue loads in a helper of its own, as a refresh does: the load goes
+        // on after the user leaves the keyword, so the next search can use what it read, and
+        // however long its host services take, it never holds up the main search's packages
+        // in the resident helper. The main search waits for its own catalogues either way.
+        let fetching = match role {
+            Role::Keyword => Fetching::Alone,
+            Role::DefaultSearch | Role::MainSearch => Fetching::Resident,
+        };
         let rows = self
             .catalogue
             .search(
                 query,
                 limit,
                 asking,
-                &mut self.fetch(host(), Fetching::Resident, deadline, &never, &call.services),
+                &mut self.fetch(host(), fetching, deadline, &never, &call.services),
                 self,
             )
             .map_err(|error| self.located(error))?;
