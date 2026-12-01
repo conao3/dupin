@@ -86,7 +86,7 @@ E2E is the evidence that counts. Extend it first, and add a unit test only for w
 
 ## Remote development with Testbox
 
-The development shell includes Blacksmith CLI 0.5.3. The manually dispatched
+The development shell includes Blacksmith CLI 0.7.54. The manually dispatched
 `testbox-dev.yml` workflow compiles native test dependencies on a disposable Apple
 silicon runner, then keeps it available for commands. It follows ccusage's
 Testbox setup and uses the same macOS runner and Nix setup as CI.

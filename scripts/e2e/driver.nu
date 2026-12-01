@@ -29,6 +29,10 @@ export def run-suite [
     # The runner image grants Runner.Listener, the app that launches every step, so
     # agent-desktop, osascript, screencapture and ffmpeg inherit Accessibility, Automation, PostEvent and
     # Screen Recording.
+    # Automation is the grant to drive System Events, and macOS can only answer for an app that
+    # is running. System Events quits itself once idle, as it is after a long build on a
+    # Testbox, and then the check reads `unknown`.
+    ^open -gj -b com.apple.systemevents
     let denied = ad $out permissions permissions
     | get data
     | transpose permission grant

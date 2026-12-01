@@ -7,7 +7,7 @@
   rsync,
 }:
 let
-  version = "0.5.3";
+  version = "0.7.54";
 in
 stdenvNoCC.mkDerivation {
   pname = "blacksmith";
@@ -15,7 +15,7 @@ stdenvNoCC.mkDerivation {
 
   src = fetchurl {
     url = "https://clireleases.blacksmith.sh/cli/v${version}/darwin/arm64/blacksmith";
-    sha256 = "51a13e1e2f44aa79c9bbce5bbee849ef749aea95cb1201ef3fea3108520133f8";
+    sha256 = "384e2275afc3336c0484014d0f46c4b5621828b3e0c5371db951a9bf8b207233";
   };
 
   dontUnpack = true;
