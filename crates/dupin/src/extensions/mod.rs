@@ -343,7 +343,8 @@ impl Extension {
 
     /// Asks `host` for the parts of the package's catalogue. Every part of one catalogue is
     /// asked for with the same settings, which may hold thousands of snippets, so their
-    /// preferences are encoded once, and again only for other settings.
+    /// preferences are encoded once, and again only for other settings; asked for alone, they
+    /// share one helper, started for the first.
     fn fetch<'a>(
         &'a self,
         host: &'a Host,
@@ -353,6 +354,7 @@ impl Extension {
         services: &'a Arc<dyn Services>,
     ) -> impl FnMut(Option<&str>, Reason, &Arc<Preferences>) -> Result<CataloguePage, RunError> + 'a {
         let mut encoded: Option<(Arc<Preferences>, dupin_extension_host::Preferences)> = None;
+        let mut solo = dupin_extension_host::Solo::default();
         move |cursor, reason, settings| {
             let held = encoded.take().filter(|(held, _)| Arc::ptr_eq(held, settings));
             let (_, preferences) = encoded.insert(held.unwrap_or_else(|| {
@@ -362,20 +364,27 @@ impl Extension {
                     dupin_extension_host::Preferences::encode(&preferences),
                 )
             }));
-            let items = match fetching {
-                Fetching::Resident => Host::items,
-                Fetching::Alone => Host::items_alone,
-            };
-            items(
-                host,
-                &self.compiled,
-                cursor,
-                reason,
-                preferences,
-                deadline,
-                cancelled,
-                services,
-            )
+            match fetching {
+                Fetching::Resident => host.items(
+                    &self.compiled,
+                    cursor,
+                    reason,
+                    preferences,
+                    deadline,
+                    cancelled,
+                    services,
+                ),
+                Fetching::Alone => host.items_alone(
+                    &mut solo,
+                    &self.compiled,
+                    cursor,
+                    reason,
+                    preferences,
+                    deadline,
+                    cancelled,
+                    services,
+                ),
+            }
         }
     }
 

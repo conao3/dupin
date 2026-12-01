@@ -665,23 +665,69 @@ fn a_catalogue_asked_for_alone_never_waits_for_a_running_search() {
         std::thread::spawn(move || search(&host, &busy, "", Duration::from_secs(3)))
     };
     std::thread::sleep(Duration::from_millis(200));
-    let page = host
-        .items_alone(
+    // Generous deadlines: these parts check which helper answers, not how soon.
+    let mut solo = crate::Solo::default();
+    let ask = |solo: &mut crate::Solo, reason| {
+        host.items_alone(
+            solo,
             &busy,
             None,
-            Reason::Expired,
+            reason,
             &crate::Preferences::encode(&serde_json::json!({})),
-            Instant::now() + Duration::from_secs(1),
+            Instant::now() + Duration::from_secs(10),
             &|| false,
             &none(),
         )
-        .expect("answered beside the running search");
+    };
+    let page = ask(&mut solo, Reason::Expired).expect("answered beside the running search");
     assert!(!running.is_finished(), "the search was still running");
     let PageChange::Reset { rows } = page.change else {
         panic!("{:?}", page.change);
     };
     assert_eq!(rows[0].title, "expired");
+    let first = solo.pid();
+    assert!(first.is_some(), "the run keeps its helper");
+    let PageChange::Reset { rows } = ask(&mut solo, Reason::More).unwrap().change else {
+        panic!()
+    };
+    assert_eq!(rows[0].title, "more");
+    assert_eq!(
+        solo.pid(),
+        first,
+        "the next part of the run starts no helper of its own"
+    );
     assert_eq!(failed(running.join().unwrap()).code, "deadline");
+
+    // A part whose deadline has passed in the run's started helper ran out of its own time.
+    let late = host.items_alone(
+        &mut solo,
+        &busy,
+        None,
+        Reason::More,
+        &crate::Preferences::encode(&serde_json::json!({})),
+        Instant::now(),
+        &|| false,
+        &none(),
+    );
+    assert_eq!(failed(late).code, "deadline");
+
+    // Another compile never runs in a helper started for this one.
+    let other = compile(&host, &[(DEFAULT_ENTRY, source)]).unwrap();
+    ask(&mut solo, Reason::Expired).unwrap();
+    let before = solo.pid();
+    host.items_alone(
+        &mut solo,
+        &other,
+        None,
+        Reason::Expired,
+        &crate::Preferences::encode(&serde_json::json!({})),
+        Instant::now() + Duration::from_secs(10),
+        &|| false,
+        &none(),
+    )
+    .unwrap();
+    assert!(solo.pid().is_some());
+    assert_ne!(solo.pid(), before);
 }
 
 const ROGUE_ENV: &str = "DUPIN_EXTENSION_HOST_ROGUE";

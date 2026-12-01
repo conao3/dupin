@@ -485,14 +485,23 @@ fn every_part_of_a_catalogue_shares_one_deadline() {
             .unwrap();
         super::host_now() - started
     };
-    // The first call also starts and links the helper.
+    // The first call also starts and links the resident helper, which the main search's
+    // catalogue loads in, so the parts below pay only for their work; a keyword's would also
+    // pay for starting a helper of its own, which isn't what is measured here.
     part();
     let part = part();
     // Three parts' worth, which the ten parts outrun only if they share it.
     let deadline = part * 3;
     let started = super::host_now();
     let error = extension
-        .catalogue("", 10, started + deadline, &Call::none(), Role::Keyword, None)
+        .catalogue(
+            "",
+            10,
+            started + deadline,
+            &Call::none(),
+            Role::DefaultSearch,
+            None,
+        )
         .unwrap_err();
     let elapsed = super::host_now() - started;
     assert_matches!(
@@ -971,4 +980,69 @@ fn a_refusal_from_macos_shows_where_to_change_it_instead_of_a_request() {
         [("macOS doesn't allow Dupin Contacts access".to_owned(), vec![])]
     );
     assert!(shown(OsAccess::Allowed).is_empty());
+}
+
+#[test]
+fn a_refusal_explains_only_the_failure_of_a_query_that_met_it() {
+    dupin_extension_host::skip_inside_a_sandbox!();
+    let (_folder, extension) = package(
+        r#", "capabilities": { "contacts": ["read"] }"#,
+        &[(
+            "main.js",
+            r#"import { contacts } from 'dupin';
+               export async function search(query) {
+                 if (query === 'boom') throw new Error('boom');
+                 if (query === 'read') await contacts.list();
+                 if (query === 'caught') {
+                   await contacts.list().catch(() => null);
+                   throw new Error('boom');
+                 }
+                 if (query === 'fallback') {
+                   await contacts.list().catch((error) => {
+                     throw new Error(`cache unavailable after ${error.message}`);
+                   });
+                 }
+                 return [];
+               }
+               export async function items() {
+                 return (await contacts.list().catch(() => ({ contacts: [] }))).contacts
+                   .map((contact) => ({ id: contact.id, title: contact.name }));
+               }"#,
+        )],
+    );
+    let (keyword, bridge) = bridged(&extension, Role::Keyword);
+    let id = &extension.package;
+    bridge.set_enabled(id, true).unwrap();
+    titles_of(&keyword, "");
+    let request = &bridge.pending(Some(id))[0];
+    bridge.allow(id, &request.revision, &request.scope, None).unwrap();
+    bridge.set_os_access(
+        dupin_extension_bridge::OsPermission::Contacts,
+        dupin_extension_bridge::OsAccess::Denied,
+    );
+    extension.forget_catalogue();
+    assert_eq!(
+        titles_of(&keyword, ""),
+        ["macOS doesn't allow Dupin Contacts access"]
+    );
+    assert_eq!(
+        titles_of(&keyword, "boom"),
+        ["macOS doesn't allow Dupin Contacts access", "Marks failed"],
+        "the refusal explains the read it met, not a failure of a later query"
+    );
+    assert_eq!(
+        titles_of(&keyword, "read"),
+        ["macOS doesn't allow Dupin Contacts access"],
+        "a query whose own read meets the refusal fails for the reason the row gives"
+    );
+    assert_eq!(
+        titles_of(&keyword, "caught"),
+        ["macOS doesn't allow Dupin Contacts access", "Marks failed"],
+        "a refusal the package caught didn't end the query"
+    );
+    assert_eq!(
+        titles_of(&keyword, "fallback"),
+        ["macOS doesn't allow Dupin Contacts access", "Marks failed"],
+        "nor did one it turned into a failure of its own"
+    );
 }

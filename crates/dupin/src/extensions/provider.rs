@@ -793,7 +793,7 @@ impl Provider for ExtensionProvider {
             Role::Keyword => self.bridge.as_ref().map(|bridge| (bridge, id)),
             Role::DefaultSearch | Role::MainSearch => None,
         };
-        let mut asked = false;
+        let (mut asked, mut refusal_row) = (false, false);
         if let Some((bridge, id)) = access {
             let mut asking: Vec<_> = bridge
                 .pending(Some(id))
@@ -803,9 +803,13 @@ impl Provider for ExtensionProvider {
             if bridge.asked_while_off(id) {
                 asking.insert(0, turn_on_row(&self.extension));
             }
-            asking.extend(os_refused_rows(&self.extension, bridge, id));
+            // A question explains the failure it is asked for. A refusal stays up after the read
+            // it met, so it explains only a failure that is that refusal, met by this query.
+            asked = !asking.is_empty();
+            let refused = os_refused_rows(&self.extension, bridge, id);
+            refusal_row = !refused.is_empty();
+            asking.extend(refused);
             if !asking.is_empty() {
-                asked = true;
                 emit(Batch::from(asking));
             }
         }
@@ -823,7 +827,10 @@ impl Provider for ExtensionProvider {
                 ));
                 // The main search shows everyone's results; a failing extension only logs. A
                 // failure beside a question is most likely the refusal the question answers.
-                if role == Role::Keyword && !asked {
+                // The refusal this query met, which the package let through as it came.
+                let refusal =
+                    refusal_row && call.met_refusal() && diagnostic.cause.as_deref() == Some("os-denied");
+                if role == Role::Keyword && !asked && !refusal {
                     // A located problem starts with its file name, which keeps its case.
                     let subtitle = if diagnostic.file.is_some() {
                         diagnostic.to_string()

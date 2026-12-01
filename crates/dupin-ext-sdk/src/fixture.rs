@@ -788,7 +788,12 @@ pub fn chosen(action: &RowAction) -> Map<String, Value> {
 
 /// The error an answer failed with, as fixtures state it.
 pub fn error(diagnostic: &Diagnostic) -> Value {
-    serde_json::to_value(diagnostic).expect("a diagnostic always serializes")
+    let mut error = serde_json::to_value(diagnostic).expect("a diagnostic always serializes");
+    // What host error the guest let through is for Dupin's panel; the message says it already.
+    if let Some(error) = error.as_object_mut() {
+        error.remove("cause");
+    }
+    error
 }
 
 /// Where `actual` differs from `expected`, for the keys `expected` names. Each difference names

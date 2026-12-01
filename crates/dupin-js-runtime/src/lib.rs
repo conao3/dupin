@@ -1164,6 +1164,9 @@ impl<'a> Sandbox<'a> {
             ),
         };
         let mut diagnostic = Diagnostic::new(code, message).hint(hint);
+        if let Some(code) = thrown.code {
+            diagnostic = diagnostic.cause(code);
+        }
         diagnostic = match thrown.location {
             Some((file, line, column)) => diagnostic.file(file).at(line, column),
             None => diagnostic.file(entry),
@@ -1203,6 +1206,8 @@ impl From<Diagnostic> for Failure {
 struct Thrown {
     message: String,
     location: Option<(String, u32, u32)>,
+    /// A thrown `DupinError`'s `code`.
+    code: Option<String>,
 }
 
 fn describe_thrown(value: &Value<'_>) -> Thrown {
@@ -1217,19 +1222,24 @@ fn describe_thrown(value: &Value<'_>) -> Thrown {
     Thrown {
         message,
         location: None,
+        code: None,
     }
 }
 
 fn describe_exception(exception: &Exception<'_>) -> Thrown {
     let name: Option<String> = exception.get("name").ok();
     let message = exception.message().unwrap_or_default();
-    let message = match name {
+    let message = match &name {
         Some(name) if !name.is_empty() => format!("{name}: {message}"),
         _ => message,
     };
+    let code = (name.as_deref() == Some("DupinError"))
+        .then(|| exception.get::<_, Option<String>>("code").ok().flatten())
+        .flatten();
     Thrown {
         message,
         location: exception.stack().as_deref().and_then(location),
+        code,
     }
 }
 

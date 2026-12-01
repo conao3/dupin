@@ -980,6 +980,35 @@ fn contacts_reach_a_search_only_once_macos_and_the_user_allow_them() {
         .bridge
         .set_os_access(OsPermission::Contacts, OsAccess::Denied);
     assert_eq!(world.first(""), "os-denied os-denied os-denied os-denied");
+
+    let notices = Arc::new(Mutex::new(Vec::new()));
+    world.bridge.set_listener({
+        let notices = notices.clone();
+        move |notice| notices.lock().unwrap().push(notice)
+    });
+    world
+        .bridge
+        .set_os_access(OsPermission::Contacts, OsAccess::NotDetermined);
+    assert!(
+        notices
+            .lock()
+            .unwrap()
+            .contains(&Notice::Changed(world.id.clone())),
+        "macOS forgetting its answer, as `tccutil reset` does, reads again what was read under it"
+    );
+    world
+        .bridge
+        .set_os_access(OsPermission::Contacts, OsAccess::Denied);
+    world.first("");
+    assert_eq!(world.bridge.os_refused(&world.id), [OsPermission::Contacts]);
+    let capabilities = Capabilities::parse(&serde_json::json!({ "contacts": ["read"] })).unwrap();
+    world
+        .bridge
+        .install(&world.id, Revision::new("sha256:other").unwrap(), capabilities);
+    assert!(
+        world.bridge.os_refused(&world.id).is_empty(),
+        "a new revision hasn't met the refusal the old one did"
+    );
 }
 
 #[test]

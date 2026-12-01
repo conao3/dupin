@@ -120,6 +120,8 @@ pub struct Session {
     /// The links this call's replies gave the guest, such as a calendar event's or a contact's
     /// address, the only ones not on the web its rows may open.
     links: Mutex<HashSet<String>>,
+    /// The macOS permissions whose refusal this call's requests met, which its [`Call`] reads.
+    refused: Arc<Mutex<HashSet<OsPermission>>>,
 }
 
 impl Session {
@@ -224,6 +226,8 @@ struct Askers {
 pub struct Call {
     pub services: Arc<dyn HostServices>,
     pub generation: Option<Generation>,
+    /// The macOS permissions whose refusal a request of this call met.
+    refused: Arc<Mutex<HashSet<OsPermission>>>,
 }
 
 impl Call {
@@ -232,7 +236,17 @@ impl Call {
         Self {
             services: Arc::new(dupin_extension_host::NoServices),
             generation: None,
+            refused: Arc::default(),
         }
+    }
+
+    /// Whether a request of this call met macOS's refusal of a permission.
+    pub fn met_refusal(&self) -> bool {
+        !self
+            .refused
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .is_empty()
     }
 }
 
@@ -453,6 +467,8 @@ impl Bridge {
         let changed = before != state.broker.generation(id);
         if changed {
             state.pending.retain(|request| request.package != *id);
+            // A refusal was met by the code it replaces, which the new revision may not repeat.
+            state.os_refused.retain(|(package, _)| package != id);
         }
         if !report.dropped.is_empty() || !report.changed.is_empty() || !report.kept.is_empty() {
             save(
@@ -477,6 +493,7 @@ impl Bridge {
         match self.session(id, trigger) {
             Some(session) => Call {
                 generation: Some(session.generation),
+                refused: session.refused.clone(),
                 services: Arc::new(session),
             },
             None => Call::none(),
@@ -695,7 +712,7 @@ impl Bridge {
             }
             let mut changed: Vec<_> = before
                 .into_iter()
-                .filter(|(id, generation)| answered || state.broker.generation(id) != *generation)
+                .filter(|(id, generation)| access != previous || state.broker.generation(id) != *generation)
                 .map(|(id, _)| id)
                 .collect();
             changed.dedup();
@@ -865,6 +882,7 @@ impl Inner {
             trigger,
             namespace: storage::namespace(id, state.origins.get(id).copied().unwrap_or_default()),
             links: Mutex::default(),
+            refused: Arc::default(),
         })
     }
 

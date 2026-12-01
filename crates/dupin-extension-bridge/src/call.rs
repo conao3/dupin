@@ -1150,6 +1150,10 @@ impl Session {
                     && asker.request.is_some()
                 {
                     state.os_refused.insert((self.package.clone(), permission));
+                    self.refused
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner())
+                        .insert(permission);
                 }
                 if denial == dupin_broker::Denial::Disabled {
                     let up = !state.asked_while_off.insert(self.package.clone());
