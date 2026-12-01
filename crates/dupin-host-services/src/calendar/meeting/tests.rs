@@ -409,6 +409,147 @@ fn only_the_links_that_join_a_call_are_taken_out_of_text() {
         "the event's name before the link stays"
     );
     assert_eq!(
+        Meeting::removed_from("[Standup](https://meet.google.com/abc-defg-hij)"),
+        "Standup",
+        "a Markdown link keeps its label"
+    );
+    assert_eq!(
+        Meeting::removed_from("[Daily standup](https://meet.google.com/abc-defg-hij) today"),
+        "Daily standup today",
+        "a label of several words keeps its words"
+    );
+    for (title, kept) in [
+        (format!("[Q&A]({MEET})"), "Q&A"),
+        (format!("[Release v1.2]({MEET}) today"), "Release v1.2 today"),
+        (format!("[Notes](calendar.example/r?to={MEET})"), "Notes"),
+        (format!("[calendar.example/r ]({MEET})"), ""),
+        (format!("[Any questions?]({MEET}) today"), "Any questions? today"),
+        (format!("[Why?]({MEET})"), "Why?"),
+        (format!("[1:1 Alex/Sam]({MEET})"), "1:1 Alex/Sam"),
+        (format!("[Retro #12]({MEET})"), "Retro #12"),
+        (format!("[See https://calendar.example/r?token=demo]({MEET})"), ""),
+        (
+            "[Join](https://us02web.zoom.us/j/81234567890?label=(weekly)&pwd=Secret1)".to_owned(),
+            "Join",
+        ),
+        (
+            "[Join](us02web.zoom.us/j/81234567890?label=(weekly)&pwd=Secret1) now".to_owned(),
+            "Join now",
+        ),
+        (
+            "[Join](https://zoom.us/j/81234567890?pwd=SEC)RET)".to_owned(),
+            "Join",
+        ),
+        (format!("[Standup]({MEET}?label=(weekly))"), "Standup"),
+        (
+            format!("[Join](https://calendar.example/r?to=({MEET})&token=Secret2)"),
+            "Join",
+        ),
+        (format!("calendar.example/r?token=Secret2&x=([y]({MEET})"), ""),
+        (format!("[r?token=demo](/r?token=demo&to={MEET})"), ""),
+        (
+            format!("[Release v1.2 ready?]({MEET}) today"),
+            "Release v1.2 ready? today",
+        ),
+        (format!("[Join](<{MEET}>)"), "Join"),
+        (format!("[calendar.example/r?token=demo](<{MEET}>)"), ""),
+        (
+            format!("[Agenda](https://example.org/doc)[Standup]({MEET}) today"),
+            "[Agenda](https://example.org/doc)Standup today",
+        ),
+        (format!("[Lunch @ noon]({MEET}) today"), "Lunch @ noon today"),
+        (format!("calendar.example/r?token=Secret2&a=](b)[y]({MEET})"), ""),
+        (
+            format!("[Standup]({MEET})[Agenda](https://example.org/doc) today"),
+            "Standup[Agenda](https://example.org/doc) today",
+        ),
+        (format!("[Join](<{MEET}) bring notes"), "[Join](< bring notes"),
+        (format!("[Join](<{MEET}> \"Team call\") today"), "Join today"),
+        (format!("[Join]({MEET} 'Team call') today"), "Join today"),
+        (format!("[Join]({MEET} \"Team \\\"A\\\"\") today"), "Join today"),
+        (
+            format!("calendar.example/r?token=Secret2&a=[x](https://example.org)[y]({MEET})"),
+            "",
+        ),
+        (
+            "[Join](https://zoom.us/j/81234567890?pwd=SEC)R[ET more".to_owned(),
+            "Join more",
+        ),
+        (
+            "[Join](https://zoom.us/j/81234567890?x=)[&pwd=SECRET)".to_owned(),
+            "Join",
+        ),
+        (format!("[Plan [Q1]]({MEET}) today"), "Plan [Q1] today"),
+        (
+            format!(
+                "[calendar.example/r?token=Secret2&pad={}](<{MEET}>)",
+                "a".repeat(600)
+            ),
+            "",
+        ),
+        (
+            "[Join](https://zoom\\.us/j/81234567890?pwd=SECRET) today".to_owned(),
+            "Join today",
+        ),
+        (
+            "Room 4 https://zoom\u{3002}us/j/81234567890?pwd=SECRET".to_owned(),
+            "Room 4",
+        ),
+        (
+            "Room 4 us02web.zoom\u{ff0e}us/j/81234567890?pwd=SECRET".to_owned(),
+            "Room 4",
+        ),
+        (
+            "Room\\zoom.us/j/81234567890?pwd=SECRET today".to_owned(),
+            "Room\\ today",
+        ),
+        (
+            "Room 4 https://zoom%EF%BC%8Eus/j/81234567890?pwd=SECRET".to_owned(),
+            "Room 4",
+        ),
+        (
+            "Room 4 https://\u{ff5a}\u{ff4f}\u{ff4f}\u{ff4d}.us/j/81234567890?pwd=SECRET".to_owned(),
+            "Room 4",
+        ),
+        (
+            "Room 4 https://zo\u{ad}om.us/j/81234567890?pwd=SECRET".to_owned(),
+            "Room 4",
+        ),
+        (
+            "[Join](https://zoom.us/j/81234567890?pwd=SEC)[RET)".to_owned(),
+            "Join",
+        ),
+        (
+            "[Join](https://zoom.us/j/81234567890?x=)[a](https://example.org)&pwd=SECRET today".to_owned(),
+            "Join[a](https://example.org) today",
+        ),
+        (
+            format!("[calendar.example/r?token=demo](https://calendar.example/r?token=demo&to={MEET})"),
+            "",
+        ),
+        (format!("calendar.example/r?token=demo&to[]({MEET})"), ""),
+    ] {
+        assert_eq!(Meeting::removed_from(&title), kept, "{title}");
+    }
+    assert_eq!(
+        Meeting::removed_from("Room 9 calendar.example/r?token=demo&to=https://meet.google.com/abc-defg-hij"),
+        "Room 9",
+        "a redirect without a scheme goes whole too"
+    );
+    for word in [
+        "SECRET@zoom.us/j/81234567890",
+        "token=SECRET;https://zoom.us/j/81234567890",
+    ] {
+        assert_eq!(Meeting::removed_from(&format!("Room {word}")), "Room", "{word}");
+    }
+    assert_eq!(
+        Meeting::removed_from(
+            "Room 9 https://calendar.example/r?token=Secret2&label=週次&to=https://meet.google.com/abc-defg-hij"
+        ),
+        "Room 9",
+        "a redirect to a call goes whole, its token and any script in its query too"
+    );
+    assert_eq!(
         Meeting::removed_from("Sync zoom.us/j/81234567890?pwd=Secret1&label=週次"),
         "Sync",
         "a link with non-ASCII in it goes whole"
@@ -418,7 +559,11 @@ fn only_the_links_that_join_a_call_are_taken_out_of_text() {
         "Agenda: https://example.com/doc &amp; more",
         "text without a call stays as written"
     );
-    assert_eq!(Meeting::removed_from(&format!("{MEET}&nbsp;or {MEET}")), "or");
+    assert_eq!(
+        Meeting::removed_from(&format!("{MEET}&nbsp;or {MEET} too")),
+        "too",
+        "what a reference joins to a link goes with it"
+    );
 }
 
 #[test]
@@ -439,4 +584,140 @@ fn a_call_site_is_named_however_deep_a_redirect_escapes_it_up_to_a_bound() {
         Meeting::named_in(&format!("https://example.com/r?u={deep}")),
         "past the bound a link is taken to name one"
     );
+}
+
+#[test]
+fn text_around_a_removed_link_stays_as_written() {
+    assert_eq!(
+        Meeting::removed_from("R&amp;D sync https://zoom.us/j/81234567890"),
+        "R&amp;D sync"
+    );
+    assert_eq!(Meeting::removed_from("R&amp;D sync"), "R&amp;D sync");
+    for split in [
+        "https://zoom.us/j/81234567890?pwd=SEC&quot;RET",
+        "https://zoom.us/j/81234567890?pwd=SEC&#32;RET",
+    ] {
+        assert_eq!(
+            Meeting::removed_from(&format!("{split} tail")),
+            "tail",
+            "a reference decoding to a separator doesn't split the link: {split}"
+        );
+    }
+}
+
+#[test]
+fn government_clouds_and_web_clients_join_too() {
+    for (link, provider) in [
+        ("https://acme.zoomgov.com/j/1612345678?pwd=x", Provider::Zoom),
+        ("https://app.zoom.us/wc/join/81234567890?pwd=x", Provider::Zoom),
+        (
+            "https://teams.microsoft.us/l/meetup-join/19%3ameeting/0",
+            Provider::Teams,
+        ),
+        ("https://meet.google.com/abc-defg-hij/", Provider::GoogleMeet),
+        (
+            "https://gov.teams.microsoft.us/l/meetup-join/19%3ameeting/0",
+            Provider::Teams,
+        ),
+        ("https://app.zoom.us/wc/81234567890/join?pwd=x", Provider::Zoom),
+    ] {
+        assert_eq!(
+            Meeting::parse(link).map(|meeting| meeting.provider),
+            Some(provider),
+            "{link}"
+        );
+        assert_eq!(Meeting::removed_from(link), "", "{link}");
+    }
+}
+
+#[test]
+fn a_field_full_of_markdown_openers_is_read_in_time_linear_in_its_length() {
+    for unit in ["[](", "[a](b (", "[a](b \"", "[a](<"] {
+        let field = format!("{} v1.2 {MEET}", unit.repeat(100_000 / unit.len()));
+        let removed = Meeting::removed_from(&field);
+        assert!(!removed.contains("meet.google.com"), "{unit}");
+    }
+}
+
+#[test]
+fn a_link_too_long_to_read_goes_with_everything_after_it() {
+    let title = "a".repeat(3000);
+    assert_eq!(
+        Meeting::removed_from(&format!(
+            "Room [calendar.example/r?token=Secret2]({MEET} \"{title}\") today"
+        )),
+        "Room"
+    );
+}
+
+#[test]
+fn a_cut_keeps_no_word_or_link_it_cuts_into() {
+    let filler = "word ".repeat(10);
+    let kept = filler.trim_end();
+    // Each cut lands between words inside what follows the filler.
+    for text in [
+        format!("{filler}https://calendar.example/r?token=Secret2&to={MEET} tail"),
+        format!("{filler}[calendar.example/r?token=Secret2 (weekly)](<{MEET}> \"a long title of words\")"),
+        format!("{filler}calendar.example/r?token=Secret2&to=[y](<{MEET}> \"a long title of words\")"),
+    ] {
+        let cut = Meeting::cut_whole(&text, text.len() - 8);
+        assert_eq!(cut.trim_end(), kept, "{text}");
+    }
+    // A `[` in the title of a link read whole doesn't open one.
+    let text = format!("{filler}[Q&A]({MEET} \"see [a\") and more words");
+    assert_eq!(
+        Meeting::cut_whole(&text, text.len() - 3).trim_end(),
+        format!("{filler}[Q&A]({MEET} \"see [a\") and more")
+    );
+}
+
+#[test]
+fn a_link_too_long_to_read_inside_a_redirect_goes_with_the_redirect() {
+    let pad = "a".repeat(3000);
+    assert_eq!(
+        Meeting::removed_from(&format!(
+            "Room calendar.example/r?token=Secret2&to=[y]({MEET}?pad={pad}) today"
+        )),
+        "Room"
+    );
+}
+
+#[test]
+fn a_call_link_glued_to_an_address_goes_with_it_cut_or_not() {
+    let glued = format!("calendar.example/r?token=Secret2&to=[y](<{MEET}> \"a long title of words\")");
+    assert_eq!(
+        Meeting::removed_from(&format!("Room {glued} today")),
+        "Room today"
+    );
+    assert_eq!(
+        Meeting::removed_from(&format!(
+            "Room calendar.example/r?token=Secret2&to=[y]({MEET})[a calendar.example/r?token=Secret3](<{MEET}>) today"
+        )),
+        "Room today"
+    );
+    let nested = format!(
+        "Room calendar.example/r?token=Secret2&to=[a](https://example.org \"see [calendar.example/r?token=Secret3](<{MEET}>)\") today"
+    );
+    let shown = Meeting::removed_from(&nested);
+    assert!(!shown.contains("Secret"), "{shown}");
+    let spaced = format!("Room calendar.example/r?token=Secret2&to=[a b c](b)[y](<{MEET}>) today");
+    let shown = Meeting::removed_from(&spaced);
+    assert!(!shown.contains("Secret2"), "{shown}");
+    let touching = format!(
+        "word [calendar.example/r?token=Secret2 (weekly)]({MEET})[y](<{MEET}> \"a long title of words\")"
+    );
+    for text in [
+        touching,
+        format!("word calendar.example/r?token=Secret2&to=[a](b)[y](<{MEET}> \"a long title of words\")"),
+        format!("word calendar.example/r?token=Secret2&to=[a](b)x[y](<{MEET}> \"a long title of words\")"),
+        format!("word calendar.example/r?token=Secret2&to=[a b c](b)[y](<{MEET}> \"a long title of words\")"),
+    ] {
+        for back in [8, 14] {
+            let shown = Meeting::removed_from(Meeting::cut_whole(&text, text.len() - back));
+            assert!(
+                !shown.contains("Secret2"),
+                "{text} cut {back} from the end: {shown}"
+            );
+        }
+    }
 }

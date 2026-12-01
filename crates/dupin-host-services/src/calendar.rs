@@ -24,6 +24,9 @@ pub const MAX_TEXT_BYTES: usize = 1024;
 /// What an extension's row title holds, so an event's title fits its row as it comes.
 pub const MAX_TITLE_BYTES: usize = 512;
 pub const MAX_URL_BYTES: usize = 2048;
+/// How much of a title or location is looked through for links to calls, past what a guest
+/// is handed of either.
+const MAX_REDACTED_BYTES: usize = 4 * MAX_TEXT_BYTES;
 
 pub const PERMISSION: OsPermission = OsPermission::Calendars;
 
@@ -291,9 +294,18 @@ impl Event {
     /// matches, so neither hands over the meeting's passcode, nor lets a query probe for it.
     /// The call itself is in `meeting`, which the bridge holds.
     pub fn without_meeting_links(self) -> Self {
-        let removed = |text: String| match Meeting::removed_from(&text) {
-            std::borrow::Cow::Borrowed(_) => text,
-            std::borrow::Cow::Owned(text) => text,
+        // A guest is handed at most the first kilobyte of either field, so only the first few
+        // are looked through: an invitation can carry a field long enough that reading all of
+        // it on every keystroke would hold the search up.
+        let removed = |mut text: String| {
+            if text.len() > MAX_REDACTED_BYTES {
+                let keep = Meeting::cut_whole(&text, MAX_REDACTED_BYTES).len();
+                text.truncate(keep);
+            }
+            match Meeting::removed_from(&text) {
+                std::borrow::Cow::Borrowed(_) => text,
+                std::borrow::Cow::Owned(text) => text,
+            }
         };
         Self {
             title: removed(self.title),

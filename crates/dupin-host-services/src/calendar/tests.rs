@@ -486,3 +486,21 @@ fn links_that_join_a_call_never_reach_a_guest_or_a_query() {
         assert!(calendar.events(&probe, WEEK).unwrap().is_empty());
     }
 }
+
+#[test]
+fn a_field_cut_for_length_loses_the_word_the_cut_falls_in() {
+    // The cut at 4 KiB falls inside the meeting's link, after the redirect's token.
+    let filler = "word ".repeat(810);
+    let calendar = Calendar::new(Fixture {
+        access: OsAccess::Allowed,
+        today: TODAY,
+        events: vec![Event {
+            location: Some(format!(
+                "{filler}https://calendar.example/r?token=Secret2&to=https://meet.google.com/abc-defg-hij"
+            )),
+            ..event("long", "Long", "Work", TODAY, TODAY + HOUR)
+        }],
+    });
+    let query = Query::new(TODAY, TODAY + DAY, None, Some("Secret2"), None).unwrap();
+    assert!(calendar.events(&query, WEEK).unwrap().is_empty());
+}
