@@ -53,12 +53,16 @@ impl Ui {
             let effects = self.session.refresh();
             self.apply(effects, tx);
         }
+        let moved = self.position != config.position;
         self.position = config.position;
         self.rows = config.rows;
         self.fit_list();
         self.display = config.display;
         if self.display != DisplaySelection::Active {
             self.display_notice = None;
+        }
+        if moved && self.shown {
+            self.place_panel(tx);
         }
         self.input_source = config.input_source.clone();
         self.updater.set_enabled(config.auto_update);

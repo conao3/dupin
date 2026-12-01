@@ -5,7 +5,7 @@ use dupin_core::{DisplaySelection, InputSource, Position};
 use dupin_mac::{accessibility, quick_look::Previewer, window::DisplayNotice};
 use objc2_foundation::NSRect;
 use rune::raw_window_handle::RawWindowHandle;
-use rune::{Align, DisplayTarget, OverlayPlacement, ScreenEdge, Tx};
+use rune::{Align, DisplayTarget, OverlayPlacement, ResizeAnchor, ScreenEdge, Tx};
 
 use super::{PendingPaste, Ui, selection::SelectionRequest};
 
@@ -98,7 +98,7 @@ impl Ui {
         }
         self.query.focused = true;
         if !self.shown {
-            self.place_panel();
+            self.place_panel(tx);
             if self.notice().is_none()
                 && let Some(notice) =
                     crate::telemetry::get().and_then(crate::telemetry::Telemetry::take_notice)
@@ -116,9 +116,10 @@ impl Ui {
         }
     }
 
-    fn place_panel(&mut self) {
+    pub(super) fn place_panel(&mut self, tx: &mut Tx) {
         self.display_notice = None;
         let edge = panel_edge(self.position);
+        tx.set_resize_anchor(resize_anchor(edge));
         let geometry = (!rune::tooling::is_headless())
             .then(|| dupin_mac::window::display_geometry(self.display))
             .flatten();
@@ -140,9 +141,6 @@ impl Ui {
                 screen.visible_frame,
                 self.theme.panel_width,
                 self.position,
-            );
-            self.pin_bottom_edge(
-                (edge == ScreenEdge::Bottom).then(|| screen.frame.origin.y + f64::from(place.margin)),
             );
             (
                 DisplayTarget::Native(rune::NativeDisplayId::MacOS(screen.native_id)),
@@ -174,23 +172,6 @@ impl Ui {
             .screen
             .map(|screen| screen.list_room(self.theme.panel_width, self.position));
         self.list_budget = crate::view::list_fit(room, self.rows, f32::from(self.theme.row_height)).budget;
-    }
-
-    /// Keep the panel's bottom edge at `bottom` as it fits its content, or let it go.
-    fn pin_bottom_edge(&self, bottom: Option<f64>) {
-        let Some(window) = &self.panel_window else {
-            return;
-        };
-        let pinned = window.with_raw_handle(|handle| match handle.as_raw() {
-            RawWindowHandle::AppKit(appkit) => {
-                // SAFETY: Rune lends this live view only for this main-thread callback.
-                unsafe { dupin_mac::window::pin_bottom_edge(appkit.ns_view, bottom) }
-            }
-            _ => false,
-        });
-        if bottom.is_some() && !pinned.unwrap_or(false) {
-            crate::log::warn("couldn't hold the panel's bottom edge; it grows downwards");
-        }
     }
 
     pub fn open_accessibility_settings(&mut self, tx: &mut Tx) {
@@ -554,6 +535,14 @@ fn panel_edge(position: Position) -> ScreenEdge {
     }
 }
 
+/// The window edge Rune holds still as the panel fits its content: the field's edge.
+fn resize_anchor(edge: ScreenEdge) -> ResizeAnchor {
+    match edge {
+        ScreenEdge::Bottom => ResizeAnchor::Bottom,
+        ScreenEdge::Top => ResizeAnchor::TopLeft,
+    }
+}
+
 fn panel_offsets(frame: NSRect, visible: NSRect, width: u16, position: Position) -> PanelOffsets {
     let inset = visible.origin.x - frame.origin.x + ((visible.size.width - f64::from(width)) / 2.0).max(0.0);
     // From the display's edge to the visible area's, on the side the panel is placed against.
@@ -647,6 +636,10 @@ mod tests {
         assert_eq!(panel_edge(Position::Bottom), ScreenEdge::Bottom);
         assert_eq!(panel_edge(Position::Top), ScreenEdge::Top);
         assert_eq!(panel_edge(Position::Center), ScreenEdge::Top);
+        let anchor = |position| resize_anchor(panel_edge(position));
+        assert_eq!(anchor(Position::Bottom), ResizeAnchor::Bottom);
+        assert_eq!(anchor(Position::Top), ResizeAnchor::TopLeft);
+        assert_eq!(anchor(Position::Center), ResizeAnchor::TopLeft);
         assert_eq!(
             panel_offsets(frame, visible, 680, Position::Bottom),
             offsets(410.0, 230.0, 576.0)
