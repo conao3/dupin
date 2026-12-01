@@ -515,17 +515,13 @@ pub fn view(s: &Prefs, cx: &mut Cx<Prefs>) -> El {
             .map_or(0, |since| since.as_secs());
         crate::snapshots::page(&s.snapshots, k, now, narrow)
     });
-    let body = col()
-        .key("page-body")
+    let content = col()
+        .key("page-content")
         .w_full()
-        .grow(1.0)
         .min_h(0.0)
         .px(GUTTER - ROW_PX)
+        .py(12.0)
         .gap(12.0)
-        .on_layout_tx(|s: &mut Prefs, rect, tx: &mut Tx| {
-            s.narrow_layout = is_narrow(rect);
-            tx.live_only();
-        })
         .children(
             [
                 ("config-problem", s.config_problem.as_deref()),
@@ -564,10 +560,16 @@ pub fn view(s: &Prefs, cx: &mut Cx<Prefs>) -> El {
     // Wide Extensions and Snapshots scroll their lists and details apart. Narrow Extensions
     // stacks every extension's card in one column, which only the body's scroll can reach.
     let fills = s.welcome.is_none() && s.page == Page::Extensions && s.access.is_some() && !narrow;
+    let body = col().key("page-body").w_full().grow(1.0).min_h(0.0).on_layout_tx(
+        |s: &mut Prefs, rect, tx: &mut Tx| {
+            s.narrow_layout = is_narrow(rect);
+            tx.live_only();
+        },
+    );
     let body = match snapshots {
-        Some(page) => body.child(page.mb(GUTTER - ROW_PX)),
-        None if fills => body.pb(GUTTER - ROW_PX),
-        None => body.scroll(ScrollSpec { stick_bottom: false }),
+        Some(page) => body.child(content.grow(1.0).child(page)),
+        None if fills => body.child(content.grow(1.0)),
+        None => body.child(content).scroll(ScrollSpec { stick_bottom: false }),
     };
     let panel = col()
         .key("panel")

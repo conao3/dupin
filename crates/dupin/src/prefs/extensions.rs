@@ -369,7 +369,14 @@ fn detail(
         .h_full()
         .gap(12.0)
         .scroll(ScrollSpec { stick_bottom: false })
-        .children(notices);
+        .child(
+            col()
+                .key("extension-detail-notices")
+                .w_full()
+                .py(8.0)
+                .gap(12.0)
+                .children(notices),
+        );
     let Some((index, extension)) = current else {
         return detail.child(
             col()
