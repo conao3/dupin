@@ -172,16 +172,17 @@ declare module 'dupin' {
 	 * when the action is chosen, so the package never sees the clipboard; other braces stay as
 	 * written. Only a bundled package that replaces a built-in gets templates; any other's text
 	 * is copied or pasted as written. `paste` needs the `clipboard: ['paste']` scope, and copies
-	 * without it.
+	 * without it. `alternate` makes ⌘Enter choose the action, for at most one action of an item.
 	 */
-	export type Action =
+	export type Action = (
 		| { title: string; copy: string; template?: boolean }
 		| { title: string; paste: string; template?: boolean }
 		| { title: string; open: string }
 		/** Shows the file at the absolute path selected in Finder; it opens nothing. */
 		| { title: string; reveal: string }
 		| PushAction
-		| ItemAction;
+		| ItemAction
+	) & { alternate?: boolean };
 
 	/**
 	 * Opens `views[push.view](ctx)` on a page of its own above the list, titled with the
@@ -991,6 +992,16 @@ declare module 'dupin' {
 		readonly url: string | null;
 		/** Shows this occurrence in Calendar, as an `open` action of the `search` that read it. */
 		readonly link: string | null;
+		/**
+		 * The event's video call, which Dupin found in its URL, location or notes. Neither the
+		 * notes nor the link reach the extension: `join` is a held link, which only an `open`
+		 * action of the `search` that read it may offer, and which Dupin opens when that action
+		 * is chosen.
+		 */
+		readonly meeting: {
+			readonly provider: 'Google Meet' | 'Zoom' | 'Microsoft Teams' | 'FaceTime' | 'Webex';
+			readonly join: string;
+		} | null;
 		/** Its dates as this Mac's locale and time zone write them, since the guest has no `Intl`. */
 		readonly labels: {
 			/** The day it starts, such as `Wednesday 25 November`, with the year when it isn't this year. */
@@ -1015,6 +1026,11 @@ declare module 'dupin' {
 			query?: string;
 			limit?: number;
 			order?: 'earliest' | 'latest';
+			/**
+			 * Only timed events with a call to join, the one whose start is nearest `from` first,
+			 * picked before `limit` applies, in place of `order`.
+			 */
+			joinable?: boolean;
 		}): Promise<CalendarEvent[]>;
 	};
 

@@ -492,6 +492,10 @@ fn host() -> &'static Host {
     launcher_wide!(
         Host,
         match headless_environment() {
+            // A recording is a real launch, whose calls keep the wall clock's deadlines.
+            Some(environment) if crate::recording::active() => {
+                Host::fixed(Box::new(helper_command), Some(environment))
+            }
             Some(environment) => Host::replaying(Box::new(helper_command), Some(environment)),
             None if cfg!(test) => Host::replaying(Box::new(helper_command), None),
             None => Host::new(Box::new(helper_command)),
@@ -556,13 +560,21 @@ impl Clock {
 
 /// The clock and seed of the fixture `dupin ext render` renders, which it hands the headless
 /// launcher it starts, or else the clock of the headless calendar fixtures, so guests see the
-/// same day the fixture events are laid out around. A launcher with a window never reads it.
+/// same day the fixture events are laid out around. A launcher with a window reads it only
+/// while it is a recording, which shows those fixtures too.
 fn headless_environment() -> Option<dupin_js_runtime::Environment> {
     static ENVIRONMENT: OnceLock<Option<dupin_js_runtime::Environment>> = OnceLock::new();
     *ENVIRONMENT.get_or_init(read_headless_environment)
 }
 
 fn read_headless_environment() -> Option<dupin_js_runtime::Environment> {
+    // A recording shows the calendar fixtures too, on the day they are laid out around.
+    if crate::recording::active() {
+        return Some(dupin_js_runtime::Environment {
+            now: dupin_mac::FIXTURE_CLOCK,
+            seed: 1,
+        });
+    }
     if !rune::tooling::is_headless() {
         return None;
     }
@@ -586,7 +598,7 @@ fn helper_command() -> std::io::Result<dupin_spawn::Command> {
         Some(zone) => {
             command.env("TZ", zone);
         }
-        None if rune::tooling::is_headless() => {
+        None if rune::tooling::is_headless() || crate::recording::active() => {
             command.env("TZ", "UTC");
         }
         None => {}

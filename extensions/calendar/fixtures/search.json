@@ -1,6 +1,6 @@
 {
 	"fixture": 1,
-	"description": "Typed words match titles and locations in any order and case, from 30 days back to 90 ahead, with ended events last under Earlier.",
+	"description": "Typed words match titles and locations in any order and case, from 30 days back to 90 ahead, with ended events last under Earlier. Its events carry no `meeting`, as a fixture written before Dupin found calls doesn't, and they still open in Calendar.",
 	"environment": {
 		"now": "2026-11-23T08:00:00Z",
 		"timeZone": "UTC"

@@ -620,6 +620,7 @@ fn action_bytes(action: &Action) -> usize {
                         action.len() + data.as_ref().map_or(0, |data| data.to_string().len())
                     }
                     ExtensionRequest::Paste { text, .. } => text.len(),
+                    ExtensionRequest::OpenHeld { link } => link.len(),
                     ExtensionRequest::Allow { scope, revision } => scope.len() + revision.len(),
                     ExtensionRequest::Deny { scope } | ExtensionRequest::RequestAccess { scope } => {
                         scope.len()

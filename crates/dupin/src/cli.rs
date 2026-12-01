@@ -902,6 +902,10 @@ fn effect_json(action: &dupin_core::Action) -> Value {
             request: dupin_core::ExtensionRequest::Paste { text, template },
             ..
         } => serde_json::json!({"kind": "paste", "text": text, "template": template}),
+        Action::Extension {
+            request: dupin_core::ExtensionRequest::OpenHeld { link },
+            ..
+        } => serde_json::json!({"kind": "open_url", "url": link}),
         other => serde_json::json!({"kind": format!("{other:?}")}),
     }
 }
@@ -996,6 +1000,10 @@ fn describe_answer(batches: &[dupin_core::Batch]) -> String {
                         request: dupin_core::ExtensionRequest::Paste { text, .. },
                         ..
                     } => format!("paste {text}"),
+                    dupin_core::Action::Extension {
+                        request: dupin_core::ExtensionRequest::OpenHeld { link },
+                        ..
+                    } => link.clone(),
                     other => format!("{other:?}"),
                 };
                 out.push_str(&format!("  {}: {target}\n", action.title));

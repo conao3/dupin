@@ -1,4 +1,7 @@
-use dupin_host_services::calendar::{self as service, CalendarInfo, Calendars, Millis};
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+
+use dupin_host_services::calendar::{self as service, CalendarInfo, Calendars, Meeting, Millis};
 use dupin_host_services::{OsAccess, ServiceError};
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::AnyObject;
@@ -48,7 +51,84 @@ struct Event {
     all_day: bool,
     occurrence: Option<Retained<NSDate>>,
     url: Option<String>,
+    /// Its video call, when its URL or location names one.
+    meeting: Option<Meeting>,
+    /// Where to look for one otherwise, which `meetings` reads only for the events a read
+    /// returns.
+    notes: Option<Notes>,
     color: Option<String>,
+}
+
+/// An event's notes, left unread until they are needed: reading and scanning them for every
+/// event in a search's range would cost each keystroke more than matching does.
+enum Notes {
+    EventKit(Retained<EKEvent>),
+    Fixture(&'static str),
+}
+
+/// What an event's notes were found to name, by the event and when it last changed, since a
+/// keystroke reads the same events as the one before. Only Dupin's own process holds it.
+static MEETINGS: Mutex<Option<HashMap<Kept, Option<Meeting>>>> = Mutex::new(None);
+/// An event by the id the service gives it and when it last changed, in milliseconds.
+type Kept = (String, i64);
+const MAX_KEPT_MEETINGS: usize = 1024;
+
+impl Notes {
+    fn meeting(&self, id: &str) -> Option<Meeting> {
+        let event = match self {
+            Self::Fixture(notes) => return Meeting::in_notes(notes),
+            Self::EventKit(event) => event,
+        };
+        // SAFETY: `lastModifiedDate` takes no arguments and returns a date or nil.
+        let modified = unsafe { event.lastModifiedDate() }.map(|date| millis(&date));
+        let key = modified.map(|modified| (id.to_owned(), modified));
+        let mut kept = MEETINGS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(found) = key.as_ref().and_then(|key| kept.as_ref()?.get(key)) {
+            return found.clone();
+        }
+        // SAFETY: `notes` takes no arguments and returns a string or nil, as declared.
+        let found = unsafe { event.notes() }.and_then(|notes| meeting_in(&notes));
+        if let Some(key) = key {
+            let kept = kept.get_or_insert_with(HashMap::new);
+            if kept.len() >= MAX_KEPT_MEETINGS {
+                kept.clear();
+            }
+            kept.insert(key, found.clone());
+        }
+        found
+    }
+}
+
+/// The meeting `notes` name, converting only the ends [`Meeting::in_notes`] looks through.
+fn meeting_in(notes: &NSString) -> Option<Meeting> {
+    // UTF-16 units, each at least one byte of UTF-8.
+    let window = service::NOTES_END_BYTES;
+    let length = notes.length();
+    if length <= 2 * window {
+        return Meeting::in_notes(&notes.to_string());
+    }
+    // Never split a surrogate pair, which would leave half a character on either side.
+    let boundary = |at: usize| {
+        let unit = notes.characterAtIndex(at);
+        if (0xdc00..0xe000).contains(&unit) {
+            at + 1
+        } else {
+            at
+        }
+    };
+    let head = notes.substringToIndex(boundary(window)).to_string();
+    let tail = notes.substringFromIndex(boundary(length - window)).to_string();
+    // Cut to the same bytes `Meeting::in_notes` looks through, whatever the script.
+    let head = &head[..head.floor_char_boundary(window)];
+    let tail = &tail[tail.ceil_char_boundary(tail.len().saturating_sub(window))..];
+    Meeting::in_note_ends(head, tail)
+}
+
+thread_local! {
+    /// The notes of the last read's events without a call in their URL or location, by the id
+    /// the service gives the event, for the `meetings` that follows the read on this thread.
+    static UNREAD_NOTES: std::cell::RefCell<HashMap<String, Notes>> =
+        std::cell::RefCell::default();
 }
 
 fn read_events(
@@ -73,22 +153,27 @@ fn read_events(
             let end: Option<Retained<NSDate>> = msg_send![&*event, endDate];
             let title: Option<Retained<NSString>> = msg_send![&*event, title];
             let url: Option<Retained<NSURL>> = msg_send![&*event, URL];
+            let url = url
+                .and_then(|url| url.absoluteString())
+                .map(|url| url.to_string());
+            let location = event
+                .location()
+                .map_or_else(String::new, |location| location.to_string());
+            let meeting = Meeting::of(url.as_deref(), &location);
             let calendar = event.calendar();
             Some(Event {
                 id: event.calendarItemIdentifier().to_string(),
                 title: title.map_or_else(String::new, |title| title.to_string()),
-                location: event
-                    .location()
-                    .map_or_else(String::new, |location| location.to_string()),
+                notes: meeting.is_none().then(|| Notes::EventKit(event.retain())),
+                meeting,
+                location,
+                url,
                 color: calendar.as_deref().and_then(color),
                 calendar: calendar.map_or_else(|| "Calendar".into(), |calendar| calendar.title().to_string()),
                 start: start?,
                 end: end?,
                 all_day: event.isAllDay(),
                 occurrence: event.occurrenceDate(),
-                url: url
-                    .and_then(|url| url.absoluteString())
-                    .map(|url| url.to_string()),
             })
         })
         .collect()
@@ -141,11 +226,38 @@ impl Calendars for EventStore {
                 }
                 Source::Fixtures => fixture_events(&self.clock().0),
             };
-            Ok(events.into_iter().map(Event::into_service).collect())
+            let mut unread = HashMap::new();
+            let events = events
+                .into_iter()
+                .map(|mut event| {
+                    let notes = event.notes.take();
+                    let event = event.into_service();
+                    if let Some(notes) = notes {
+                        unread.insert(event.id.clone(), notes);
+                    }
+                    event
+                })
+                .collect();
+            UNREAD_NOTES.set(unread);
+            Ok(events)
         })
     }
 
+    fn meetings(&self, events: &mut [service::Event]) {
+        UNREAD_NOTES.with_borrow(|unread| {
+            autoreleasepool(|_| {
+                for event in events.iter_mut() {
+                    if let Some(notes) = unread.get(&event.id) {
+                        event.meeting = notes.meeting(&event.id);
+                    }
+                }
+            });
+        });
+    }
+
     fn describe(&self, events: &mut [service::Event]) {
+        // The read is over: nothing is left to look up in the notes it kept.
+        drop(UNREAD_NOTES.take());
         if events.is_empty() {
             return;
         }
@@ -244,6 +356,7 @@ impl Event {
             },
             location: Some(self.location).filter(|location| !location.is_empty()),
             url: self.url,
+            meeting: self.meeting,
             title: self.title,
         }
     }
@@ -265,6 +378,8 @@ impl Event {
             all_day: event.all_day,
             occurrence,
             url: None,
+            meeting: None,
+            notes: None,
             color: None,
         }
     }
@@ -439,17 +554,48 @@ impl Links {
     }
 }
 
+/// Design review's notes: a long description, as people paste into an invitation, then the
+/// block Google Calendar adds to an event it syncs, so headless runs and the latency benchmark
+/// pay what reading long notes costs.
+fn fixture_notes() -> &'static str {
+    static NOTES: OnceLock<String> = OnceLock::new();
+    NOTES.get_or_init(|| {
+        let description =
+            "Walk through the new panel, then go over what reviewers said last time. ".repeat(4096);
+        format!("{description}\n\n{FIXTURE_MEET_BLOCK}")
+    })
+}
+
+const FIXTURE_MEET_BLOCK: &str = "\
+    -::~:~::~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~::~:~::-\n\
+    Join with Google Meet: https://meet.google.com/abc-defg-hij\n\
+    Or dial: (GB) +44 20 3956 0467 PIN: 123 456 789#\n\
+    More phone numbers: https://tel.meet/abc-defg-hij?pin=1234567890123\n\n\
+    Learn more about Meet at: https://support.google.com/a/users/answer/9282720\n\n\
+    Please do not edit this section.\n\
+    -::~:~::~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~::~:~::-";
+
 fn fixture_events(now: &NSDate) -> Vec<Event> {
     [
-        ("Project planning", "Studio", "Work", 7_200, 10_800, false),
-        ("Design review", "Meeting room", "Work", 28_800, 30_600, false),
-        ("Out of office", "", "Personal", 57_600, 144_000, true),
-        ("Dentist", "High Street", "Personal", 180_000, 181_800, false),
+        ("Project planning", "Studio", "", "Work", 7_200, 10_800, false),
+        (
+            "Design review",
+            "Meeting room",
+            fixture_notes(),
+            "Work",
+            28_800,
+            30_600,
+            false,
+        ),
+        ("Out of office", "", "", "Personal", 57_600, 144_000, true),
+        ("Dentist", "High Street", "", "Personal", 180_000, 181_800, false),
     ]
     .into_iter()
-    .map(|(title, location, calendar, start, end, all_day)| Event {
+    .map(|(title, location, notes, calendar, start, end, all_day)| Event {
         id: title.replace(' ', "-").to_lowercase(),
         title: title.into(),
+        meeting: Meeting::of(None, location),
+        notes: (!notes.is_empty()).then_some(Notes::Fixture(notes)),
         location: location.into(),
         calendar: calendar.into(),
         start: now.dateByAddingTimeInterval(f64::from(start)),
@@ -541,6 +687,32 @@ mod tests {
     }
 
     #[test]
+    fn long_notes_are_converted_only_at_their_ends() {
+        let meet = "https://meet.google.com/abc-defg-hij";
+        let window = service::NOTES_END_BYTES;
+        // An emoji is a surrogate pair, whose halves the window must not split.
+        let notes = format!("{}😀{}{meet}", "x".repeat(window - 1), "y".repeat(3 * window));
+        assert_eq!(
+            meeting_in(&NSString::from_str(&notes)).map(|meeting| meeting.url),
+            Some(meet.into())
+        );
+        let start = format!("{meet} {}", "y".repeat(3 * window));
+        assert_eq!(
+            meeting_in(&NSString::from_str(&start)).map(|meeting| meeting.url),
+            Some(meet.into())
+        );
+        let middle = format!("{}{meet}{}", "y".repeat(2 * window), "y".repeat(2 * window));
+        assert_eq!(meeting_in(&NSString::from_str(&middle)), None);
+        // Japanese takes three bytes a character: the link is past the first 8 KiB.
+        let japanese = format!("{}{meet}{}", "会".repeat(window / 2), "y".repeat(3 * window));
+        assert_eq!(
+            meeting_in(&NSString::from_str(&japanese)),
+            Meeting::in_notes(&japanese)
+        );
+        assert_eq!(Meeting::in_notes(&japanese), None);
+    }
+
+    #[test]
     fn calendar_links_escape_ids_and_include_recurring_occurrences() {
         let now = NSDate::dateWithTimeIntervalSince1970(FIXTURE_NOW);
         let mut events = fixture_events(&now);
@@ -587,6 +759,11 @@ mod tests {
                 .map(|event| event.title.as_str())
                 .collect::<Vec<_>>(),
             ["Design review"]
+        );
+        assert_eq!(
+            events[0].meeting.as_ref().map(|meeting| meeting.url.as_str()),
+            Some("https://meet.google.com/abc-defg-hij"),
+            "the Meet link Google wrote into the notes, without the notes"
         );
         assert_matches!(
             service.events(
@@ -650,6 +827,7 @@ mod tests {
                 Some("https://example.com/plan"),
             )
         );
+        assert_eq!(planning.meeting, None);
         let holiday = service_event(events.nth(1).unwrap());
         assert!(holiday.all_day);
         assert_eq!(holiday.location, None);

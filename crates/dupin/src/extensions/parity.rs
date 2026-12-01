@@ -65,7 +65,11 @@ pub(crate) fn seen(provider: &dyn Provider, query: &str, limit: usize) -> Vec<Se
                             Action::Copy(text) => format!("copy {text}"),
                             Action::Snippet { text, paste: false } => format!("copy template {text}"),
                             Action::Snippet { text, paste: true } => format!("paste template {text}"),
-                            Action::OpenUrl(url) => format!("open {url}"),
+                            Action::OpenUrl(url)
+                            | Action::Extension {
+                                request: dupin_core::ExtensionRequest::OpenHeld { link: url },
+                                ..
+                            } => format!("open {url}"),
                             Action::Extension {
                                 request: dupin_core::ExtensionRequest::Run { action, .. },
                                 ..

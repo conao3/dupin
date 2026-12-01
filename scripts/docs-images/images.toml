@@ -106,6 +106,13 @@ name = "upcoming"
 scenario = "scripts/headless/calendar.json"
 
 [[images]]
+page = "calendar"
+name = "join"
+extension = "extensions/calendar"
+fixture = "upcoming.json"
+step = 1
+
+[[images]]
 page = "clipboard"
 name = "history"
 scenario = "scripts/headless/clipboard-images.json"

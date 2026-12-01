@@ -59,7 +59,8 @@ fn configure(config: &Config, commands: &mut Configure) -> Result<(), CommandErr
 
 fn start(providers: &mut Providers) {
     let port = providers.port(CALENDAR);
-    let access = providers.prompts.clone();
+    // A recording's fixture events need no access, so it never asks macOS for any.
+    let access = providers.prompts.clone().filter(|_| !crate::recording::active());
     providers.add(CALENDAR, Arc::new(CalendarSearch { access, port }));
 }
 
@@ -67,7 +68,7 @@ fn start(providers: &mut Providers) {
 /// The access is Dupin's, not the extension's, so Dupin asks for it on first use and explains
 /// a refusal itself, as it does for every feature.
 struct CalendarSearch {
-    /// `None` in a headless run, whose fixture events need no access.
+    /// `None` in a headless run or a recording, whose fixture events need no access.
     access: Option<Prompts>,
     port: Arc<Port>,
 }

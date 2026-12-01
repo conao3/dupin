@@ -102,6 +102,9 @@ pub enum ExtensionRequest {
     /// Paste the text into the frontmost app while the extension holds `clipboard:paste`, or
     /// copy it. With `template`, its placeholders are filled in first, as a snippet's are.
     Paste { text: String, template: bool },
+    /// Open what the held link `link` stands for, which only the host knows, such as the link
+    /// that joins a calendar event's call.
+    OpenHeld { link: String },
     /// Grant the scope named `scope` as `revision` declares it, which the row showed.
     Allow { scope: String, revision: String },
     /// Turn the scope off, so the extension stops asking for it.

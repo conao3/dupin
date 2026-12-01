@@ -548,6 +548,26 @@ fn package_and_result_problems_carry_codes_fields_and_hints() {
             Some("items[0].actions[0].open"),
         ),
         (
+            "export function search() { return [{ title: 'a', actions: [{ title: 'x', open: 'held://0' }] }]; }",
+            "invalid-url",
+            Some("items[0].actions[0].open"),
+        ),
+        (
+            "export function search() { return [{ title: 'a', actions: [{ title: 'x', open: 'held://one' }] }]; }",
+            "invalid-url",
+            Some("items[0].actions[0].open"),
+        ),
+        (
+            "export function search() { return [{ title: 'a', actions: [{ title: 'x', open: 'https://a.example', confirm: 'Sure?' }] }]; }",
+            "unknown-field",
+            Some("items[0].actions[0].confirm"),
+        ),
+        (
+            "export function search() { return [{ title: 'a', actions: [{ title: 'x', copy: 'a', alternate: true }, { title: 'y', open: 'https://a.example', alternate: true }] }]; }",
+            "invalid-field",
+            Some("items[0].actions[1].alternate"),
+        ),
+        (
             "export function search() { return [{ title: 'a', url: 'https://a.example', actions: Array.from({ length: 8 }, () => ({ title: 'x', copy: 'y' })) }]; }",
             "invalid-field",
             Some("items[0].actions"),

@@ -1,0 +1,311 @@
+{
+	"fixture": 1,
+	"description": "A meeting with a call to join that is under way or starts within 15 minutes is listed first, the one whose start is nearest now: Enter joins it, and Open in Calendar is the next action. An all-day event and one starting later stay under their day.",
+	"environment": {
+		"now": "2026-11-23T08:00:00Z",
+		"timeZone": "UTC"
+	},
+	"replies": {
+		"calendar": [
+			{
+				"id": "hackathon:1795392000000",
+				"title": "Hackathon",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/20261123T000000Z/hackathon?method=show&options=more",
+				"meeting": {
+					"provider": "Google Meet",
+					"url": "https://meet.google.com/abc-defg-hij"
+				},
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "retro:1795417200000",
+				"title": "Retro",
+				"start": 1795417200000,
+				"end": 1795421400000,
+				"allDay": false,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/20261123T070000Z/retro?method=show&options=more",
+				"meeting": {
+					"provider": "Microsoft Teams",
+					"url": "https://teams.microsoft.com/l/meetup-join/19%3ameeting_NjQ0YzJh%40thread.v2/0?context=%7b%22Tid%22%3a%2272f988bf%22%7d"
+				},
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "07:00 – 08:10",
+					"dates": "23 Nov, 07:00 – 08:10"
+				}
+			},
+			{
+				"id": "one-to-one:1795421400000",
+				"title": "One-to-one",
+				"start": 1795421400000,
+				"end": 1795423200000,
+				"allDay": false,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/20261123T081000Z/one-to-one?method=show&options=more",
+				"meeting": {
+					"provider": "Zoom",
+					"url": "https://us02web.zoom.us/j/81234567890?pwd=AbCdEf123.1"
+				},
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "08:10 – 08:40",
+					"dates": "23 Nov, 08:10 – 08:40"
+				}
+			},
+			{
+				"id": "lunch:1795435200000",
+				"title": "Lunch",
+				"start": 1795435200000,
+				"end": 1795438800000,
+				"allDay": false,
+				"calendar": {
+					"name": "Personal",
+					"color": "#cc73e1"
+				},
+				"location": "Canteen",
+				"url": null,
+				"link": "ical://ekevent/20261123T120000Z/lunch?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "12:00 – 13:00",
+					"dates": "23 Nov, 12:00 – 13:00"
+				}
+			},
+			{
+				"id": "planning:1795422000000",
+				"title": "Project planning",
+				"start": 1795422000000,
+				"end": 1795425600000,
+				"allDay": false,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": "Studio",
+				"url": null,
+				"link": "ical://ekevent/20261123T082000Z/planning?method=show&options=more",
+				"meeting": {
+					"provider": "Google Meet",
+					"url": "https://meet.google.com/abc-defg-hij"
+				},
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "08:20 – 09:20",
+					"dates": "23 Nov, 08:20 – 09:20"
+				}
+			}
+		]
+	},
+	"steps": [
+		{
+			"query": "",
+			"expect": {
+				"rows": [
+					{
+						"id": "one-to-one:1795421400000",
+						"title": "One-to-one",
+						"subtitle": "08:10 – 08:40 · Work",
+						"section": "Next",
+						"accessories": [
+							{
+								"tag": "Zoom"
+							}
+						],
+						"actions": [
+							{
+								"title": "Join Meeting",
+								"url": "held://3"
+							},
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/20261123T081000Z/one-to-one?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "hackathon:1795392000000",
+						"title": "Hackathon",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"accessories": [
+							{
+								"tag": "Google Meet"
+							}
+						],
+						"actions": [
+							{
+								"title": "Join Meeting",
+								"url": "held://1"
+							},
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/20261123T000000Z/hackathon?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "retro:1795417200000",
+						"title": "Retro",
+						"subtitle": "07:00 – 08:10 · Work",
+						"section": "Today",
+						"accessories": [
+							{
+								"tag": "Microsoft Teams"
+							}
+						],
+						"actions": [
+							{
+								"title": "Join Meeting",
+								"url": "held://2"
+							},
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/20261123T070000Z/retro?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "planning:1795422000000",
+						"title": "Project planning",
+						"subtitle": "08:20 – 09:20 · Work",
+						"section": "Today",
+						"accessories": [
+							{
+								"tag": "Google Meet"
+							}
+						],
+						"actions": [
+							{
+								"title": "Join Meeting",
+								"url": "held://1"
+							},
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/20261123T082000Z/planning?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "lunch:1795435200000",
+						"title": "Lunch",
+						"subtitle": "12:00 – 13:00 · Personal",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/20261123T120000Z/lunch?method=show&options=more"
+							}
+						]
+					}
+				],
+				"selected": 0
+			}
+		},
+		{
+			"activate": "Join Meeting",
+			"expect": {
+				"effect": {
+					"url": "held://3"
+				}
+			}
+		},
+		{
+			"activate": "Open in Calendar",
+			"expect": {
+				"effect": {
+					"url": "ical://ekevent/20261123T081000Z/one-to-one?method=show&options=more"
+				}
+			}
+		},
+		{
+			"query": "retro",
+			"expect": {
+				"rows": [
+					{
+						"id": "retro:1795417200000",
+						"title": "Retro",
+						"subtitle": "07:00 – 08:10 · Work",
+						"section": "Now",
+						"accessories": [
+							{
+								"tag": "Microsoft Teams"
+							}
+						],
+						"actions": [
+							{
+								"title": "Join Meeting",
+								"url": "held://2"
+							},
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/20261123T070000Z/retro?method=show&options=more"
+							}
+						]
+					}
+				],
+				"selected": 0
+			}
+		},
+		{
+			"activate": "Join Meeting",
+			"expect": {
+				"effect": {
+					"url": "held://2"
+				}
+			}
+		},
+		{
+			"query": "lunch",
+			"expect": {
+				"rows": [
+					{
+						"id": "lunch:1795435200000",
+						"title": "Lunch",
+						"subtitle": "12:00 – 13:00 · Personal",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/20261123T120000Z/lunch?method=show&options=more"
+							}
+						]
+					}
+				],
+				"selected": 0
+			}
+		},
+		{
+			"activate": "Open in Calendar",
+			"expect": {
+				"effect": {
+					"url": "ical://ekevent/20261123T120000Z/lunch?method=show&options=more"
+				}
+			}
+		}
+	]
+}

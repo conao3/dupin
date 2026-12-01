@@ -188,18 +188,25 @@ pub trait Calendar: Send + Sync {
     /// The whole local days before and after today that `[from, to)` (milliseconds since the
     /// epoch) reaches, which the broker checks against the declared window.
     fn window(&self, from: i64, to: i64) -> Result<(u32, u32), Failure>;
-    /// Events overlapping `[from, to)` whose title or location holds every word of `query`, at
-    /// most `limit` from the end `order` names, inside `scope`'s window, as a JSON array whose
-    /// `start` and `end` are milliseconds since the epoch.
-    fn events(
-        &self,
-        from: i64,
-        to: i64,
-        query: Option<&str>,
-        limit: usize,
-        order: calendar::Order,
-        scope: &dupin_broker::Scope,
-    ) -> Result<Value, Failure>;
+    /// The events `read` asks for, inside `scope`'s window, as a JSON array whose `start` and
+    /// `end` are milliseconds since the epoch. An event's `meeting`, when it has one, carries
+    /// the link that joins its call as `url`, which the bridge holds rather than hand over.
+    fn events(&self, read: &EventsRead<'_>, scope: &dupin_broker::Scope) -> Result<Value, Failure>;
+}
+
+/// A read of calendar events.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EventsRead<'a> {
+    /// Milliseconds since the epoch; the events overlap `[from, to)`.
+    pub from: i64,
+    pub to: i64,
+    /// Words that each event's title or location holds.
+    pub query: Option<&'a str>,
+    /// The most events, from the end `order` names.
+    pub limit: usize,
+    pub order: calendar::Order,
+    /// Only events with a call to join, picked before `limit` applies.
+    pub joinable: bool,
 }
 
 pub trait Windows: Send + Sync {
@@ -336,15 +343,7 @@ impl Calendar for Unavailable {
     fn window(&self, _from: i64, _to: i64) -> Result<(u32, u32), Failure> {
         Err(self.failure())
     }
-    fn events(
-        &self,
-        _from: i64,
-        _to: i64,
-        _query: Option<&str>,
-        _limit: usize,
-        _order: calendar::Order,
-        _scope: &dupin_broker::Scope,
-    ) -> Result<Value, Failure> {
+    fn events(&self, _read: &EventsRead<'_>, _scope: &dupin_broker::Scope) -> Result<Value, Failure> {
         Err(self.failure())
     }
 }
@@ -886,13 +885,16 @@ pub(crate) mod fixture {
         }
         fn events(
             &self,
-            from: i64,
-            to: i64,
-            query: Option<&str>,
-            limit: usize,
-            _order: calendar::Order,
+            read: &super::EventsRead<'_>,
             _scope: &dupin_broker::Scope,
         ) -> Result<Value, Failure> {
+            let super::EventsRead {
+                from,
+                to,
+                query,
+                limit,
+                ..
+            } = *read;
             if query.is_some_and(|query| !"standup".contains(&query.trim().to_lowercase())) {
                 return Ok(Value::Array(Vec::new()));
             }
@@ -903,7 +905,7 @@ pub(crate) mod fixture {
                 .filter(|start| *start >= from)
                 .take(limit)
                 .map(|start| {
-                    serde_json::json!({ "id": format!("standup-{start}"), "title": "Standup", "start": start, "end": start + DAY / 24, "allDay": false, "calendar": { "name": "Work", "color": null }, "location": null, "url": null, "link": format!("ical://ekevent/standup-{start}?method=show&options=more") })
+                    serde_json::json!({ "id": format!("standup-{start}"), "title": "Standup", "start": start, "end": start + DAY / 24, "allDay": false, "calendar": { "name": "Work", "color": null }, "location": "Room 4 https://zoom.us/j/81234567890", "url": "https://zoom.us/j/81234567890", "link": format!("ical://ekevent/standup-{start}?method=show&options=more"), "meeting": { "provider": "Zoom", "url": "https://zoom.us/j/81234567890" } })
                 })
                 .collect();
             Ok(Value::Array(events))

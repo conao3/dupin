@@ -506,6 +506,12 @@ impl Ui {
             ExtensionRequest::Kind { action, subject } => {
                 return self.run_kind_action(&extension, action, &subject, tx);
             }
+            ExtensionRequest::OpenHeld { link } => {
+                let Some(extension) = self.registered_extension(&extension) else {
+                    return;
+                };
+                return self.open_held(&extension, &link);
+            }
             request => {
                 let Some(extension) = self.registered_extension(&extension) else {
                     return;
@@ -514,6 +520,17 @@ impl Ui {
             }
         };
         self.run_extension_action(extension, action, data.unwrap_or_default());
+    }
+
+    /// Opens what the held link a row of `extension` offered stands for, which only the bridge
+    /// knows, now the user chose it.
+    fn open_held(&mut self, extension: &Extension, link: &str) {
+        match self.extensions.bridge.open_held(&extension.package, link) {
+            Ok(url) => self.run_workspace_action(dupin_mac::workspace::Action::OpenUrl(url)),
+            Err(refused) => {
+                self.notice_after_close = Some(format!("{} couldn't open it: {refused}", extension.name));
+            }
+        }
     }
 
     /// Runs the kind action `action` that `package` provides on a row Dupin's own sources
@@ -799,7 +816,10 @@ impl Ui {
         }
         let search_again = searches_again(&request);
         let outcome = match request {
-            ExtensionRequest::Run { .. } | ExtensionRequest::Paste { .. } | ExtensionRequest::Kind { .. } => {
+            ExtensionRequest::Run { .. }
+            | ExtensionRequest::Paste { .. }
+            | ExtensionRequest::Kind { .. }
+            | ExtensionRequest::OpenHeld { .. } => {
                 return;
             }
             ExtensionRequest::Allow { scope, revision } => match pending(&scope) {

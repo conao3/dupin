@@ -571,10 +571,9 @@ pub(crate) fn validate_actions(actions: &[RowAction], source: Source) -> Result<
         if action.template && !matches!(action.effect, RowEffect::Copy { .. } | RowEffect::Paste { .. }) {
             return Err("only a copy or paste action can be a template".into());
         }
-        if (action.alternate || action.confirm.is_some() || action.needs_file)
-            && !matches!(action.effect, RowEffect::Run { .. })
+        if (action.confirm.is_some() || action.needs_file) && !matches!(action.effect, RowEffect::Run { .. })
         {
-            return Err("only a `run` action is `alternate`, asks to `confirm` or `needsFile`".into());
+            return Err("only a `run` action asks to `confirm` or `needsFile`".into());
         }
         if let Some(confirm) = &action.confirm {
             line("actions.confirm", confirm, MAX_ACTION_TITLE_BYTES)?;
@@ -699,16 +698,34 @@ pub(crate) fn check_file(file: &str) -> Result<(), String> {
 /// What a row may open: a web URL; a `dict://` URL, which only shows a word in Dictionary; or,
 /// outside a catalogue, which Dupin keeps beyond the call that made it, a link shaped as a host
 /// service gives one: the `link` the calendar service gave an event, which only shows that event
-/// in Calendar, or one the contacts service gave a contact. The extension host lets a row open
-/// such a link only once a reply of its own call gave it.
+/// in Calendar, one the contacts service gave a contact, or a [held link](is_held_link). The
+/// extension host lets a row open such a link only once a reply of its own call gave it.
 pub(crate) fn is_openable(url: &str, source: Source) -> bool {
     if url.len() > MAX_URL_BYTES {
         return false;
     }
     is_web_url(url)
         || is_dictionary_url(url)
-        || (source == Source::Search && (is_calendar_link(url) || is_contact_link(url)))
+        || (source == Source::Search && (is_calendar_link(url) || is_contact_link(url) || is_held_link(url)))
 }
+
+/// A link the host keeps for a package and names to its guest by number only, such as the one
+/// that joins a calendar event's call, which a guest must not read: `held://` and the number.
+pub fn held_link(number: u64) -> String {
+    format!("{HELD_LINK}{number}")
+}
+
+/// Whether `url` is a [held link](held_link). Only the host knows what it opens, and only a
+/// row of the call it was handed to may offer it.
+pub fn is_held_link(url: &str) -> bool {
+    url.strip_prefix(HELD_LINK).is_some_and(|number| {
+        (1..=20).contains(&number.len())
+            && number.bytes().all(|byte| byte.is_ascii_digit())
+            && !number.starts_with('0')
+    })
+}
+
+const HELD_LINK: &str = "held://";
 
 /// Whether `url` only shows a word in Dictionary, which any row may open without a host
 /// service having given it.

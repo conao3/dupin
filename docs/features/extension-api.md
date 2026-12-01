@@ -399,19 +399,19 @@ export const actions = {
 
 Each action has a one-line `title` of up to 512 bytes and exactly one of:
 
-| Action   | Does                                                                                                                                                                                                         |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `copy`   | Copies the text, 1 byte to 16 KiB.                                                                                                                                                                           |
-| `paste`  | Pastes the text, 1 byte to 16 KiB, into the app in front of Dupin once the panel closes; needs [`clipboard:paste`](./extension-permissions.md#clipboard).                                                    |
-| `open`   | Opens the `http`, `https` or `dict://` URL, or from `search` or a view a link the same call's [calendar](./extension-permissions.md#calendar) or [contacts](./extension-permissions.md#contacts) reads gave. |
-| `reveal` | Shows the file at the absolute path selected in Finder; it opens nothing.                                                                                                                                    |
-| `run`    | Calls `actions[run](data, ctx)` in the package.                                                                                                                                                              |
-| `push`   | `{ view, state }`: opens `views[view](ctx)` on a [page](#views-and-forms) of its own, titled with the action's title, holding `state`.                                                                       |
+| Action   | Does                                                                                                                                                                                                                                                              |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy`   | Copies the text, 1 byte to 16 KiB.                                                                                                                                                                                                                                |
+| `paste`  | Pastes the text, 1 byte to 16 KiB, into the app in front of Dupin once the panel closes; needs [`clipboard:paste`](./extension-permissions.md#clipboard).                                                                                                         |
+| `open`   | Opens the `http`, `https` or `dict://` URL, or from `search` or a view a link the same call's [calendar](./extension-permissions.md#calendar) or [contacts](./extension-permissions.md#contacts) reads gave, such as a calendar event's `link` or `meeting.join`. |
+| `reveal` | Shows the file at the absolute path selected in Finder; it opens nothing.                                                                                                                                                                                         |
+| `run`    | Calls `actions[run](data, ctx)` in the package.                                                                                                                                                                                                                   |
+| `push`   | `{ view, state }`: opens `views[view](ctx)` on a [page](#views-and-forms) of its own, titled with the action's title, holding `state`.                                                                                                                            |
 
 | Option      | On              | Does                                                                                    |
 | ----------- | --------------- | --------------------------------------------------------------------------------------- |
 | `data`      | `run`           | Up to 4 KiB of JSON, nested 16 levels deep, handed to the function.                     |
-| `alternate` | `run`           | `true` makes ⌘Enter run it, for one action of an item.                                  |
+| `alternate` | any             | `true` makes ⌘Enter choose it, for one action of an item.                               |
 | `confirm`   | `run`           | A question Dupin asks first, with the action's title as the button and Cancel selected. |
 | `needsFile` | `run`           | In a catalogue, `true` leaves it out while the item's `file` is gone.                   |
 | `template`  | `copy`, `paste` | Only for a bundled extension that replaces a built-in; see [Templates](#templates).     |

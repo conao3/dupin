@@ -1,6 +1,6 @@
 {
 	"fixture": 1,
-	"description": "Before anything is typed: the next seven days under a heading for each day, an event under way under Today, and Enter opens the event in Calendar.",
+	"description": "Before anything is typed: the meeting under way with a call to join first, under Now, then the next seven days under a heading for each day, an event under way under Today; Enter joins a meeting's call and opens any other event in Calendar.",
 	"environment": {
 		"now": "2026-11-23T08:00:00Z",
 		"timeZone": "UTC"
@@ -20,6 +20,7 @@
 				"location": "Meeting room",
 				"url": null,
 				"link": "ical://ekevent/20261120T140000Z/review?method=show&options=more",
+				"meeting": null,
 				"labels": {
 					"day": "Friday 20 November",
 					"time": "14:00 – 15:00",
@@ -39,6 +40,7 @@
 				"location": "Lisbon",
 				"url": null,
 				"link": "ical://ekevent/20261122T090000Z/trip?method=show&options=more",
+				"meeting": null,
 				"labels": {
 					"day": "Sunday 22 November",
 					"time": null,
@@ -58,6 +60,10 @@
 				"location": null,
 				"url": null,
 				"link": "ical://ekevent/20261123T070000Z/standup?method=show&options=more",
+				"meeting": {
+					"provider": "Google Meet",
+					"url": "https://meet.google.com/abc-defg-hij"
+				},
 				"labels": {
 					"day": "Monday 23 November",
 					"time": "07:00 – 08:30",
@@ -77,6 +83,7 @@
 				"location": "Studio",
 				"url": null,
 				"link": "ical://ekevent/20261123T100000Z/planning?method=show&options=more",
+				"meeting": null,
 				"labels": {
 					"day": "Monday 23 November",
 					"time": "10:00 – 11:00",
@@ -96,6 +103,7 @@
 				"location": null,
 				"url": null,
 				"link": "ical://ekevent/20261124T000000Z/holiday?method=show&options=more",
+				"meeting": null,
 				"labels": {
 					"day": "Tuesday 24 November",
 					"time": "All day",
@@ -115,6 +123,7 @@
 				"location": null,
 				"url": null,
 				"link": "ical://ekevent/20261124T090000Z/untitled?method=show&options=more",
+				"meeting": null,
 				"labels": {
 					"day": "Tuesday 24 November",
 					"time": "09:00 – 10:00",
@@ -134,6 +143,7 @@
 				"location": "High Street",
 				"url": null,
 				"link": "ical://ekevent/20261125T100000Z/dentist?method=show&options=more",
+				"meeting": null,
 				"labels": {
 					"day": "Wednesday 25 November",
 					"time": "10:00 – 10:30",
@@ -153,6 +163,10 @@
 				"location": null,
 				"url": null,
 				"link": "ical://ekevent/20261126T110000Z/sync?method=show&options=more",
+				"meeting": {
+					"provider": "Zoom",
+					"url": "https://us02web.zoom.us/j/81234567890?pwd=AbCdEf123.1"
+				},
 				"labels": {
 					"day": "Thursday 26 November",
 					"time": "11:00 – 12:00",
@@ -172,6 +186,7 @@
 				"location": "Berlin",
 				"url": null,
 				"link": "ical://ekevent/20261210T000000Z/conference?method=show&options=more",
+				"meeting": null,
 				"labels": {
 					"day": "Thursday 10 December",
 					"time": "All day",
@@ -186,6 +201,27 @@
 			"expect": {
 				"rows": [
 					{
+						"id": "standup:1795417200000",
+						"title": "Standup",
+						"subtitle": "07:00 – 08:30 · Work",
+						"section": "Now",
+						"accessories": [
+							{
+								"tag": "Google Meet"
+							}
+						],
+						"actions": [
+							{
+								"title": "Join Meeting",
+								"url": "held://1"
+							},
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/20261123T070000Z/standup?method=show&options=more"
+							}
+						]
+					},
+					{
 						"id": "trip:1795338000000",
 						"title": "Design offsite",
 						"subtitle": "22 Nov, 09:00 – 24 Nov, 17:00 · Work",
@@ -194,18 +230,6 @@
 							{
 								"title": "Open in Calendar",
 								"url": "ical://ekevent/20261122T090000Z/trip?method=show&options=more"
-							}
-						]
-					},
-					{
-						"id": "standup:1795417200000",
-						"title": "Standup",
-						"subtitle": "07:00 – 08:30 · Work",
-						"section": "Today",
-						"actions": [
-							{
-								"title": "Open in Calendar",
-								"url": "ical://ekevent/20261123T070000Z/standup?method=show&options=more"
 							}
 						]
 					},
@@ -262,7 +286,16 @@
 						"title": "Design sync",
 						"subtitle": "11:00 – 12:00 · Work",
 						"section": "Thursday 26 November",
+						"accessories": [
+							{
+								"tag": "Zoom"
+							}
+						],
 						"actions": [
+							{
+								"title": "Join Meeting",
+								"url": "held://2"
+							},
 							{
 								"title": "Open in Calendar",
 								"url": "ical://ekevent/20261126T110000Z/sync?method=show&options=more"
@@ -271,6 +304,14 @@
 					}
 				],
 				"selected": 0
+			}
+		},
+		{
+			"activate": "Join Meeting",
+			"expect": {
+				"effect": {
+					"url": "held://1"
+				}
 			}
 		},
 		{

@@ -986,23 +986,23 @@ impl services::Calendar for Shared {
     }
 
     /// The fixture's events overlapping the range whose title or location holds every word of
-    /// `query`, in `order`, as the calendar service matches them.
-    fn events(
-        &self,
-        from: i64,
-        to: i64,
-        query: Option<&str>,
-        limit: usize,
-        order: calendar::Order,
-        _scope: &Scope,
-    ) -> Result<Value, Failure> {
+    /// the query, in its order, as the calendar service matches them.
+    fn events(&self, read: &services::EventsRead<'_>, _scope: &Scope) -> Result<Value, Failure> {
+        let services::EventsRead {
+            from,
+            to,
+            query,
+            limit,
+            order,
+            joinable,
+        } = *read;
         let at = |event: &Value, key: &str| event.get(key).and_then(Value::as_i64);
         let text = |event: &Value, key: &str| {
             event
                 .get(key)
                 .and_then(Value::as_str)
+                .map(|text| calendar::Meeting::removed_from(text).to_lowercase())
                 .unwrap_or_default()
-                .to_lowercase()
         };
         let query = query.unwrap_or_default().to_lowercase();
         let terms: Vec<&str> = query.split_whitespace().collect();
@@ -1021,9 +1021,27 @@ impl services::Calendar for Shared {
                     .iter()
                     .all(|term| title.contains(term) || location.contains(term))
             })
+            .filter(|event| {
+                !joinable
+                    || (event.get("meeting").is_some_and(|meeting| !meeting.is_null())
+                        && event.get("allDay") != Some(&Value::Bool(true)))
+            })
             .collect();
-        events.sort_by_key(|event| at(event, "start"));
-        if order == calendar::Order::Latest {
+        let id = |event: &Value| {
+            event
+                .get("id")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned()
+        };
+        events.sort_by_key(|event| (at(event, "start"), id(event)));
+        if joinable {
+            // The timed call nearest the range's start first, as the calendar service picks.
+            events.sort_by_key(|event| {
+                let start = at(event, "start");
+                (start.map(|start| start.abs_diff(from)), start, id(event))
+            });
+        } else if order == calendar::Order::Latest {
             events.reverse();
         }
         Ok(Value::from(

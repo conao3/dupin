@@ -1,0 +1,1057 @@
+{
+	"fixture": 1,
+	"description": "A calendar so crowded that the first read is filled by all-day events that began earlier, one with a call of its own, still finds the meeting starting in exactly 15 minutes, through a read for the timed call nearest now, ahead of a call that began two hours ago, and lists it first, keeping to the row limit.",
+	"environment": {
+		"now": "2026-11-23T08:00:00Z",
+		"timeZone": "UTC"
+	},
+	"replies": {
+		"calendar": [
+			{
+				"id": "holiday-00:1795392000000",
+				"title": "Holiday 1",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-00?method=show&options=more",
+				"meeting": {
+					"provider": "Google Meet",
+					"url": "https://meet.google.com/abc-defg-hij"
+				},
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-01:1795392000000",
+				"title": "Holiday 2",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-01?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-02:1795392000000",
+				"title": "Holiday 3",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-02?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-03:1795392000000",
+				"title": "Holiday 4",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-03?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-04:1795392000000",
+				"title": "Holiday 5",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-04?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-05:1795392000000",
+				"title": "Holiday 6",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-05?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-06:1795392000000",
+				"title": "Holiday 7",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-06?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-07:1795392000000",
+				"title": "Holiday 8",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-07?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-08:1795392000000",
+				"title": "Holiday 9",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-08?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-09:1795392000000",
+				"title": "Holiday 10",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-09?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-10:1795392000000",
+				"title": "Holiday 11",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-10?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-11:1795392000000",
+				"title": "Holiday 12",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-11?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-12:1795392000000",
+				"title": "Holiday 13",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-12?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-13:1795392000000",
+				"title": "Holiday 14",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-13?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-14:1795392000000",
+				"title": "Holiday 15",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-14?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-15:1795392000000",
+				"title": "Holiday 16",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-15?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-16:1795392000000",
+				"title": "Holiday 17",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-16?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-17:1795392000000",
+				"title": "Holiday 18",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-17?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-18:1795392000000",
+				"title": "Holiday 19",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-18?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-19:1795392000000",
+				"title": "Holiday 20",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-19?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-20:1795392000000",
+				"title": "Holiday 21",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-20?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-21:1795392000000",
+				"title": "Holiday 22",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-21?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-22:1795392000000",
+				"title": "Holiday 23",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-22?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-23:1795392000000",
+				"title": "Holiday 24",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-23?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-24:1795392000000",
+				"title": "Holiday 25",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-24?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-25:1795392000000",
+				"title": "Holiday 26",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-25?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-26:1795392000000",
+				"title": "Holiday 27",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-26?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-27:1795392000000",
+				"title": "Holiday 28",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-27?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-28:1795392000000",
+				"title": "Holiday 29",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-28?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "holiday-29:1795392000000",
+				"title": "Holiday 30",
+				"start": 1795392000000,
+				"end": 1795478400000,
+				"allDay": true,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/holiday-29?method=show&options=more",
+				"meeting": null,
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "All day",
+					"dates": "23 Nov · All day"
+				}
+			},
+			{
+				"id": "retro:1795413600000",
+				"title": "Retro",
+				"start": 1795413600000,
+				"end": 1795422600000,
+				"allDay": false,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/retro?method=show&options=more",
+				"meeting": {
+					"provider": "Microsoft Teams",
+					"url": "https://teams.live.com/meet/9876543210123"
+				},
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "06:00 – 08:30",
+					"dates": "23 Nov, 06:00 – 08:30"
+				}
+			},
+			{
+				"id": "standup:1795421700000",
+				"title": "Standup",
+				"start": 1795421700000,
+				"end": 1795422600000,
+				"allDay": false,
+				"calendar": {
+					"name": "Work",
+					"color": "#1badf8"
+				},
+				"location": null,
+				"url": null,
+				"link": "ical://ekevent/standup?method=show&options=more",
+				"meeting": {
+					"provider": "Zoom",
+					"url": "https://us02web.zoom.us/j/81234567890?pwd=AbCdEf123.1"
+				},
+				"labels": {
+					"day": "Monday 23 November",
+					"time": "08:15 – 08:30",
+					"dates": "23 Nov, 08:15 – 08:30"
+				}
+			}
+		]
+	},
+	"steps": [
+		{
+			"query": "",
+			"expect": {
+				"rows": [
+					{
+						"id": "standup:1795421700000",
+						"title": "Standup",
+						"subtitle": "08:15 – 08:30 · Work",
+						"section": "Next",
+						"accessories": [
+							{
+								"tag": "Zoom"
+							}
+						],
+						"actions": [
+							{
+								"title": "Join Meeting",
+								"url": "held://2"
+							},
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/standup?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-00:1795392000000",
+						"title": "Holiday 1",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"accessories": [
+							{
+								"tag": "Google Meet"
+							}
+						],
+						"actions": [
+							{
+								"title": "Join Meeting",
+								"url": "held://1"
+							},
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-00?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-01:1795392000000",
+						"title": "Holiday 2",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-01?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-02:1795392000000",
+						"title": "Holiday 3",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-02?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-03:1795392000000",
+						"title": "Holiday 4",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-03?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-04:1795392000000",
+						"title": "Holiday 5",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-04?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-05:1795392000000",
+						"title": "Holiday 6",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-05?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-06:1795392000000",
+						"title": "Holiday 7",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-06?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-07:1795392000000",
+						"title": "Holiday 8",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-07?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-08:1795392000000",
+						"title": "Holiday 9",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-08?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-09:1795392000000",
+						"title": "Holiday 10",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-09?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-10:1795392000000",
+						"title": "Holiday 11",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-10?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-11:1795392000000",
+						"title": "Holiday 12",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-11?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-12:1795392000000",
+						"title": "Holiday 13",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-12?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-13:1795392000000",
+						"title": "Holiday 14",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-13?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-14:1795392000000",
+						"title": "Holiday 15",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-14?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-15:1795392000000",
+						"title": "Holiday 16",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-15?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-16:1795392000000",
+						"title": "Holiday 17",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-16?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-17:1795392000000",
+						"title": "Holiday 18",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-17?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-18:1795392000000",
+						"title": "Holiday 19",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-18?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-19:1795392000000",
+						"title": "Holiday 20",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-19?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-20:1795392000000",
+						"title": "Holiday 21",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-20?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-21:1795392000000",
+						"title": "Holiday 22",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-21?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-22:1795392000000",
+						"title": "Holiday 23",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-22?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-23:1795392000000",
+						"title": "Holiday 24",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-23?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-24:1795392000000",
+						"title": "Holiday 25",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-24?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-25:1795392000000",
+						"title": "Holiday 26",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-25?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-26:1795392000000",
+						"title": "Holiday 27",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-26?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-27:1795392000000",
+						"title": "Holiday 28",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-27?method=show&options=more"
+							}
+						]
+					},
+					{
+						"id": "holiday-28:1795392000000",
+						"title": "Holiday 29",
+						"subtitle": "All day · Work",
+						"section": "Today",
+						"actions": [
+							{
+								"title": "Open in Calendar",
+								"url": "ical://ekevent/holiday-28?method=show&options=more"
+							}
+						]
+					}
+				],
+				"selected": 0
+			}
+		},
+		{
+			"activate": "Join Meeting",
+			"expect": {
+				"effect": {
+					"url": "held://2"
+				}
+			}
+		}
+	]
+}

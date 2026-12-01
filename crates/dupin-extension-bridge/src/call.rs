@@ -228,6 +228,7 @@ struct Range {
     query: Option<String>,
     limit: Option<u64>,
     order: Option<calendar::Order>,
+    joinable: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -464,6 +465,7 @@ impl Session {
                     query,
                     limit,
                     order,
+                    joinable,
                 } = decode(args)?;
                 if let Some(query) = &query {
                     bounded(query, "query", MAX_QUERY_BYTES)?;
@@ -489,15 +491,17 @@ impl Session {
                     asker,
                 )?;
                 let limit = limit.map_or(MAX_EVENTS, |limit| (limit as usize).min(MAX_EVENTS));
-                let events = calendar.events(
+                let read = crate::services::EventsRead {
                     from,
                     to,
-                    query.as_deref(),
+                    query: query.as_deref(),
                     limit,
-                    order.unwrap_or_default(),
-                    permit.scope(),
-                )?;
+                    order: order.unwrap_or_default(),
+                    joinable: joinable.unwrap_or(false),
+                };
+                let mut events = calendar.events(&read, permit.scope())?;
                 self.release(&permit, asker)?;
+                self.hold_meetings(&mut events);
                 self.issue_links(event_links(&events));
                 Ok(json!({ "events": events }))
             }
@@ -1434,4 +1438,46 @@ fn with_cancel<T>(
         done.store(true, Ordering::Relaxed);
         result
     })
+}
+
+impl Session {
+    /// Puts a held link in place of the link that joins each event's call, so the guest learns
+    /// whose call it is and can offer to join it, but never reads the link or its passcode.
+    /// The calendar service has taken such links out of the other fields already; they are
+    /// taken out again here, for a service, such as a fixture's, that hasn't.
+    fn hold_meetings(&self, events: &mut Value) {
+        for event in events.as_array_mut().into_iter().flatten() {
+            for field in ["title", "location"] {
+                if let Some(text) = event.get_mut(field)
+                    && let Some(removed) =
+                        text.as_str()
+                            .and_then(|text| match calendar::Meeting::removed_from(text) {
+                                std::borrow::Cow::Owned(removed) => Some(removed),
+                                std::borrow::Cow::Borrowed(_) => None,
+                            })
+                {
+                    *text = Value::String(removed);
+                }
+            }
+            if let Some(url) = event.get_mut("url")
+                && url.as_str().is_some_and(calendar::Meeting::named_in)
+            {
+                *url = Value::Null;
+            }
+            let Some(meeting) = event.get_mut("meeting") else {
+                continue;
+            };
+            let parsed = meeting
+                .get("url")
+                .and_then(Value::as_str)
+                .and_then(|url| calendar::Meeting::parse(url).filter(|parsed| parsed.url == url));
+            *meeting = match parsed {
+                Some(parsed) => json!({
+                    "provider": parsed.provider,
+                    "join": self.hold(parsed.url),
+                }),
+                None => Value::Null,
+            };
+        }
+    }
 }

@@ -497,12 +497,13 @@ export async function search() {
 }
 ```
 
-| `calendar.events` option | Value                                                                                                                                             |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `from`, `to`             | A `Date`, an ISO 8601 string or JavaScript milliseconds; `to` is exclusive. Wider than the declared days is `out-of-scope`, not quietly narrowed. |
-| `query`                  | Up to 200 characters: only events whose title or location holds every word of it, in any order and case.                                          |
-| `limit`                  | Up to 500 events, 100 by default.                                                                                                                 |
-| `order`                  | Earliest start first, the limit keeping the earliest; `order: 'latest'` for latest first, keeping the latest, as a read of past events wants.     |
+| `calendar.events` option | Value                                                                                                                                                 |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `from`, `to`             | A `Date`, an ISO 8601 string or JavaScript milliseconds; `to` is exclusive. Wider than the declared days is `out-of-scope`, not quietly narrowed.     |
+| `query`                  | Up to 200 characters: only events whose title or location holds every word of it, in any order and case.                                              |
+| `limit`                  | Up to 500 events, 100 by default.                                                                                                                     |
+| `order`                  | Earliest start first, the limit keeping the earliest; `order: 'latest'` for latest first, keeping the latest, as a read of past events wants.         |
+| `joinable`               | `true` for only the timed events with a `meeting`, the one whose start is nearest `from` first, picked before the limit applies, in place of `order`. |
 
 With `query`, a search sends the extension only what matches.
 
@@ -524,6 +525,7 @@ With `query`, a search sends the extension only what matches.
 	"location": "Meeting room",
 	"url": null,
 	"link": "ical://ekevent/20261124T100000Z/7F3C…?method=show&options=more",
+	"meeting": { "provider": "Google Meet", "join": "held://12" },
 	"labels": {
 		"day": "Tuesday 24 November",
 		"time": "10:00 – 11:00",
@@ -537,6 +539,7 @@ With `query`, a search sends the extension only what matches.
 - A title comes as one line of up to 512 bytes, so it fits a row's `title` as it is; locations and names are cut to 1 KiB.
 - `url` is the event's own link, if its calendar holds one.
 - `link` shows the occurrence in Calendar: give it as a row's `url` or an [`open` action](./extension-api.md#actions) of the `search` or view that read it. A link no read in that call returned, or one in an `items()` catalogue, fails the answer with `invalid-url`.
+- `meeting` is the event's video call, or `null`: a Google Meet, Zoom, Microsoft Teams, FaceTime or Webex meeting that Dupin found in the event's URL, location or notes. Neither the notes nor the link, which may carry a passcode, reach an extension, and Dupin takes such links out of the event's `title`, `url` and `location` before a query matches them: `provider` says whose call it is, and `join` is a [held link](../capability-broker.md#held-links), which an `open` action of the `search` that read it may offer and Dupin opens when the user chooses it. Reading meetings is part of `calendar`; it asks nothing more.
 - The guest has no `Intl`, so `labels` has the event's dates as this Mac's locale and time zone write them: `day` the weekday and date it starts, `time` only its time, or `All day`, when it falls within one day and `null` otherwise, and `dates` its dates and times, each with the year when it isn't this year.
 
 </details>
