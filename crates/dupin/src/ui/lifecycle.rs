@@ -226,6 +226,11 @@ impl Ui {
         if !self.shown {
             return;
         }
+        self.hide_and_reset(tx);
+    }
+
+    /// Hide, leaving the session as the panel should look the next time it shows.
+    pub(super) fn hide_and_reset(&mut self, tx: &mut Tx) {
         let effects = self.session.reset();
         self.hide(tx);
         self.apply(effects, tx);

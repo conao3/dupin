@@ -12,6 +12,7 @@ use e2e/system-settings.nu system-pane
 use e2e/files.nu file-actions-stage
 use e2e/scripts.nu scripts-stage
 use e2e/extension-images.nu extension-images-stage
+use e2e/extension-hide.nu extension-hide-stage
 use e2e/cli.nu cli-stage
 
 # Run the scenario against `app`, keeping each step's last agent-desktop reply, a snapshot and a
@@ -26,6 +27,7 @@ def "main run" [app: path, --out: path = 'target/e2e', --record] {
         file-actions-stage $out
         scripts-stage $out
         extension-images-stage $out
+        extension-hide-stage $out
         with-env {XDG_RUNTIME_DIR: $cli.runtime, XDG_DATA_HOME: $cli.data} { cli-stage $out $cli.binary }
     }
     print 'e2e: Quick Look, Calculator, Settings and list keys, Bluetooth, Open with…, confirmed Trash, CLI picker, Snapshot controls and Script Commands passed'

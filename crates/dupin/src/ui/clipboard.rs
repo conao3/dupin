@@ -68,7 +68,7 @@ impl Ui {
                 Err(refused) => self.notice_after_close = Some(format!("Copied instead. {refused}")),
             }
         }
-        self.hide(tx);
+        self.hide_and_reset(tx);
     }
 
     /// Paste an extension row's text once the panel closes, while the extension holds

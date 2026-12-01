@@ -186,15 +186,22 @@ fn rendered_wrong(bundled: &Path, fixture: &Path, png: &Path) -> Option<String> 
     }
     let shown: Vec<String> = serde_json::from_value(json(&output)["shown"].clone()).unwrap();
     let stated: Value = serde_json::from_slice(&std::fs::read(fixture).unwrap()).unwrap();
-    // What the last step that lists rows expects; an activation leaves the panel as it was.
-    let expected = stated["steps"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .rev()
-        .find_map(|step| step["expect"]["rows"].as_array())
-        .and_then(|rows| rows.first())
-        .and_then(|row| row["title"].as_str());
+    // What the last step that lists rows expects, unless the last step's action closed the
+    // panel, which leaves it on the main search.
+    let steps = stated["steps"].as_array().unwrap();
+    let closes_panel = steps
+        .last()
+        .is_some_and(|step| matches!(step["expect"]["panel"].as_str(), Some("hide" | "paste")));
+    let expected = (!closes_panel)
+        .then(|| {
+            steps
+                .iter()
+                .rev()
+                .find_map(|step| step["expect"]["rows"].as_array())
+                .and_then(|rows| rows.first())
+                .and_then(|row| row["title"].as_str())
+        })
+        .flatten();
     let unavailable = shown.iter().any(|text| text.ends_with("isn't available"));
     let missing = expected.is_some_and(|title| !shown.iter().any(|text| text.contains(title)));
     (unavailable || missing).then(|| format!("{name}: expected {expected:?}, shows {shown:?}"))

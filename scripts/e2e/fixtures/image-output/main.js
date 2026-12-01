@@ -15,7 +15,10 @@ export async function search(query) {
 			subtitle: 'Vector image stored by this extension',
 			image: handle,
 			detail: { image: handle, markdown: 'SVG image rendered in the row and detail.' },
-			actions: [{ title: 'Copy SVG to clipboard', run: 'copySvg', data: handle }],
+			actions: [
+				{ title: 'Copy SVG to clipboard', run: 'copySvg', data: handle },
+				{ title: 'Close E2E panel', run: 'closePanel' },
+			],
 		},
 	];
 }
@@ -25,4 +28,5 @@ export const actions = {
 		await clipboard.write({ type: 'image', blob: handle });
 		return { type: 'toast', text: 'Copied SVG to clipboard' };
 	},
+	closePanel: async () => ({ type: 'hide' }),
 };
