@@ -26,7 +26,7 @@ pub(super) fn page(s: &Prefs, k: &Kit) -> Vec<El> {
         snippet_paste_setting(s, k),
     ];
     rows.extend(snippet_accessibility(s, k));
-    let mut body = vec![card(k, rows)];
+    let mut body = vec![card(k, rows), super::clipboard_apps::exclusions(s, k)];
     body.extend(
         s.scripts_notice
             .as_deref()

@@ -43,7 +43,7 @@ Other keys: [Keys](../usage.md#keys).
 
 - Off by default, because it records what you copy.
 - Paste needs Accessibility access; without it the entry is copied and a notice explains how to allow it.
-- Copies that password managers and other apps mark as concealed, transient or auto-generated are never read, nor are copies from apps in `ignored_apps`.
+- Copies that password managers and other apps mark as concealed, transient or auto-generated are never read, nor are copies from [excluded apps](#configuration).
 - On macOS versions that report the pasteboard access policy, background recording requires **Always Allow** (see [Pasteboard access](#pasteboard-access)).
 - Clipboard results can't be saved as snapshots and are not recorded in usage-ranking history. Clipboard search terms are not kept for query recall.
 - An Unavailable file can only be deleted from the history.
@@ -51,6 +51,8 @@ Other keys: [Keys](../usage.md#keys).
 ## Configuration
 
 Turn it on with the switch in Settings → Search, or in `config.toml`. Below it, Settings sets how long copies are kept and whether images and files are recorded; when `[clipboard]` is set in a read-only config layer, these rows are locked.
+
+In **Clipboard exclusions** on the same page, Apple Passwords, Keychain Access, 1Password (including 1Password 7) and Bitwarden start excluded: Dupin never reads their copies, neither for the history nor for an extension that reads or watches the clipboard. Turn off any of them, or use **Add App…** to exclude another installed app. This changes what is read from now on; it does not remove copies already in your history. You can set exclusions before turning history on. For browsers this applies to the whole app, not just private windows. When `[clipboard]` is set in a read-only config layer, these settings are locked.
 
 ```toml
 [clipboard]
@@ -61,25 +63,26 @@ include_files = true # files copied in Finder, kept by their location
 max_entries = 200 # 1 to 10000; the oldest entry goes first
 max_entry_bytes = 65536 # 1024 to 1048576; larger text is skipped, never truncated
 max_image_bytes = 4194304 # 65536 to 33554432; the largest image kept, after converting it to PNG
-ignored_apps = [
-	"com.apple.keychainaccess",
-	"com.apple.Passwords",
-	"com.1password.1password",
-	"com.agilebits.onepassword7",
-	"com.bitwarden.desktop",
-]
+add_ignored_apps = [] # bundle identifiers excluded besides the defaults
+remove_ignored_apps = [] # default exclusions turned off
 ```
 
-| Key               | Default   | Meaning                                                                          |
-| ----------------- | --------- | -------------------------------------------------------------------------------- |
-| `enabled`         | `false`   | Keep what you copy, searchable with `clip`                                       |
-| `retention`       | `"7d"`    | How long copies are kept: `1d`, `7d`, `30d`, `90d` or `forever`                  |
-| `include_images`  | `true`    | Record images and screenshots, converted to PNG                                  |
-| `include_files`   | `true`    | Record files copied in Finder, kept by their location                            |
-| `max_entries`     | `200`     | 1 to 10000; past it, the oldest entry goes first                                 |
-| `max_entry_bytes` | `65536`   | 1024 to 1048576; larger text is skipped, never truncated                         |
-| `max_image_bytes` | `4194304` | 65536 to 33554432; the largest image kept, after converting it to PNG            |
-| `ignored_apps`    | as above  | Bundle identifiers whose copies are never read; setting it replaces the defaults |
+The default exclusions are `com.apple.keychainaccess`, `com.apple.Passwords`, `com.1password.1password`, `com.agilebits.onepassword7` and `com.bitwarden.desktop`. Dupin excludes those, less `remove_ignored_apps`, plus `add_ignored_apps`, so an app the defaults gain in a later release is excluded for you too. Settings writes only these two keys.
+
+`ignored_apps`, a whole list, still replaces the defaults where a config sets it, and then `remove_ignored_apps` and `add_ignored_apps` change that list instead; the defaults a later release adds don't reach it. The first change you make in Clipboard exclusions writes the list as the two keys above and removes `ignored_apps`, excluding exactly the same apps.
+
+| Key                   | Default   | Meaning                                                               |
+| --------------------- | --------- | --------------------------------------------------------------------- |
+| `enabled`             | `false`   | Keep what you copy, searchable with `clip`                            |
+| `retention`           | `"7d"`    | How long copies are kept: `1d`, `7d`, `30d`, `90d` or `forever`       |
+| `include_images`      | `true`    | Record images and screenshots, converted to PNG                       |
+| `include_files`       | `true`    | Record files copied in Finder, kept by their location                 |
+| `max_entries`         | `200`     | 1 to 10000; past it, the oldest entry goes first                      |
+| `max_entry_bytes`     | `65536`   | 1024 to 1048576; larger text is skipped, never truncated              |
+| `max_image_bytes`     | `4194304` | 65536 to 33554432; the largest image kept, after converting it to PNG |
+| `add_ignored_apps`    | `[]`      | Bundle identifiers whose copies are never read, besides the defaults  |
+| `remove_ignored_apps` | `[]`      | Default exclusions to read copies from after all                      |
+| `ignored_apps`        | unset     | A whole list of bundle identifiers that replaces the defaults         |
 
 Find an app's identifier with `osascript -e 'id of app "Name"'`.
 
@@ -110,9 +113,9 @@ Thumbnails are drawn from the history's encrypted storage, or for files from the
 <details>
 <summary>Security details</summary>
 
-Copies marked concealed, transient or auto-generated ([nspasteboard.org](http://nspasteboard.org) types) are never read. Nor are copies that name an app in `ignored_apps` as their source, or that land while such an app is frontmost: Dupin checks the apps frontmost at the polls just before and just after a copy, so switching apps several times within half a second can slip past it. Rely on the concealed marker, which password managers set, for secrets.
+Copies marked concealed, transient or auto-generated ([nspasteboard.org](http://nspasteboard.org) types) are never read. Nor are copies that name an excluded app as their source, or that land while such an app is frontmost: Dupin checks the apps frontmost at the polls just before and just after a copy, so switching apps several times within half a second can slip past it. Rely on the concealed marker, which password managers set, for secrets.
 
-`retention`, `include_images`, `include_files` and `max_entries` reach the extension as its preferences; `max_entry_bytes`, `max_image_bytes` and `ignored_apps` are the clipboard service's own, which every extension that reads or watches the clipboard follows too.
+`retention`, `include_images`, `include_files` and `max_entries` reach the extension as its preferences; `max_entry_bytes`, `max_image_bytes` and the exclusions are the clipboard service's own, which every extension that reads or watches the clipboard follows too.
 
 </details>
 

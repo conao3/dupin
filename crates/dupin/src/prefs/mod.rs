@@ -4,6 +4,7 @@
 //! config.toml (one Nix manages) shows its values, locked.
 
 mod appearance;
+mod clipboard_apps;
 mod controls;
 mod extensions;
 mod general;
@@ -161,6 +162,7 @@ pub struct Prefs {
     extension_browser: extensions::Browser,
     keywords: keywords::Keywords,
     snippets: snippets::Snippets,
+    app_names: clipboard_apps::AppNames,
     /// Settings itself, which a change written on a worker thread reports back to.
     me: AppHandle<Prefs>,
     sync: sync::SyncPane,
@@ -194,7 +196,10 @@ impl Prefs {
         });
         let list_key_recorders = ListKey::ALL.map(|key| ShortcutState::new(key.shortcut(&config)));
         let active_radius = config.theme.corner_radius;
+        let mut app_names = clipboard_apps::AppNames::default();
+        app_names.reflect(&config);
         Prefs {
+            app_names,
             preview_dark: None,
             active_radius,
             keywords: keywords::Keywords::new(&config),
@@ -360,6 +365,7 @@ impl Prefs {
         if config != self.config {
             self.keywords.reflect(&config, Some(&self.config));
             self.snippets.reflect(&config);
+            self.app_names.reflect(&config);
         }
         self.config = config;
     }
@@ -1321,6 +1327,77 @@ mod tests {
             .filter_map(|(_, node)| node.label().map(str::to_owned))
             .collect();
         assert!(labels.iter().any(|label| label == "Dictionary"), "{labels:?}");
+    }
+
+    #[test]
+    fn clipboard_exclusions_can_be_edited_before_turning_history_on() {
+        use rune::accesskit::{Action, Role, Toggled};
+        let id = "com.apple.Passwords";
+        let key = "clipboard-exclude-com.apple.Passwords";
+        let mut config = Config::default();
+        config.clipboard.set_app_ignored("org.example.vault", true);
+        let current = Rc::new(RefCell::new(config));
+        let settings = Arc::new(crate::settings::Service::new(Default::default(), |_| {}));
+        let mut s = state(current.clone(), settings, false);
+        s.show(Page::Search);
+        let mut runtime = rune::Runtime::new(s, view, MIN_SIZE, rune::Env::default());
+        runtime.frame(0.0);
+        let tree = runtime.accessibility_tree();
+        let (_, passwords) = tree
+            .nodes
+            .iter()
+            .find(|(_, n)| n.role() == Role::Switch && n.label() == Some("Exclude Apple Passwords"))
+            .unwrap();
+        assert!(!passwords.is_disabled());
+        assert_eq!(passwords.toggled(), Some(Toggled::True));
+        assert!(runtime.accessibility_action(key, Action::Click, None));
+        runtime.frame(0.0);
+        assert!(!current.borrow().clipboard.enabled);
+        assert!(
+            !current
+                .borrow()
+                .clipboard
+                .ignored_apps()
+                .iter()
+                .any(|app| app == id)
+        );
+        assert!(
+            current
+                .borrow()
+                .clipboard
+                .ignored_apps()
+                .iter()
+                .any(|app| app == "org.example.vault")
+        );
+
+        assert!(runtime.accessibility_action(key, Action::Click, None));
+        runtime.frame(0.0);
+        assert!(
+            current
+                .borrow()
+                .clipboard
+                .ignored_apps()
+                .iter()
+                .any(|app| app == id)
+        );
+
+        assert!(runtime.accessibility_action("clipboard-unexclude-org.example.vault", Action::Click, None));
+        runtime.frame(0.0);
+        assert_eq!(current.borrow().clipboard, Config::default().clipboard);
+
+        runtime.update(|s, _| {
+            s.locked_keys.insert("clipboard".to_owned());
+        });
+        runtime.frame(0.0);
+        let tree = runtime.accessibility_tree();
+        for label in ["Exclude Apple Passwords", "Add App…"] {
+            assert!(
+                tree.nodes
+                    .iter()
+                    .any(|(_, n)| n.label() == Some(label) && n.is_disabled()),
+                "missing locked {label}"
+            );
+        }
     }
 
     #[test]

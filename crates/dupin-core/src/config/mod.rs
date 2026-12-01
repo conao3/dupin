@@ -27,7 +27,7 @@ pub use advanced::{
 use aliases::check_command_name;
 pub use aliases::{AliasTarget, Aliases, MAX_ALIASES, check_alias};
 pub use calendar::Calendar;
-pub use clipboard::{Clipboard, Retention};
+pub use clipboard::{Clipboard, DEFAULT_IGNORED_CLIPBOARD_APPS, Retention};
 pub use hotkeys::{Address, HotkeyTarget};
 pub use panel::{DisplaySelection, InputSource, Position, Rows};
 pub use snippets::Snippet;

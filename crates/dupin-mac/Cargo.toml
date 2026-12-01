@@ -66,6 +66,7 @@ objc2-app-kit = { workspace = true, features = [
 	"NSImageRep",
 	"NSApplication",
 	"NSOpenPanel",
+	"objc2-uniform-type-identifiers",
 	"NSPanel",
 	"NSSavePanel",
 	"NSPasteboard",

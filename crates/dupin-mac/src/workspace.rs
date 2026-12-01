@@ -90,6 +90,21 @@ pub fn application_path(bundle_id: &str) -> Option<PathBuf> {
     })
 }
 
+/// The name Finder shows for the app with `bundle_id`, as Launch Services finds it.
+pub fn application_name(bundle_id: &str) -> Option<String> {
+    application_path(bundle_id).map(|path| display_name(&path))
+}
+
+fn display_name(app: &Path) -> String {
+    autoreleasepool(|_| {
+        NSFileManager::defaultManager()
+            .displayNameAtPath(&NSString::from_str(&app.to_string_lossy()))
+            .to_string()
+            .trim_suffix(".app")
+            .to_owned()
+    })
+}
+
 fn open_app(bundle_id: &str, hide_if_frontmost: bool) -> Result<(), String> {
     let workspace = NSWorkspace::sharedWorkspace();
     let identifier = NSString::from_str(bundle_id);
@@ -139,13 +154,10 @@ pub fn applications_for(path: &Path) -> Result<Vec<Application>, String> {
                 if !seen.insert(path.clone()) {
                     return None;
                 }
-                let display = NSFileManager::defaultManager()
-                    .displayNameAtPath(&NSString::from_str(&path.to_string_lossy()))
-                    .to_string();
                 Some(Application {
                     default: default.as_ref() == Some(&path),
+                    name: display_name(&path),
                     path,
-                    name: display.trim_suffix(".app").to_owned(),
                 })
             })
             .collect();

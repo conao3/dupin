@@ -305,4 +305,32 @@ max_entries = 900
             "file_limit = 50\n\n[bindings.\"alt+cmd+t\"]\ntarget = \"script\"\nscript = \"todo.sh\"\n"
         );
     }
+
+    #[test]
+    fn clipboard_exclusions_save_only_their_changes_to_the_defaults() {
+        let edited = save("", |config| {
+            config.clipboard.set_app_ignored("org.example.vault", true);
+            config.clipboard.set_app_ignored("com.apple.Passwords", false);
+        });
+        assert_eq!(
+            edited,
+            "[clipboard]\nadd_ignored_apps = [\"org.example.vault\"]\nremove_ignored_apps = [\"com.apple.Passwords\"]\n"
+        );
+        assert_eq!(
+            save(&edited, |config| {
+                config.clipboard.set_app_ignored("org.example.vault", false);
+                config.clipboard.set_app_ignored("com.apple.Passwords", true);
+            }),
+            "[clipboard]\n"
+        );
+
+        let listed = "[clipboard]\nignored_apps = [\"com.apple.keychainaccess\", \"org.example.vault\"]\n";
+        let edited = save(listed, |config| {
+            config.clipboard.set_app_ignored("org.example.notes", true)
+        });
+        assert_eq!(
+            edited,
+            "[clipboard]\nadd_ignored_apps = [\"org.example.vault\", \"org.example.notes\"]\nremove_ignored_apps = [\"com.apple.Passwords\", \"com.1password.1password\", \"com.agilebits.onepassword7\", \"com.bitwarden.desktop\"]\n"
+        );
+    }
 }

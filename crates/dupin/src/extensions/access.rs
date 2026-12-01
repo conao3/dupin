@@ -288,7 +288,7 @@ impl Pasteboard {
             clipboard::Clipboard::new(dupin_mac::clipboard::GeneralPasteboard::default(), move || {
                 let settings = settings.read().unwrap_or_else(|poisoned| poisoned.into_inner());
                 clipboard::Policy {
-                    ignored_apps: settings.ignored_apps().to_vec(),
+                    ignored_apps: settings.ignored_apps(),
                     max_text_bytes: settings.max_entry_bytes(),
                     max_image_bytes: settings.max_image_bytes(),
                 }

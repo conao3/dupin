@@ -740,7 +740,7 @@ A copy is read in the one form clipboard history keeps, in this order of prefere
 3. `{ "type": "text", "text" }`
 4. an image converted to PNG and scaled to 4096 pixels on its longest side: `{ "type": "image", "mediaType": "image/png", "width", "height", "data": "<base64>" }`, up to 2 MiB for a read and `[clipboard] max_image_bytes` for a watch.
 
-Files are described, never read, and Finder's names for them are never read as text. Like clipboard history, reads and watches skip copies that password managers mark concealed, transient or auto-generated, copies from the apps clipboard history ignores (`[clipboard] ignored_apps`, followed from the next copy when it changes), and text longer than its `max_entry_bytes`; Dupin checks those markers and apps before it reads the contents. Which app made a copy is only known if Dupin's clipboard monitor saw it land, by the app frontmost then, so while `ignored_apps` lists any app, a read returns `null` for a copy made before the clipboard service started or within the half second before the read.
+Files are described, never read, and Finder's names for them are never read as text. Like clipboard history, reads and watches skip copies that password managers mark concealed, transient or auto-generated, copies from the [excluded apps](./clipboard.md#configuration) clipboard history ignores, followed from the next copy when they change, and text longer than its `max_entry_bytes`; Dupin checks those markers and apps before it reads the contents. Which app made a copy is only known if Dupin's clipboard monitor saw it land, by the app frontmost then, so while any app is excluded, a read returns `null` for a copy made before the clipboard service started or within the half second before the read.
 
 </details>
 
