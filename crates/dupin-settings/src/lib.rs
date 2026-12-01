@@ -13,7 +13,7 @@ use rune_kit::Kit;
 use self::controls::ROW_PX;
 
 /// The page title's band, level with the traffic lights.
-const TITLE_HEIGHT: f32 = 52.0;
+pub const TITLE_HEIGHT: f32 = 52.0;
 /// Text on a page lines up this far in; cards reach `ROW_PX` past it.
 pub const GUTTER: f32 = 32.0;
 
@@ -28,9 +28,16 @@ pub fn page_content() -> El {
         .gap(12.0)
 }
 
-/// A page: its title, with `accessory` at the trailing edge, over `body`, on the raised panel
-/// that fills the window beside the sidebar. `hair` is one device pixel in points.
-pub fn page_panel(k: &Kit, hair: f32, title: &'static str, accessory: Option<El>, body: El) -> El {
+/// A page: its title, `tag` beside it and `accessory` at the trailing edge, over `body`, on the
+/// raised panel that fills the window beside the sidebar. `hair` is one device pixel in points.
+pub fn page_panel(
+    k: &Kit,
+    hair: f32,
+    title: &'static str,
+    tag: Option<El>,
+    accessory: Option<El>,
+    body: El,
+) -> El {
     col()
         .key("panel")
         .role("main")
@@ -57,6 +64,7 @@ pub fn page_panel(k: &Kit, hair: f32, title: &'static str, accessory: Option<El>
                         .font(k.ty.body_medium)
                         .color(k.c.text_base),
                 )
+                .children(tag)
                 .children(accessory.map(|accessory| row().grow(1.0).child(el().grow(1.0)).child(accessory))),
         )
         .child(body)

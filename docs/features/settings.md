@@ -9,6 +9,7 @@ Press <kbd>⌘,</kbd> in the panel, or type `dupin settings` and press <kbd>↩<
 ## What you see
 
 - A sidebar of pages: General, Search, Keywords, Snippets, Snapshots, Appearance, Permissions, Sync, Updates and more.
+- **Search settings** sits at the top of the sidebar.
 - At the foot of the sidebar: **Show Welcome** and **Acknowledgements**.
 - At the foot of General, **Advanced** shows the rows you rarely change: System Command Automation, the anonymous usage ping, Relaunch and Configuration.
 - Rows a read-only `config.toml` sets are locked and marked **Managed by Nix** or **Set in config.toml**.
@@ -25,26 +26,29 @@ Press <kbd>⌘,</kbd> in the panel, or type `dupin settings` and press <kbd>↩<
 
 ## What you can do
 
-| Key / action                                               | What it does                                                                                                                                                                                   |
-| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| <kbd>⌘,</kbd> in the panel                                 | Opens Settings                                                                                                                                                                                 |
-| Type a pane's name, such as `bluetooth`, then <kbd>↩</kbd> | Opens that pane in System Settings                                                                                                                                                             |
-| Settings → Keywords                                        | Lists every keyword, records the [shortcut](./keywords.md#shortcuts) that opens each command, and edits your [aliases](./keywords.md#aliases) and the Dictionary and snippet keywords          |
-| Settings → Snippets                                        | Lists every [snippet](./snippets.md#adding-and-editing), adds, edits and deletes the ones stored in Dupin, and shows `config.toml`'s read-only                                                 |
-| **Rows**                                                   | Sets how many result rows the panel shows before its list scrolls, or **Auto**; **Use N** picks the count recommended for the display the panel opens on. See [Rows](../configuration.md#rows) |
-| General → **Up key / Down key**                            | Records a chord that works as <kbd>↑</kbd> or <kbd>↓</kbd> in the lists; see [Up and down keys](../configuration.md#up-and-down-keys)                                                          |
-| **Launch at login**                                        | Starts Dupin at login; see [Launch at login](#launch-at-login)                                                                                                                                 |
-| **Anonymous usage ping**                                   | Turns off the one anonymous ping a day an official release sends; **Details** opens [Telemetry](./telemetry.md)                                                                                |
-| **Relaunch**                                               | Restarts Dupin, installing a staged update first                                                                                                                                               |
-| General → Advanced → Configuration → **Open file**         | Opens config.toml in its default editor                                                                                                                                                        |
-| General → Advanced → Configuration → **Open folder**       | Shows the folder that holds it, with `extensions/` and `shaders/`, in Finder, creating it first if it doesn't exist                                                                            |
-| **Show Welcome**                                           | Brings back the [first-run](#first-run) welcome                                                                                                                                                |
-| **Acknowledgements**                                       | Opens the licences and copyright notices of the open-source code and data Dupin includes                                                                                                       |
+| Key / action                                                   | What it does                                                                                                                                                                                   |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <kbd>⌘,</kbd> in the panel                                     | Opens Settings                                                                                                                                                                                 |
+| Type a pane's name, such as `bluetooth`, then <kbd>↩</kbd>     | Opens that pane in System Settings                                                                                                                                                             |
+| **Search settings** / <kbd>⌘F</kbd>                            | Focuses **Search settings**. On Snapshots and Extensions, <kbd>⌘F</kbd> focuses that page's own search when it is available; <kbd>Tab</kbd> or click to reach the sidebar field.               |
+| <kbd>↑</kbd> / <kbd>↓</kbd>, <kbd>Return</kbd>, <kbd>Esc</kbd> | In settings search: select a result, jump to it, or clear the query.                                                                                                                           |
+| Settings → Keywords                                            | Lists every keyword, records the [shortcut](./keywords.md#shortcuts) that opens each command, and edits your [aliases](./keywords.md#aliases) and the Dictionary and snippet keywords          |
+| Settings → Snippets                                            | Lists every [snippet](./snippets.md#adding-and-editing), adds, edits and deletes the ones stored in Dupin, and shows `config.toml`'s read-only                                                 |
+| **Rows**                                                       | Sets how many result rows the panel shows before its list scrolls, or **Auto**; **Use N** picks the count recommended for the display the panel opens on. See [Rows](../configuration.md#rows) |
+| General → **Up key / Down key**                                | Records a chord that works as <kbd>↑</kbd> or <kbd>↓</kbd> in the lists; see [Up and down keys](../configuration.md#up-and-down-keys)                                                          |
+| **Launch at login**                                            | Starts Dupin at login; see [Launch at login](#launch-at-login)                                                                                                                                 |
+| **Anonymous usage ping**                                       | Turns off the one anonymous ping a day an official release sends; **Details** opens [Telemetry](./telemetry.md)                                                                                |
+| **Relaunch**                                                   | Restarts Dupin, installing a staged update first                                                                                                                                               |
+| General → Advanced → Configuration → **Open file**             | Opens config.toml in its default editor                                                                                                                                                        |
+| General → Advanced → Configuration → **Open folder**           | Shows the folder that holds it, with `extensions/` and `shaders/`, in Finder, creating it first if it doesn't exist                                                                            |
+| **Show Welcome**                                               | Brings back the [first-run](#first-run) welcome                                                                                                                                                |
+| **Acknowledgements**                                           | Opens the licences and copyright notices of the open-source code and data Dupin includes                                                                                                       |
 
 ## Notes
 
 - Settings saves to `config.toml` when it is writable. With a read-only file, other edits are saved in Dupin's [encrypted storage](./storage.md); see [Configuration](../configuration.md) for paths and precedence.
-- Searching for a settings pane does not open or change settings.
+- Search settings matches names and related terms across pages without changing their values. Personal snippet text and Sync passphrases are not searchable.
+- Searching for a macOS settings pane in the launcher does not open it until you choose it.
 
 <details>
 <summary>macOS settings panes</summary>

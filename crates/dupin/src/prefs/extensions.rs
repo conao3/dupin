@@ -11,7 +11,7 @@ use rune::{El, Icon, Key, KeyEvent, ScrollSpec, TextEdit, Tx, col, el, icon, row
 use rune_kit::{Badge, BadgeVariant, Button, ButtonVariant, Kit, Switch};
 
 use super::Prefs;
-use super::controls::{DESCRIPTION, ROW_PX, card, note, setting, setting_with_lock, tilde};
+use super::controls::{DESCRIPTION, ROW_PX, card, note, searchable_setting_with_lock, setting, tilde};
 use crate::extensions::packages::{Kind, Listed};
 use crate::icons;
 
@@ -46,6 +46,10 @@ fn keywords(s: &Prefs, extension: &Listed) -> Vec<String> {
     crate::features::ported_command(name)
         .map(|command| s.keywords.command_keywords(command))
         .unwrap_or_default()
+}
+
+pub(super) fn search_keywords(s: &Prefs, extension: &Listed) -> String {
+    keywords(s, extension).join(" ")
 }
 
 /// Whether `query` finds `extension` by its name, keywords or package.
@@ -505,7 +509,7 @@ fn folder_setting(s: &Prefs, k: &Kit) -> El {
     } else {
         format!("Off. Extensions in {folder} are third-party code; when on, they answer their keywords")
     };
-    setting_with_lock(
+    searchable_setting_with_lock(
         k,
         &icons::FOLDER,
         "Extensions folder",

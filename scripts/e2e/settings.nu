@@ -68,7 +68,22 @@ export def settings-stage [out: path] {
     if not $before_key.ok or $before_key.data?.match? == null or 'focused' in ($before_key.data?.match?.states? | default []) {
         error make {msg: 'General must exist without keyboard focus before the Tab test'}
     }
-    press $out settings-tab tab | ignore
+    press $out settings-tab-search tab | ignore
+    (poll
+        $out
+        settings-search-keyboard-focused
+        $focused
+        find
+        --app
+        $DUPIN
+        --role
+        textfield
+        --name
+        'Search settings'
+        --exact
+        --first
+    )
+    press $out settings-tab-sidebar tab | ignore
     (poll
         $out
         settings-keyboard-focused
@@ -128,6 +143,50 @@ export def settings-stage [out: path] {
     )
     poll $out settings-window-again $settings list-windows --app $DUPIN
     evidence $out settings-appearance
+
+    press $out settings-find cmd+f | ignore
+    (poll
+        $out
+        settings-find-focused
+        $focused
+        find
+        --app
+        $DUPIN
+        --role
+        textfield
+        --name
+        'Search settings'
+        --exact
+        --first
+    )
+    type-text $out settings-find-query 'launch at login' | ignore
+    (poll
+        $out
+        settings-find-result
+        $found
+        find
+        --app
+        $DUPIN
+        --name
+        'Launch at login, General'
+        --exact
+        --first
+    )
+    evidence $out settings-find-results
+    press $out settings-find-open return | ignore
+    (poll
+        $out
+        settings-find-general
+        $found
+        find
+        --app
+        $DUPIN
+        --name
+        Hotkey
+        --exact
+        --first
+    )
+    evidence $out settings-find-revealed
 
     press $out close-settings cmd+w | ignore
     press $out settings-search-hotkey alt+space | ignore

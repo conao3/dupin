@@ -10,7 +10,7 @@ use dupin_backdrop::{Inputs, MARK, NO_KEYSTROKE, Scene};
 use dupin_core::Backdrop;
 use dupin_core::config::Theme;
 use dupin_settings::appearance::{self, BACKDROP, Host, PREVIEW_W};
-use dupin_settings::controls::anchor;
+use dupin_settings::controls::menu_anchor;
 use dupin_settings::{page_content, page_panel};
 use rune::runtime::Runtime;
 use rune::{AppSpec, Color, Cx, El, Key, KeyEvent, PopupItem, PopupMenu, Tx, row};
@@ -165,7 +165,7 @@ impl Host for Demo {
             .separator()
             .items(self.examples.iter().map(|e| item(&e.pick, e.title)))
             .selected(selected);
-        tx.popup_menu(menu, anchor(BACKDROP), |s: &mut Demo, picked, tx| {
+        tx.popup_menu(menu, menu_anchor(BACKDROP), |s: &mut Demo, picked, tx| {
             if let Some(id) = picked {
                 s.set_backdrop(id, tx);
             }
@@ -195,7 +195,7 @@ fn page(s: &Demo, cx: &mut Cx<Demo>) -> El {
         .key("prefs")
         .w_full()
         .fill(k.c.bg_deep)
-        .child(page_panel(k, hair, "Appearance", None, body).ml(8.0))
+        .child(page_panel(k, hair, "Appearance", None, None, body).ml(8.0))
 }
 
 /// Rune keeps Tab inside its app, wrapping from the last control to the first, so a keyboard

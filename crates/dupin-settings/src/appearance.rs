@@ -5,11 +5,12 @@ use rune::{Color, El, PopupItem, PopupMenu, TextStyle, Tx, col, el, icon, row, t
 use rune_kit::{Kit, SegmentedControl, State};
 
 use crate::controls::{
-    ROW_PX, anchor, card, lock_note, menu_value, setting, setting_with_lock, value_button,
+    ROW_PX, card, lock_note, menu_anchor, menu_value, row_anchor, searchable_setting,
+    searchable_setting_with_lock, value_button,
 };
 use crate::icons;
 
-/// The Backdrop row's key, which its menu opens over (`controls::anchor`).
+/// The Backdrop row's key, which its menu opens over (`controls::menu_anchor`).
 pub const BACKDROP: &str = "backdrop";
 /// The widest the preview's miniature panel may be: the well's width in the narrowest window.
 pub const PREVIEW_W: f32 = 414.0;
@@ -39,7 +40,7 @@ pub trait Host: Sized + 'static {
     /// The families the Font menu offers after System and Monospace.
     fn font_families(&self) -> Vec<String>;
     fn backdrop_title(&self) -> String;
-    /// Opens the Backdrop menu over `anchor(BACKDROP)`.
+    /// Opens the Backdrop menu over `menu_anchor(BACKDROP)`.
     fn pick_backdrop(&mut self, tx: &mut Tx);
     /// The shaders folder as its row names it.
     fn shaders_folder(&self) -> String;
@@ -75,7 +76,7 @@ pub fn page<S: Host>(s: &S, k: &Kit, dark: bool) -> Vec<El> {
         card(
             k,
             vec![
-                setting_with_lock(
+                searchable_setting_with_lock(
                     k,
                     &icons::SPARKLES,
                     "Backdrop",
@@ -83,7 +84,7 @@ pub fn page<S: Host>(s: &S, k: &Kit, dark: bool) -> Vec<El> {
                     backdrop,
                     s.lock_note(locked),
                 ),
-                setting(
+                searchable_setting(
                     k,
                     &icons::FOLDER,
                     "Shaders folder",
@@ -134,7 +135,7 @@ fn pick_family<S: Host>(s: &mut S, tx: &mut Tx) {
     }
     tx.popup_menu(
         menu.selected(selected),
-        anchor("theme-font"),
+        menu_anchor("theme-font"),
         |s: &mut S, picked, _| {
             let Some(picked) = picked else { return };
             let next = match picked {
@@ -216,6 +217,7 @@ fn segments<S: Host>(
 
 fn theme_row<S: Host>(s: &S, k: &Kit, name: &str, controls: El, locked: bool) -> El {
     row()
+        .key(row_anchor(name))
         .w_full()
         .h(40.0)
         .px(ROW_PX)

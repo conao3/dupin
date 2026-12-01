@@ -7,7 +7,7 @@ use dupin_settings::appearance::{BACKDROP, Host};
 use rune::{Color, El, PopupItem, PopupMenu, Tx};
 
 use super::Prefs;
-use super::controls::{anchor, tilde};
+use super::controls::{menu_anchor, tilde};
 use crate::shader::EXAMPLES;
 
 const FLOW: &str = "flow";
@@ -132,7 +132,7 @@ fn pick_backdrop(s: &mut Prefs, tx: &mut Tx) {
     }
     tx.popup_menu(
         menu.selected(selected),
-        anchor(BACKDROP),
+        menu_anchor(BACKDROP),
         |s: &mut Prefs, picked, _| {
             let Some(picked) = picked else { return };
             let next = if picked == FLOW {

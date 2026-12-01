@@ -183,18 +183,17 @@ pub(super) fn page(s: &Prefs, k: &Kit) -> Vec<El> {
                 .wrap(),
         );
     }
-    match &s.snippets.editor {
-        Some(editor) => body.push(card(k, editor_rows(s, k, editor))),
-        None => body.push(
-            row().w_full().px(ROW_PX).child(
-                Button::new("Add Snippet")
-                    .disabled(s.snippets.busy)
-                    .on_press(Prefs::add_snippet)
-                    .build(k)
-                    .key("add-snippet"),
-            ),
+    let editor = match &s.snippets.editor {
+        Some(editor) => card(k, editor_rows(s, k, editor)),
+        None => row().w_full().px(ROW_PX).child(
+            Button::new("Add Snippet")
+                .disabled(s.snippets.busy)
+                .on_press(Prefs::add_snippet)
+                .build(k)
+                .key("add-snippet"),
         ),
-    }
+    };
+    body.push(editor.key(super::controls::row_anchor("Manage snippets")));
     if s.snippets.listed.is_empty() {
         body.push(note(
             k,

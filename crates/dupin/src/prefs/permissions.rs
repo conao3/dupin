@@ -7,7 +7,7 @@ use rune::{El, Icon, row};
 use rune_kit::{Badge, BadgeVariant, Button, Kit};
 
 use super::Prefs;
-use super::controls::{card, note, setting};
+use super::controls::{card, note, searchable_setting};
 use super::extensions::ExtensionUse;
 use crate::features::{Capability, PermissionUse, permission_uses};
 use crate::icons;
@@ -29,7 +29,7 @@ fn uses_of(permission: Permission) -> impl Iterator<Item = &'static PermissionUs
     permission_uses().filter(move |usage| usage.capability.settings_permission() == permission)
 }
 
-fn used_permissions() -> impl Iterator<Item = Permission> {
+pub(super) fn used_permissions() -> impl Iterator<Item = Permission> {
     ROW_ORDER
         .into_iter()
         .filter(|&permission| uses_of(permission).next().is_some())
@@ -44,7 +44,7 @@ pub(super) fn available() -> bool {
 pub(super) fn read(prompts: &Prompts) -> Vec<PermissionStatus> {
     used_permissions()
         .map(|permission| {
-            if rune::tooling::is_headless() {
+            if cfg!(test) || rune::tooling::is_headless() {
                 return PermissionStatus::Access(Access::NotDetermined);
             }
             prompts.status(permission)
@@ -208,7 +208,7 @@ fn entry_row(s: &Prefs, k: &Kit, index: usize, permission: Permission, status: P
     if status == PermissionStatus::Unavailable {
         detail.push_str(" Open the packaged Dupin.app to grant access.");
     }
-    setting(
+    searchable_setting(
         k,
         glyph(permission),
         permission.name(),

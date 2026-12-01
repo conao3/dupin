@@ -6,7 +6,10 @@ use rune_kit::{Button, ButtonVariant, Kit, Switch};
 use rune_theme_opencode::icons::{CHEVRON_DOWN, CHEVRON_RIGHT};
 
 use super::Prefs;
-use super::controls::{ROW_PX, card, choose, menu_value, setting, setting_with_lock, tilde, value_button};
+use super::controls::{
+    ROW_PX, card, choose, menu_value, searchable_setting, searchable_setting_with_lock, setting_with_lock,
+    tilde, value_button,
+};
 use super::shortcut::ShortcutKeycap;
 use crate::hotkey::LauncherShortcut;
 use crate::icons;
@@ -87,7 +90,7 @@ fn configuration_setting(k: &Kit) -> El {
         .on_press(|_: &mut Prefs| super::open_config_folder())
         .build(k)
         .key("open-config-folder");
-    setting(
+    searchable_setting(
         k,
         &icons::FILES,
         "Configuration",
@@ -124,7 +127,7 @@ pub(super) fn hotkey_setting(s: &Prefs, k: &Kit) -> El {
         ),
         _ => "Shows the panel from any app".to_owned(),
     };
-    setting_with_lock(
+    searchable_setting_with_lock(
         k,
         &icons::KEYBOARD,
         "Hotkey",
@@ -136,7 +139,7 @@ pub(super) fn hotkey_setting(s: &Prefs, k: &Kit) -> El {
 
 fn selection_hotkey_setting(s: &Prefs, k: &Kit) -> El {
     let locked = s.locked("selection_hotkey");
-    setting_with_lock(
+    searchable_setting_with_lock(
         k,
         &icons::KEYBOARD,
         "Selection hotkey",
@@ -179,7 +182,7 @@ fn list_key_setting(s: &Prefs, k: &Kit, key: ListKey) -> El {
             move |s: &mut Prefs| &mut s.list_key_recorders[i],
             move |s: &mut Prefs, next| s.change_list_key(key, next),
         );
-    setting_with_lock(
+    searchable_setting_with_lock(
         k,
         &icons::KEYBOARD,
         key.name(),
@@ -199,7 +202,7 @@ fn display_setting(s: &Prefs, k: &Kit) -> El {
         display_option(s.config.display).1,
         pick_display,
     );
-    setting_with_lock(
+    searchable_setting_with_lock(
         k,
         &icons::PANEL,
         "Display",
@@ -256,7 +259,7 @@ fn position_setting(s: &Prefs, k: &Kit) -> El {
         position_title(s.config.position),
         pick_position,
     );
-    setting_with_lock(
+    searchable_setting_with_lock(
         k,
         &icons::PANEL,
         "Position",
@@ -333,7 +336,7 @@ fn rows_setting(s: &Prefs, k: &Kit) -> El {
                 .key("use-recommended-rows"),
         );
     }
-    setting_with_lock(
+    searchable_setting_with_lock(
         k,
         &icons::PANEL,
         "Rows",
@@ -386,7 +389,7 @@ fn input_source_setting(s: &Prefs, k: &Kit) -> El {
         &input_source_title(&s.config.input_source),
         pick_input_source,
     );
-    setting_with_lock(
+    searchable_setting_with_lock(
         k,
         &icons::LANGUAGES,
         "Input source",
@@ -521,7 +524,7 @@ pub(super) fn login_setting(s: &Prefs, k: &Kit) -> El {
                 .build(k)
         }
     };
-    setting(
+    searchable_setting(
         k,
         &icons::LOGIN,
         "Launch at login",
@@ -539,7 +542,7 @@ fn automation_setting(s: &Prefs, k: &Kit) -> El {
         .disabled(locked)
         .on_toggle(move |s: &mut Prefs| s.set(|c| c.system_automation = !automation_enabled))
         .build(k);
-    setting_with_lock(
+    searchable_setting_with_lock(
         k,
         &rune_theme_opencode::icons::SHIELD,
         "System Command Automation",
@@ -577,7 +580,7 @@ pub(super) fn telemetry_setting(s: &Prefs, k: &Kit) -> El {
         Some(off @ (Off::Env(_) | Off::Unofficial | Off::Unsigned)) => format!("{SENT} {}.", off.describe()),
         Some(Off::Setting) | None => SENT.to_owned(),
     };
-    setting_with_lock(
+    searchable_setting_with_lock(
         k,
         &icons::INFO,
         "Anonymous usage ping",
@@ -591,7 +594,7 @@ fn relaunch_setting(k: &Kit) -> El {
     let relaunch = value_button(k, "relaunch", "Relaunch", &icons::REFRESH).on_press(|s: &mut Prefs| {
         s.panel.update(|ui, tx| ui.relaunch(tx));
     });
-    setting(
+    searchable_setting(
         k,
         &icons::REFRESH,
         "Relaunch Dupin",

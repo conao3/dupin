@@ -9,7 +9,9 @@ use rune_kit::{Button, Kit, Switch};
 use serde_json::Value;
 use zeroize::Zeroizing;
 
-use super::controls::{card, note, setting, setting_with_lock, tilde, value_button};
+use super::controls::{
+    card, note, searchable_setting, searchable_setting_with_lock, setting, tilde, value_button,
+};
 use super::{DESCRIPTION, Prefs, ROW_PX};
 use crate::control::SyncAction;
 use crate::icons;
@@ -139,7 +141,7 @@ fn off_page(s: &Prefs, k: &Kit, status: &Value) -> Vec<El> {
     );
     let busy = s.sync.busy;
     let rows = vec![
-        setting(
+        searchable_setting(
             k,
             &icons::FOLDER,
             "Sync folder",
@@ -155,7 +157,7 @@ fn off_page(s: &Prefs, k: &Kit, status: &Value) -> Vec<El> {
                 },
             ),
         ),
-        setting(
+        searchable_setting(
             k,
             &icons::CLOUD,
             "Turn On Sync",
@@ -171,7 +173,7 @@ fn off_page(s: &Prefs, k: &Kit, status: &Value) -> Vec<El> {
                 })
                 .build(k),
         ),
-        setting(
+        searchable_setting(
             k,
             &icons::SHIELD,
             "Use your own passphrase",
@@ -207,7 +209,7 @@ fn off_page(s: &Prefs, k: &Kit, status: &Value) -> Vec<El> {
                 })
                 .build(k),
         ),
-        setting(
+        searchable_setting(
             k,
             &icons::LAPTOP,
             "Join another Mac",
@@ -254,7 +256,7 @@ fn on_page(s: &Prefs, k: &Kit, status: &Value, leaving: bool) -> Vec<El> {
     };
     let busy = s.sync.busy;
     let mut rows = vec![
-        setting(
+        searchable_setting(
             k,
             &icons::FOLDER,
             "Sync folder",
@@ -262,7 +264,7 @@ fn on_page(s: &Prefs, k: &Kit, status: &Value, leaving: bool) -> Vec<El> {
             col(),
         ),
         setting(k, &icons::SHIELD, "Key", Some(key), col()),
-        setting(
+        searchable_setting(
             k,
             &icons::REFRESH,
             "Last synced",
@@ -274,7 +276,7 @@ fn on_page(s: &Prefs, k: &Kit, status: &Value, leaving: bool) -> Vec<El> {
         ),
     ];
     if leaving {
-        rows.push(setting(
+        rows.push(searchable_setting(
             k,
             &icons::INFO,
             "Turning off",
@@ -282,7 +284,7 @@ fn on_page(s: &Prefs, k: &Kit, status: &Value, leaving: bool) -> Vec<El> {
             col(),
         ));
     } else {
-        rows.push(setting(
+        rows.push(searchable_setting(
             k,
             &icons::CLOUD,
             "Turn Off Sync",
@@ -352,7 +354,7 @@ fn switches(s: &Prefs, k: &Kit) -> Vec<El> {
             .disabled(locked)
             .on_toggle(move |s: &mut Prefs| s.set(|c| set(&mut c.sync, !on)))
             .build(k);
-        setting_with_lock(
+        searchable_setting_with_lock(
             k,
             &icons::CLOUD,
             label,
@@ -422,6 +424,36 @@ fn problems(status: &Value) -> Vec<String> {
         );
     }
     lines
+}
+
+/// Index only settings available in the worker's current state; the Sync pane itself is always searchable.
+pub(super) fn searchable_rows(s: &Prefs) -> &'static [(&'static str, &'static str)] {
+    let Some(status) = &s.sync.status else {
+        return &[];
+    };
+    if status.get("leaving").and_then(Value::as_bool) == Some(true) {
+        &[
+            ("Sync folder", "folder path iCloud drive 同期"),
+            ("Last synced", "sync status progress"),
+            ("Turning off", "disable disconnect"),
+        ]
+    } else if status.get("on").and_then(Value::as_bool) == Some(true) {
+        &[
+            ("Sync folder", "folder path iCloud drive 同期"),
+            ("Last synced", "sync now status progress"),
+            ("Turn Off Sync", "disable disconnect"),
+            ("Usage history", "sync history"),
+            ("Snippets", "sync snippets"),
+            ("Settings", "sync settings"),
+        ]
+    } else {
+        &[
+            ("Sync folder", "choose folder path iCloud drive 同期"),
+            ("Turn On Sync", "enable sync"),
+            ("Use your own passphrase", "passphrase encryption"),
+            ("Join another Mac", "join existing vault"),
+        ]
+    }
 }
 
 #[cfg(test)]

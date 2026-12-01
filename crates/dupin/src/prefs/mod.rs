@@ -6,6 +6,7 @@
 mod appearance;
 mod clipboard_apps;
 mod extensions;
+mod find;
 mod general;
 mod keywords;
 mod permissions;
@@ -120,6 +121,7 @@ pub struct Prefs {
     config: Config,
     current: Rc<RefCell<Config>>,
     page: Page,
+    find: find::Find,
     /// The page ⌘, returns to: the last one shown other than Snapshots, which has its own way in.
     settings_page: Page,
     recorders: [ShortcutState; 2],
@@ -206,6 +208,7 @@ impl Prefs {
             config,
             current,
             page: Page::General,
+            find: Default::default(),
             settings_page: Page::General,
             recorders,
             list_key_recorders,
@@ -245,6 +248,7 @@ impl Prefs {
     fn show(&mut self, page: Page) {
         self.welcome = None;
         self.page = page;
+        self.find = Default::default();
         if page != Page::Snapshots {
             self.settings_page = page;
         }
@@ -297,15 +301,22 @@ impl Prefs {
         call.finish(Ok(serde_json::Value::Null));
     }
 
-    /// Keys no focused element took, which the Snapshots and Extensions pages use while they
-    /// show.
+    /// Keys no focused element took: the Snapshots or Extensions page's own while it shows,
+    /// then the settings search's ⌘F and Esc.
     pub fn key(&mut self, ev: &rune::KeyEvent, tx: &mut Tx) -> bool {
-        self.welcome.is_none()
-            && match self.page {
-                Page::Snapshots => self.snapshots.key(ev, tx),
-                Page::Extensions => self.extensions_key(ev, tx, !self.narrow_layout),
-                _ => false,
+        (match self.shown_page() {
+            Some(Page::Snapshots) => self.snapshots.key(ev, tx),
+            Some(Page::Extensions) if self.access.is_some() => {
+                self.extensions_key(ev, tx, !self.narrow_layout)
             }
+            _ => false,
+        }) || self.search_shortcut(ev, tx)
+            || self.cancel_search(ev, tx)
+    }
+
+    /// The page the panel shows, unless the welcome or search results cover it.
+    fn shown_page(&self) -> Option<Page> {
+        (self.welcome.is_none() && !self.find.active()).then_some(self.page)
     }
 
     pub fn reflect_extensions(
@@ -405,6 +416,7 @@ impl Prefs {
     pub fn closed(&mut self, _: &mut Tx) {
         // Closing the window ends the welcome, so ⌘, next opens Settings itself.
         self.welcome = None;
+        self.find = Default::default();
         // Queue the decision so Rune publishes Settings' hidden state before it runs.
         self.panel.update(Ui::resume_restart);
     }
@@ -492,25 +504,37 @@ pub fn view(s: &Prefs, cx: &mut Cx<Prefs>) -> El {
     let k = rune_theme_opencode::kit(cx.system_dark());
     let hair = 1.0 / cx.env().scale;
     let narrow = cx.layout_with("page-body", is_narrow).unwrap_or(false);
-    let rows = match (s.welcome, s.page) {
-        (Some(step), _) => welcome::page(s, k, step),
-        (None, Page::General) => general::page(s, k),
-        (None, Page::Search) => search::page(s, k),
-        (None, Page::Keywords) => keywords::page(s, k),
-        (None, Page::Snippets) => snippets::page(s, k),
-        (None, Page::Snapshots) => Vec::new(),
-        (None, Page::Appearance) => dupin_settings::appearance::page(s, k, cx.system_dark()),
-        (None, Page::Extensions) => extensions::problem(s, k)
-            .into_iter()
-            .chain(extensions::page(s, k, narrow))
-            .collect(),
-        (None, Page::Permissions) => permissions::page(s, k),
-        (None, Page::Sync) => sync::page(s, k),
-        (None, Page::Updates) => updates::page(s, k),
+    let finding = s.find.active();
+    let matches = if finding { find::results(s) } else { Vec::new() };
+    let sidebar = sidebar(s, k, &matches);
+    let rows = if finding {
+        find::rows(s, k, matches)
+    } else {
+        match (s.welcome, s.page) {
+            (Some(step), _) => welcome::page(s, k, step),
+            (None, Page::General) => general::page(s, k),
+            (None, Page::Search) => search::page(s, k),
+            (None, Page::Keywords) => keywords::page(s, k),
+            (None, Page::Snippets) => snippets::page(s, k),
+            (None, Page::Snapshots) => Vec::new(),
+            (None, Page::Appearance) => dupin_settings::appearance::page(s, k, cx.system_dark()),
+            (None, Page::Extensions) => extensions::problem(s, k)
+                .into_iter()
+                .chain(extensions::page(s, k, narrow))
+                .collect(),
+            (None, Page::Permissions) => permissions::page(s, k),
+            (None, Page::Sync) => sync::page(s, k),
+            (None, Page::Updates) => updates::page(s, k),
+        }
     };
-    let title = s.welcome.map_or(s.page.title(), welcome::Step::title);
+    let title = if finding {
+        "Search Results"
+    } else {
+        s.welcome.map_or(s.page.title(), welcome::Step::title)
+    };
     // The Snapshots page scrolls its list and its detail apart, so it fills the body instead.
-    let snapshots = (s.welcome.is_none() && s.page == Page::Snapshots).then(|| {
+    let shown = s.shown_page();
+    let snapshots = (shown == Some(Page::Snapshots)).then(|| {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |since| since.as_secs());
@@ -523,6 +547,7 @@ pub fn view(s: &Prefs, cx: &mut Cx<Prefs>) -> El {
                 ("hotkey-problem", s.hotkey_problem.as_deref()),
             ]
             .into_iter()
+            .filter(|_| !finding)
             .filter_map(|(key, problem)| Some((key, problem?)))
             .map(|(key, problem)| {
                 text(problem)
@@ -534,8 +559,10 @@ pub fn view(s: &Prefs, cx: &mut Cx<Prefs>) -> El {
             }),
         )
         .children(
-            crate::stored::problems()
+            (!finding)
+                .then(crate::stored::problems)
                 .into_iter()
+                .flatten()
                 .enumerate()
                 .map(|(index, problem)| {
                     text(problem)
@@ -547,46 +574,56 @@ pub fn view(s: &Prefs, cx: &mut Cx<Prefs>) -> El {
                 }),
         )
         .children(rows);
-    let accessory = match (s.welcome, s.page) {
-        (None, Page::Snapshots) => s.snapshots.count(k),
-        (None, Page::Extensions) => extensions::count(s, k),
+    let accessory = match shown {
+        Some(Page::Snapshots) => s.snapshots.count(k),
+        Some(Page::Extensions) => extensions::count(s, k),
         _ => None,
     };
     // Wide Extensions and Snapshots scroll their lists and details apart. Narrow Extensions
     // stacks every extension's card in one column, which only the body's scroll can reach.
-    let fills = s.welcome.is_none() && s.page == Page::Extensions && s.access.is_some() && !narrow;
-    let body = col().key("page-body").w_full().grow(1.0).min_h(0.0).on_layout_tx(
-        |s: &mut Prefs, rect, tx: &mut Tx| {
+    let fills = shown == Some(Page::Extensions) && s.access.is_some() && !narrow;
+    let body = col()
+        .key(if finding { "search-body" } else { "page-body" })
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .on_layout_tx(|s: &mut Prefs, rect, tx: &mut Tx| {
             s.narrow_layout = is_narrow(rect);
             tx.live_only();
-        },
-    );
+        });
     let body = match snapshots {
         Some(page) => body.child(content.grow(1.0).child(page)),
         None if fills => body.child(content.grow(1.0)),
         None => body.child(content).scroll(ScrollSpec { stick_bottom: false }),
     };
-    let panel =
-        page_panel(k, hair, title, accessory, body).children(s.welcome.map(|step| welcome::footer(k, step)));
+    let revealed = s.find.revealed.as_ref().map(|name| {
+        row()
+            .key("revealed-setting")
+            .ml(12.0)
+            .px(8.0)
+            .h(23.0)
+            .center_y()
+            .min_w(0.0)
+            .radius(k.radius.sm)
+            .fill(k.alpha(k.c.text_accent, 0.13))
+            .child(text(name).font(k.ty.small).color(k.c.text_accent).truncate())
+    });
+    let panel = page_panel(k, hair, title, revealed, accessory, body).children(
+        s.welcome
+            .filter(|_| !finding)
+            .map(|step| welcome::footer(k, step)),
+    );
     row()
         .key("prefs")
         .w_full()
         .h_full()
         .fill(k.c.bg_deep)
-        .child(sidebar(s, k))
+        .child(sidebar)
         .child(panel)
 }
 
-fn sidebar(s: &Prefs, k: &Kit) -> El {
-    let c = &k.c;
-    let mut pages = col()
-        .key("pages")
-        .role("list")
-        .focus_group()
-        .focus_follows()
-        .gap(4.0);
-    let permissions = permissions::available().then_some(Page::Permissions);
-    for page in [
+fn sidebar_pages() -> impl Iterator<Item = Page> {
+    [
         Page::General,
         Page::Search,
         Page::Keywords,
@@ -596,10 +633,23 @@ fn sidebar(s: &Prefs, k: &Kit) -> El {
         Page::Extensions,
     ]
     .into_iter()
-    .chain(permissions)
+    .chain(permissions::available().then_some(Page::Permissions))
     .chain([Page::Sync])
-    {
-        let on = s.welcome.is_none() && s.page == page;
+}
+
+fn sidebar(s: &Prefs, k: &Kit, matches: &[find::ResultRow]) -> El {
+    let c = &k.c;
+    let mut pages = col()
+        .key("pages")
+        .role("list")
+        .focus_group()
+        .focus_follows()
+        .gap(4.0);
+    let selected = find::selected_page(s, matches);
+    for page in sidebar_pages() {
+        let on = s.shown_page() == Some(page);
+        let count = find::page_match_count(matches, page);
+        let highlighted = selected == Some(page) || on && s.find.revealed.is_some();
         let mut item = row()
             .key(page.key())
             .role("listitem")
@@ -615,14 +665,41 @@ fn sidebar(s: &Prefs, k: &Kit) -> El {
             .hover(c.hover)
             .press(c.pressed)
             .on_press(move |s: &mut Prefs| s.show(page))
-            .child(icon(page.icon(), 16.0).color(if on { c.icon_base } else { c.icon_muted }))
+            .child(icon(page.icon(), 16.0).color(if highlighted {
+                c.icon_accent
+            } else if on {
+                c.icon_base
+            } else {
+                c.icon_muted
+            }))
             .child(
                 text(page.title())
                     .font(k.ty.ui)
-                    .color(if on { c.text_base } else { c.text_muted })
+                    .color(if highlighted {
+                        c.text_accent
+                    } else if on || count > 0 {
+                        c.text_base
+                    } else {
+                        c.text_muted
+                    })
+                    .grow(1.0)
+                    .min_w(0.0)
                     .truncate(),
-            );
-        if on {
+            )
+            .children((count > 0).then(|| {
+                row()
+                    .key(format!("{}-matches", page.key()))
+                    .min_w(20.0)
+                    .h(18.0)
+                    .px(4.0)
+                    .center()
+                    .radius(k.radius.sm)
+                    .fill(k.alpha(c.text_accent, 0.13))
+                    .child(text(count.to_string()).font(k.ty.small).color(c.text_accent))
+            }));
+        if highlighted {
+            item = item.fill(k.alpha(c.text_accent, 0.13));
+        } else if on {
             item = item.fill(c.layer_02);
         }
         pages = pages.child(item);
@@ -637,11 +714,14 @@ fn sidebar(s: &Prefs, k: &Kit) -> El {
         .pl(10.0)
         .pr(6.0)
         .window_drag()
+        .child(find::field(s, k, matches))
         .child(pages)
         .child(el().grow(1.0))
         .child(
-            footer_link(k, "show-welcome", "Show Welcome")
-                .on_press(|s: &mut Prefs| s.welcome = Some(welcome::Step::Hotkey)),
+            footer_link(k, "show-welcome", "Show Welcome").on_press(|s: &mut Prefs| {
+                s.find = Default::default();
+                s.welcome = Some(welcome::Step::Hotkey);
+            }),
         )
         .children(crate::notices::path().map(|path| {
             footer_link(k, "open-acknowledgements", "Acknowledgements").on_press(move |_: &mut Prefs| {
@@ -705,7 +785,11 @@ mod tests {
     use std::sync::mpsc;
     use std::time::Duration;
 
-    fn state(current: Rc<RefCell<Config>>, settings: Arc<crate::settings::Service>, welcome: bool) -> Prefs {
+    pub(super) fn state(
+        current: Rc<RefCell<Config>>,
+        settings: Arc<crate::settings::Service>,
+        welcome: bool,
+    ) -> Prefs {
         let panel = rune::App::new(rune::AppSpec::new(
             "test panel",
             (1.0, 1.0),
@@ -1143,7 +1227,7 @@ mod tests {
     }
 
     #[test]
-    fn settings_opened_after_snapshots_comes_back_to_the_settings_page_tab_reaches() {
+    fn settings_opened_after_snapshots_returns_to_the_settings_page_with_natural_tab_order() {
         let current = Rc::new(RefCell::new(Config::default()));
         let settings = Arc::new(crate::settings::Service::new(Default::default(), |_| {}));
         let mut state = state(current, settings, false);
@@ -1158,18 +1242,20 @@ mod tests {
         let mut runtime = rune::Runtime::new(state, view, SIZE, rune::Env::default());
         runtime.on_key = Some(Prefs::key);
         runtime.frame(0.0);
-        runtime.key(rune::KeyEvent {
-            key: rune::Key::Tab,
-            mods: Default::default(),
-        });
-        runtime.frame(0.0);
-        let focused: Vec<_> = runtime
-            .elements()
-            .into_iter()
-            .filter(|element| element.focused)
-            .filter_map(|element| element.key)
-            .collect();
-        assert_eq!(focused, ["page-general"]);
+        for key in ["settings-search", "page-general"] {
+            runtime.key(rune::KeyEvent {
+                key: rune::Key::Tab,
+                mods: Default::default(),
+            });
+            runtime.frame(0.0);
+            let focused: Vec<_> = runtime
+                .elements()
+                .into_iter()
+                .filter(|element| element.focused)
+                .filter_map(|element| element.key)
+                .collect();
+            assert_eq!(focused, [key]);
+        }
     }
 
     #[test]

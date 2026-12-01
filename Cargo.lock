@@ -960,6 +960,8 @@ dependencies = [
  "tempfile",
  "toml",
  "toml_edit",
+ "unicode-normalization",
+ "unicode-segmentation",
  "zeroize",
 ]
 

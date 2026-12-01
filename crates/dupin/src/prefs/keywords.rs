@@ -9,7 +9,7 @@ use rune::{El, Shortcut, ShortcutError, TextEdit, col, row, text, text_input};
 use rune_kit::{Button, Kit};
 
 use super::Prefs;
-use super::controls::{DESCRIPTION, ROW_PX, card, note, setting_with_lock};
+use super::controls::{DESCRIPTION, ROW_PX, card, note, searchable_setting_with_lock, setting_with_lock};
 use super::shortcut::{ShortcutKeycap, ShortcutState};
 use crate::icons;
 
@@ -560,7 +560,7 @@ fn list_row(
     } else {
         field(k, value, key, "Separated by spaces", edit).w(200.0)
     };
-    setting_with_lock(
+    searchable_setting_with_lock(
         k,
         &icons::KEYBOARD,
         label,
