@@ -1,0 +1,98 @@
+{
+	"fixture": 1,
+	"description": "Until you allow seeing your sound devices, the list asks for it, and Dupin shows the request to allow it.",
+	"environment": {
+		"now": "2026-11-26T12:00:00Z",
+		"seed": 1,
+		"locale": "en-GB",
+		"timeZone": "UTC",
+		"theme": "dark",
+		"window": {
+			"width": 680,
+			"scale": 2
+		}
+	},
+	"replies": {
+		"audio": {
+			"inputs": [
+				{
+					"default": true,
+					"id": "BuiltInMicrophoneDevice",
+					"muted": null,
+					"name": "MacBook Pro Microphone",
+					"transport": "built-in",
+					"volume": null
+				},
+				{
+					"default": false,
+					"id": "A4-C3-F0-12-34-56:input",
+					"muted": null,
+					"name": "AirPods Pro",
+					"transport": "bluetooth",
+					"volume": null
+				},
+				{
+					"default": false,
+					"id": "7C9C45AF-605E-4B2C-BD9F-DBC500000003",
+					"muted": null,
+					"name": "iPhone Microphone",
+					"transport": "continuity",
+					"volume": null
+				}
+			],
+			"outputs": [
+				{
+					"default": true,
+					"id": "BuiltInSpeakerDevice",
+					"muted": false,
+					"name": "MacBook Pro Speakers",
+					"transport": "built-in",
+					"volume": 0.5
+				},
+				{
+					"default": false,
+					"id": "A4-C3-F0-12-34-56:output",
+					"muted": false,
+					"name": "AirPods Pro",
+					"transport": "bluetooth",
+					"volume": 0.19
+				},
+				{
+					"default": false,
+					"id": "LivingRoom-AirPlay",
+					"muted": true,
+					"name": "Living Room",
+					"transport": "airplay",
+					"volume": 0.8
+				},
+				{
+					"default": false,
+					"id": "10AC9E43-0000-0000-3123-0104B5793278",
+					"muted": null,
+					"name": "Studio Display",
+					"transport": "displayport",
+					"volume": null
+				}
+			]
+		},
+		"consent": {
+			"audio:read": "pending"
+		}
+	},
+	"steps": [
+		{
+			"query": "",
+			"expect": {
+				"error": {
+					"code": "items-threw",
+					"column": 16,
+					"file": "dupin",
+					"hint": "Catch the error inside items, or return an item that explains the problem.",
+					"line": 18,
+					"message": "items threw DupinError: Allow the extension to see your sound devices and their volume first."
+				},
+				"rows": []
+			}
+		}
+	]
+}

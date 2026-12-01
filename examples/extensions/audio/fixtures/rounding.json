@@ -1,0 +1,418 @@
+{
+	"fixture": 1,
+	"description": "On a device that rounds its volume to sixteenths, as many do, Volume Up and Volume Down move it on every press: from 18.75% up to 31.25% and 37.5%, then down to 31.25%, 18.75% and 12.5%. From exactly 25%, which such a device can report, they ask for 30% and 20%, the nearest tenths half a tenth away, and the device takes 31.25% and 18.75%.",
+	"environment": {
+		"now": "2026-11-26T12:00:00Z",
+		"seed": 1,
+		"locale": "en-GB",
+		"timeZone": "UTC",
+		"theme": "dark",
+		"window": {
+			"width": 680,
+			"scale": 2
+		}
+	},
+	"replies": {
+		"audio": {
+			"outputs": [
+				{
+					"default": true,
+					"id": "AppleUSBAudioEngine:Desk:1",
+					"muted": false,
+					"name": "Desk Speakers",
+					"transport": "usb",
+					"volume": 0.1875
+				},
+				{
+					"default": false,
+					"id": "AppleUSBAudioEngine:Left:1",
+					"muted": false,
+					"name": "Left Monitor",
+					"transport": "usb",
+					"volume": 0.25
+				},
+				{
+					"default": false,
+					"id": "AppleUSBAudioEngine:Right:1",
+					"muted": false,
+					"name": "Right Monitor",
+					"transport": "usb",
+					"volume": 0.25
+				}
+			],
+			"volumeSteps": 16
+		}
+	},
+	"steps": [
+		{
+			"query": "desk",
+			"expect": {
+				"rows": [
+					{
+						"accessories": [
+							{
+								"tag": "Default"
+							},
+							{
+								"text": "19%"
+							}
+						],
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "output",
+										"id": "AppleUSBAudioEngine:Desk:1",
+										"name": "Desk Speakers"
+									}
+								},
+								"title": "Use for Output"
+							},
+							{
+								"run": {
+									"action": "mute",
+									"data": {
+										"id": "AppleUSBAudioEngine:Desk:1",
+										"name": "Desk Speakers"
+									}
+								},
+								"title": "Mute"
+							},
+							{
+								"run": {
+									"action": "louder",
+									"data": {
+										"id": "AppleUSBAudioEngine:Desk:1",
+										"name": "Desk Speakers"
+									}
+								},
+								"title": "Volume Up"
+							},
+							{
+								"run": {
+									"action": "quieter",
+									"data": {
+										"id": "AppleUSBAudioEngine:Desk:1",
+										"name": "Desk Speakers"
+									}
+								},
+								"title": "Volume Down"
+							}
+						],
+						"icon": "sf:speaker.wave.2",
+						"id": "output:AppleUSBAudioEngine:Desk:1",
+						"keywords": ["Output", "USB"],
+						"subtitle": "Output · USB",
+						"title": "Desk Speakers"
+					}
+				],
+				"selected": 0
+			}
+		},
+		{
+			"activate": "Volume Up",
+			"expect": {
+				"effect": {
+					"run": {
+						"action": "louder",
+						"data": {
+							"id": "AppleUSBAudioEngine:Desk:1",
+							"name": "Desk Speakers"
+						}
+					}
+				},
+				"invalidated": true,
+				"toasts": ["Desk Speakers volume 31%"]
+			}
+		},
+		{
+			"activate": "Volume Up",
+			"expect": {
+				"effect": {
+					"run": {
+						"action": "louder",
+						"data": {
+							"id": "AppleUSBAudioEngine:Desk:1",
+							"name": "Desk Speakers"
+						}
+					}
+				},
+				"invalidated": true,
+				"toasts": ["Desk Speakers volume 38%"]
+			}
+		},
+		{
+			"activate": "Volume Down",
+			"expect": {
+				"effect": {
+					"run": {
+						"action": "quieter",
+						"data": {
+							"id": "AppleUSBAudioEngine:Desk:1",
+							"name": "Desk Speakers"
+						}
+					}
+				},
+				"invalidated": true,
+				"toasts": ["Desk Speakers volume 31%"]
+			}
+		},
+		{
+			"activate": "Volume Down",
+			"expect": {
+				"effect": {
+					"run": {
+						"action": "quieter",
+						"data": {
+							"id": "AppleUSBAudioEngine:Desk:1",
+							"name": "Desk Speakers"
+						}
+					}
+				},
+				"invalidated": true,
+				"toasts": ["Desk Speakers volume 19%"]
+			}
+		},
+		{
+			"activate": "Volume Down",
+			"expect": {
+				"effect": {
+					"run": {
+						"action": "quieter",
+						"data": {
+							"id": "AppleUSBAudioEngine:Desk:1",
+							"name": "Desk Speakers"
+						}
+					}
+				},
+				"invalidated": true,
+				"toasts": ["Desk Speakers volume 13%"]
+			}
+		},
+		{
+			"query": "desk",
+			"expect": {
+				"rows": [
+					{
+						"accessories": [
+							{
+								"tag": "Default"
+							},
+							{
+								"text": "13%"
+							}
+						],
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "output",
+										"id": "AppleUSBAudioEngine:Desk:1",
+										"name": "Desk Speakers"
+									}
+								},
+								"title": "Use for Output"
+							},
+							{
+								"run": {
+									"action": "mute",
+									"data": {
+										"id": "AppleUSBAudioEngine:Desk:1",
+										"name": "Desk Speakers"
+									}
+								},
+								"title": "Mute"
+							},
+							{
+								"run": {
+									"action": "louder",
+									"data": {
+										"id": "AppleUSBAudioEngine:Desk:1",
+										"name": "Desk Speakers"
+									}
+								},
+								"title": "Volume Up"
+							},
+							{
+								"run": {
+									"action": "quieter",
+									"data": {
+										"id": "AppleUSBAudioEngine:Desk:1",
+										"name": "Desk Speakers"
+									}
+								},
+								"title": "Volume Down"
+							}
+						],
+						"icon": "sf:speaker.wave.2",
+						"id": "output:AppleUSBAudioEngine:Desk:1",
+						"keywords": ["Output", "USB"],
+						"subtitle": "Output · USB",
+						"title": "Desk Speakers"
+					}
+				],
+				"selected": 0
+			}
+		},
+		{
+			"query": "left monitor",
+			"expect": {
+				"rows": [
+					{
+						"accessories": [
+							{
+								"text": "25%"
+							}
+						],
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "output",
+										"id": "AppleUSBAudioEngine:Left:1",
+										"name": "Left Monitor"
+									}
+								},
+								"title": "Use for Output"
+							},
+							{
+								"run": {
+									"action": "mute",
+									"data": {
+										"id": "AppleUSBAudioEngine:Left:1",
+										"name": "Left Monitor"
+									}
+								},
+								"title": "Mute"
+							},
+							{
+								"run": {
+									"action": "louder",
+									"data": {
+										"id": "AppleUSBAudioEngine:Left:1",
+										"name": "Left Monitor"
+									}
+								},
+								"title": "Volume Up"
+							},
+							{
+								"run": {
+									"action": "quieter",
+									"data": {
+										"id": "AppleUSBAudioEngine:Left:1",
+										"name": "Left Monitor"
+									}
+								},
+								"title": "Volume Down"
+							}
+						],
+						"icon": "sf:speaker.wave.2",
+						"id": "output:AppleUSBAudioEngine:Left:1",
+						"keywords": ["Output", "USB"],
+						"subtitle": "Output · USB",
+						"title": "Left Monitor"
+					}
+				],
+				"selected": 0
+			}
+		},
+		{
+			"activate": "Volume Up",
+			"expect": {
+				"effect": {
+					"run": {
+						"action": "louder",
+						"data": {
+							"id": "AppleUSBAudioEngine:Left:1",
+							"name": "Left Monitor"
+						}
+					}
+				},
+				"invalidated": true,
+				"toasts": ["Left Monitor volume 31%"]
+			}
+		},
+		{
+			"query": "right monitor",
+			"expect": {
+				"rows": [
+					{
+						"accessories": [
+							{
+								"text": "25%"
+							}
+						],
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "output",
+										"id": "AppleUSBAudioEngine:Right:1",
+										"name": "Right Monitor"
+									}
+								},
+								"title": "Use for Output"
+							},
+							{
+								"run": {
+									"action": "mute",
+									"data": {
+										"id": "AppleUSBAudioEngine:Right:1",
+										"name": "Right Monitor"
+									}
+								},
+								"title": "Mute"
+							},
+							{
+								"run": {
+									"action": "louder",
+									"data": {
+										"id": "AppleUSBAudioEngine:Right:1",
+										"name": "Right Monitor"
+									}
+								},
+								"title": "Volume Up"
+							},
+							{
+								"run": {
+									"action": "quieter",
+									"data": {
+										"id": "AppleUSBAudioEngine:Right:1",
+										"name": "Right Monitor"
+									}
+								},
+								"title": "Volume Down"
+							}
+						],
+						"icon": "sf:speaker.wave.2",
+						"id": "output:AppleUSBAudioEngine:Right:1",
+						"keywords": ["Output", "USB"],
+						"subtitle": "Output · USB",
+						"title": "Right Monitor"
+					}
+				],
+				"selected": 0
+			}
+		},
+		{
+			"activate": "Volume Down",
+			"expect": {
+				"effect": {
+					"run": {
+						"action": "quieter",
+						"data": {
+							"id": "AppleUSBAudioEngine:Right:1",
+							"name": "Right Monitor"
+						}
+					}
+				},
+				"invalidated": true,
+				"toasts": ["Right Monitor volume 19%"]
+			}
+		}
+	]
+}

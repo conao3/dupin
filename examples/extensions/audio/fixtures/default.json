@@ -1,0 +1,787 @@
+{
+	"fixture": 1,
+	"description": "↩ makes the chosen device the default for its direction, and the list shows it tagged; an input is chosen apart from the outputs.",
+	"environment": {
+		"now": "2026-11-26T12:00:00Z",
+		"seed": 1,
+		"locale": "en-GB",
+		"timeZone": "UTC",
+		"theme": "dark",
+		"window": {
+			"width": 680,
+			"scale": 2
+		}
+	},
+	"replies": {
+		"audio": {
+			"inputs": [
+				{
+					"default": true,
+					"id": "BuiltInMicrophoneDevice",
+					"muted": null,
+					"name": "MacBook Pro Microphone",
+					"transport": "built-in",
+					"volume": null
+				},
+				{
+					"default": false,
+					"id": "A4-C3-F0-12-34-56:input",
+					"muted": null,
+					"name": "AirPods Pro",
+					"transport": "bluetooth",
+					"volume": null
+				},
+				{
+					"default": false,
+					"id": "7C9C45AF-605E-4B2C-BD9F-DBC500000003",
+					"muted": null,
+					"name": "iPhone Microphone",
+					"transport": "continuity",
+					"volume": null
+				}
+			],
+			"outputs": [
+				{
+					"default": true,
+					"id": "BuiltInSpeakerDevice",
+					"muted": false,
+					"name": "MacBook Pro Speakers",
+					"transport": "built-in",
+					"volume": 0.5
+				},
+				{
+					"default": false,
+					"id": "A4-C3-F0-12-34-56:output",
+					"muted": false,
+					"name": "AirPods Pro",
+					"transport": "bluetooth",
+					"volume": 0.19
+				},
+				{
+					"default": false,
+					"id": "LivingRoom-AirPlay",
+					"muted": true,
+					"name": "Living Room",
+					"transport": "airplay",
+					"volume": 0.8
+				},
+				{
+					"default": false,
+					"id": "10AC9E43-0000-0000-3123-0104B5793278",
+					"muted": null,
+					"name": "Studio Display",
+					"transport": "displayport",
+					"volume": null
+				}
+			]
+		}
+	},
+	"steps": [
+		{
+			"query": "airpods",
+			"expect": {
+				"rows": [
+					{
+						"accessories": [
+							{
+								"text": "19%"
+							}
+						],
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "output",
+										"id": "A4-C3-F0-12-34-56:output",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Use for Output"
+							},
+							{
+								"run": {
+									"action": "mute",
+									"data": {
+										"id": "A4-C3-F0-12-34-56:output",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Mute"
+							},
+							{
+								"run": {
+									"action": "louder",
+									"data": {
+										"id": "A4-C3-F0-12-34-56:output",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Volume Up"
+							},
+							{
+								"run": {
+									"action": "quieter",
+									"data": {
+										"id": "A4-C3-F0-12-34-56:output",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Volume Down"
+							}
+						],
+						"icon": "sf:headphones",
+						"id": "output:A4-C3-F0-12-34-56:output",
+						"keywords": ["Output", "Bluetooth"],
+						"subtitle": "Output · Bluetooth",
+						"title": "AirPods Pro"
+					},
+					{
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "input",
+										"id": "A4-C3-F0-12-34-56:input",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Use for Input"
+							}
+						],
+						"icon": "sf:headphones",
+						"id": "input:A4-C3-F0-12-34-56:input",
+						"keywords": ["Input", "Bluetooth"],
+						"subtitle": "Input · Bluetooth",
+						"title": "AirPods Pro"
+					}
+				],
+				"selected": 0
+			}
+		},
+		{
+			"activate": "Use for Output",
+			"expect": {
+				"effect": {
+					"run": {
+						"action": "use",
+						"data": {
+							"direction": "output",
+							"id": "A4-C3-F0-12-34-56:output",
+							"name": "AirPods Pro"
+						}
+					}
+				},
+				"invalidated": true,
+				"toasts": ["Playing through AirPods Pro"]
+			}
+		},
+		{
+			"query": "",
+			"expect": {
+				"rows": [
+					{
+						"accessories": [
+							{
+								"text": "50%"
+							}
+						],
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "output",
+										"id": "BuiltInSpeakerDevice",
+										"name": "MacBook Pro Speakers"
+									}
+								},
+								"title": "Use for Output"
+							},
+							{
+								"run": {
+									"action": "mute",
+									"data": {
+										"id": "BuiltInSpeakerDevice",
+										"name": "MacBook Pro Speakers"
+									}
+								},
+								"title": "Mute"
+							},
+							{
+								"run": {
+									"action": "louder",
+									"data": {
+										"id": "BuiltInSpeakerDevice",
+										"name": "MacBook Pro Speakers"
+									}
+								},
+								"title": "Volume Up"
+							},
+							{
+								"run": {
+									"action": "quieter",
+									"data": {
+										"id": "BuiltInSpeakerDevice",
+										"name": "MacBook Pro Speakers"
+									}
+								},
+								"title": "Volume Down"
+							}
+						],
+						"icon": "sf:speaker.wave.2",
+						"id": "output:BuiltInSpeakerDevice",
+						"keywords": ["Output", "Built-in"],
+						"section": "Output",
+						"subtitle": "Output · Built-in",
+						"title": "MacBook Pro Speakers"
+					},
+					{
+						"accessories": [
+							{
+								"tag": "Default"
+							},
+							{
+								"text": "19%"
+							}
+						],
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "output",
+										"id": "A4-C3-F0-12-34-56:output",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Use for Output"
+							},
+							{
+								"run": {
+									"action": "mute",
+									"data": {
+										"id": "A4-C3-F0-12-34-56:output",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Mute"
+							},
+							{
+								"run": {
+									"action": "louder",
+									"data": {
+										"id": "A4-C3-F0-12-34-56:output",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Volume Up"
+							},
+							{
+								"run": {
+									"action": "quieter",
+									"data": {
+										"id": "A4-C3-F0-12-34-56:output",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Volume Down"
+							}
+						],
+						"icon": "sf:headphones",
+						"id": "output:A4-C3-F0-12-34-56:output",
+						"keywords": ["Output", "Bluetooth"],
+						"section": "Output",
+						"subtitle": "Output · Bluetooth",
+						"title": "AirPods Pro"
+					},
+					{
+						"accessories": [
+							{
+								"tag": "Muted"
+							}
+						],
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "output",
+										"id": "LivingRoom-AirPlay",
+										"name": "Living Room"
+									}
+								},
+								"title": "Use for Output"
+							},
+							{
+								"run": {
+									"action": "unmute",
+									"data": {
+										"id": "LivingRoom-AirPlay",
+										"name": "Living Room"
+									}
+								},
+								"title": "Unmute"
+							},
+							{
+								"run": {
+									"action": "louder",
+									"data": {
+										"id": "LivingRoom-AirPlay",
+										"name": "Living Room"
+									}
+								},
+								"title": "Volume Up"
+							},
+							{
+								"run": {
+									"action": "quieter",
+									"data": {
+										"id": "LivingRoom-AirPlay",
+										"name": "Living Room"
+									}
+								},
+								"title": "Volume Down"
+							}
+						],
+						"icon": "sf:airplayaudio",
+						"id": "output:LivingRoom-AirPlay",
+						"keywords": ["Output", "AirPlay"],
+						"section": "Output",
+						"subtitle": "Output · AirPlay",
+						"title": "Living Room"
+					},
+					{
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "output",
+										"id": "10AC9E43-0000-0000-3123-0104B5793278",
+										"name": "Studio Display"
+									}
+								},
+								"title": "Use for Output"
+							}
+						],
+						"icon": "sf:display",
+						"id": "output:10AC9E43-0000-0000-3123-0104B5793278",
+						"keywords": ["Output", "DisplayPort"],
+						"section": "Output",
+						"subtitle": "Output · DisplayPort",
+						"title": "Studio Display"
+					},
+					{
+						"accessories": [
+							{
+								"tag": "Default"
+							}
+						],
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "input",
+										"id": "BuiltInMicrophoneDevice",
+										"name": "MacBook Pro Microphone"
+									}
+								},
+								"title": "Use for Input"
+							}
+						],
+						"icon": "sf:mic",
+						"id": "input:BuiltInMicrophoneDevice",
+						"keywords": ["Input", "Built-in"],
+						"section": "Input",
+						"subtitle": "Input · Built-in",
+						"title": "MacBook Pro Microphone"
+					},
+					{
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "input",
+										"id": "A4-C3-F0-12-34-56:input",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Use for Input"
+							}
+						],
+						"icon": "sf:headphones",
+						"id": "input:A4-C3-F0-12-34-56:input",
+						"keywords": ["Input", "Bluetooth"],
+						"section": "Input",
+						"subtitle": "Input · Bluetooth",
+						"title": "AirPods Pro"
+					},
+					{
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "input",
+										"id": "7C9C45AF-605E-4B2C-BD9F-DBC500000003",
+										"name": "iPhone Microphone"
+									}
+								},
+								"title": "Use for Input"
+							}
+						],
+						"icon": "sf:iphone",
+						"id": "input:7C9C45AF-605E-4B2C-BD9F-DBC500000003",
+						"keywords": ["Input", "Continuity"],
+						"section": "Input",
+						"subtitle": "Input · Continuity",
+						"title": "iPhone Microphone"
+					}
+				],
+				"selected": 0
+			}
+		},
+		{
+			"query": "iphone",
+			"expect": {
+				"rows": [
+					{
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "input",
+										"id": "7C9C45AF-605E-4B2C-BD9F-DBC500000003",
+										"name": "iPhone Microphone"
+									}
+								},
+								"title": "Use for Input"
+							}
+						],
+						"icon": "sf:iphone",
+						"id": "input:7C9C45AF-605E-4B2C-BD9F-DBC500000003",
+						"keywords": ["Input", "Continuity"],
+						"subtitle": "Input · Continuity",
+						"title": "iPhone Microphone"
+					},
+					{
+						"accessories": [
+							{
+								"tag": "Default"
+							}
+						],
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "input",
+										"id": "BuiltInMicrophoneDevice",
+										"name": "MacBook Pro Microphone"
+									}
+								},
+								"title": "Use for Input"
+							}
+						],
+						"icon": "sf:mic",
+						"id": "input:BuiltInMicrophoneDevice",
+						"keywords": ["Input", "Built-in"],
+						"subtitle": "Input · Built-in",
+						"title": "MacBook Pro Microphone"
+					}
+				],
+				"selected": 0
+			}
+		},
+		{
+			"activate": "Use for Input",
+			"expect": {
+				"effect": {
+					"run": {
+						"action": "use",
+						"data": {
+							"direction": "input",
+							"id": "7C9C45AF-605E-4B2C-BD9F-DBC500000003",
+							"name": "iPhone Microphone"
+						}
+					}
+				},
+				"invalidated": true,
+				"toasts": ["Recording from iPhone Microphone"]
+			}
+		},
+		{
+			"query": "",
+			"expect": {
+				"rows": [
+					{
+						"accessories": [
+							{
+								"text": "50%"
+							}
+						],
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "output",
+										"id": "BuiltInSpeakerDevice",
+										"name": "MacBook Pro Speakers"
+									}
+								},
+								"title": "Use for Output"
+							},
+							{
+								"run": {
+									"action": "mute",
+									"data": {
+										"id": "BuiltInSpeakerDevice",
+										"name": "MacBook Pro Speakers"
+									}
+								},
+								"title": "Mute"
+							},
+							{
+								"run": {
+									"action": "louder",
+									"data": {
+										"id": "BuiltInSpeakerDevice",
+										"name": "MacBook Pro Speakers"
+									}
+								},
+								"title": "Volume Up"
+							},
+							{
+								"run": {
+									"action": "quieter",
+									"data": {
+										"id": "BuiltInSpeakerDevice",
+										"name": "MacBook Pro Speakers"
+									}
+								},
+								"title": "Volume Down"
+							}
+						],
+						"icon": "sf:speaker.wave.2",
+						"id": "output:BuiltInSpeakerDevice",
+						"keywords": ["Output", "Built-in"],
+						"section": "Output",
+						"subtitle": "Output · Built-in",
+						"title": "MacBook Pro Speakers"
+					},
+					{
+						"accessories": [
+							{
+								"tag": "Default"
+							},
+							{
+								"text": "19%"
+							}
+						],
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "output",
+										"id": "A4-C3-F0-12-34-56:output",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Use for Output"
+							},
+							{
+								"run": {
+									"action": "mute",
+									"data": {
+										"id": "A4-C3-F0-12-34-56:output",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Mute"
+							},
+							{
+								"run": {
+									"action": "louder",
+									"data": {
+										"id": "A4-C3-F0-12-34-56:output",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Volume Up"
+							},
+							{
+								"run": {
+									"action": "quieter",
+									"data": {
+										"id": "A4-C3-F0-12-34-56:output",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Volume Down"
+							}
+						],
+						"icon": "sf:headphones",
+						"id": "output:A4-C3-F0-12-34-56:output",
+						"keywords": ["Output", "Bluetooth"],
+						"section": "Output",
+						"subtitle": "Output · Bluetooth",
+						"title": "AirPods Pro"
+					},
+					{
+						"accessories": [
+							{
+								"tag": "Muted"
+							}
+						],
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "output",
+										"id": "LivingRoom-AirPlay",
+										"name": "Living Room"
+									}
+								},
+								"title": "Use for Output"
+							},
+							{
+								"run": {
+									"action": "unmute",
+									"data": {
+										"id": "LivingRoom-AirPlay",
+										"name": "Living Room"
+									}
+								},
+								"title": "Unmute"
+							},
+							{
+								"run": {
+									"action": "louder",
+									"data": {
+										"id": "LivingRoom-AirPlay",
+										"name": "Living Room"
+									}
+								},
+								"title": "Volume Up"
+							},
+							{
+								"run": {
+									"action": "quieter",
+									"data": {
+										"id": "LivingRoom-AirPlay",
+										"name": "Living Room"
+									}
+								},
+								"title": "Volume Down"
+							}
+						],
+						"icon": "sf:airplayaudio",
+						"id": "output:LivingRoom-AirPlay",
+						"keywords": ["Output", "AirPlay"],
+						"section": "Output",
+						"subtitle": "Output · AirPlay",
+						"title": "Living Room"
+					},
+					{
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "output",
+										"id": "10AC9E43-0000-0000-3123-0104B5793278",
+										"name": "Studio Display"
+									}
+								},
+								"title": "Use for Output"
+							}
+						],
+						"icon": "sf:display",
+						"id": "output:10AC9E43-0000-0000-3123-0104B5793278",
+						"keywords": ["Output", "DisplayPort"],
+						"section": "Output",
+						"subtitle": "Output · DisplayPort",
+						"title": "Studio Display"
+					},
+					{
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "input",
+										"id": "BuiltInMicrophoneDevice",
+										"name": "MacBook Pro Microphone"
+									}
+								},
+								"title": "Use for Input"
+							}
+						],
+						"icon": "sf:mic",
+						"id": "input:BuiltInMicrophoneDevice",
+						"keywords": ["Input", "Built-in"],
+						"section": "Input",
+						"subtitle": "Input · Built-in",
+						"title": "MacBook Pro Microphone"
+					},
+					{
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "input",
+										"id": "A4-C3-F0-12-34-56:input",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Use for Input"
+							}
+						],
+						"icon": "sf:headphones",
+						"id": "input:A4-C3-F0-12-34-56:input",
+						"keywords": ["Input", "Bluetooth"],
+						"section": "Input",
+						"subtitle": "Input · Bluetooth",
+						"title": "AirPods Pro"
+					},
+					{
+						"accessories": [
+							{
+								"tag": "Default"
+							}
+						],
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "input",
+										"id": "7C9C45AF-605E-4B2C-BD9F-DBC500000003",
+										"name": "iPhone Microphone"
+									}
+								},
+								"title": "Use for Input"
+							}
+						],
+						"icon": "sf:iphone",
+						"id": "input:7C9C45AF-605E-4B2C-BD9F-DBC500000003",
+						"keywords": ["Input", "Continuity"],
+						"section": "Input",
+						"subtitle": "Input · Continuity",
+						"title": "iPhone Microphone"
+					}
+				],
+				"selected": 0
+			}
+		}
+	]
+}

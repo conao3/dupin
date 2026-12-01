@@ -19,6 +19,11 @@ pub enum ServiceError {
     NeedsActivation,
     Invalid(String),
     OutOfScope(String),
+    /// What the request names doesn't exist, or no longer does.
+    NotFound(String),
+    /// [`Authority::check`] refused the change: the caller's authority went while the service
+    /// looked its target up. The caller knows why, so it reports its own failure instead.
+    Withdrawn,
     Unsupported(String),
     Failed(String),
 }
@@ -42,6 +47,8 @@ impl ServiceError {
             Self::NeedsActivation => "needs-activation",
             Self::Invalid(_) => "invalid",
             Self::OutOfScope(_) => "out-of-scope",
+            Self::NotFound(_) => "not-found",
+            Self::Withdrawn => "revoked",
             Self::Unsupported(_) => "unsupported",
             Self::Failed(_) => "failed",
         }
@@ -54,6 +61,34 @@ impl ServiceError {
             | Self::PermissionRestricted(permission) => Some(*permission),
             _ => None,
         }
+    }
+}
+
+/// The caller's authority over a change, which a service checks immediately before the OS call
+/// that makes it. Looking the target up first (a device by its ID, an app by its process, the
+/// focused window) can take long enough for the user to take the scope away, so a check made
+/// only before the service runs would let the change through.
+#[derive(Clone, Copy)]
+pub struct Authority<'a>(&'a (dyn Fn() -> Result<(), ServiceError> + 'a));
+
+impl<'a> Authority<'a> {
+    /// `check` answers [`ServiceError::Withdrawn`] once the change may no longer be made.
+    pub fn new(check: &'a (dyn Fn() -> Result<(), ServiceError> + 'a)) -> Self {
+        Self(check)
+    }
+
+    pub fn check(self) -> Result<(), ServiceError> {
+        (self.0)()
+    }
+}
+
+impl Authority<'static> {
+    /// Authority that always holds, for a change nothing can take away, such as a test's.
+    pub fn granted() -> Self {
+        fn granted() -> Result<(), ServiceError> {
+            Ok(())
+        }
+        Self(&granted)
     }
 }
 
@@ -87,6 +122,8 @@ impl fmt::Display for ServiceError {
             Self::NeedsActivation => f.write_str("This needs you to choose the action."),
             Self::Invalid(reason) => write!(f, "The request is invalid: {reason}."),
             Self::OutOfScope(reason) => write!(f, "Not allowed: {reason}."),
+            Self::NotFound(reason) => write!(f, "Not found: {reason}."),
+            Self::Withdrawn => f.write_str("Dupin no longer allows this."),
             Self::Unsupported(reason) => write!(f, "Not supported: {reason}."),
             Self::Failed(reason) => f.write_str(reason),
         }

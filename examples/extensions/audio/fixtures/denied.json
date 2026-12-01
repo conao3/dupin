@@ -1,0 +1,267 @@
+{
+	"fixture": 1,
+	"description": "With changing sound devices denied, choosing a device says so and changes nothing.",
+	"environment": {
+		"now": "2026-11-26T12:00:00Z",
+		"seed": 1,
+		"locale": "en-GB",
+		"timeZone": "UTC",
+		"theme": "dark",
+		"window": {
+			"width": 680,
+			"scale": 2
+		}
+	},
+	"replies": {
+		"audio": {
+			"inputs": [
+				{
+					"default": true,
+					"id": "BuiltInMicrophoneDevice",
+					"muted": null,
+					"name": "MacBook Pro Microphone",
+					"transport": "built-in",
+					"volume": null
+				},
+				{
+					"default": false,
+					"id": "A4-C3-F0-12-34-56:input",
+					"muted": null,
+					"name": "AirPods Pro",
+					"transport": "bluetooth",
+					"volume": null
+				},
+				{
+					"default": false,
+					"id": "7C9C45AF-605E-4B2C-BD9F-DBC500000003",
+					"muted": null,
+					"name": "iPhone Microphone",
+					"transport": "continuity",
+					"volume": null
+				}
+			],
+			"outputs": [
+				{
+					"default": true,
+					"id": "BuiltInSpeakerDevice",
+					"muted": false,
+					"name": "MacBook Pro Speakers",
+					"transport": "built-in",
+					"volume": 0.5
+				},
+				{
+					"default": false,
+					"id": "A4-C3-F0-12-34-56:output",
+					"muted": false,
+					"name": "AirPods Pro",
+					"transport": "bluetooth",
+					"volume": 0.19
+				},
+				{
+					"default": false,
+					"id": "LivingRoom-AirPlay",
+					"muted": true,
+					"name": "Living Room",
+					"transport": "airplay",
+					"volume": 0.8
+				},
+				{
+					"default": false,
+					"id": "10AC9E43-0000-0000-3123-0104B5793278",
+					"muted": null,
+					"name": "Studio Display",
+					"transport": "displayport",
+					"volume": null
+				}
+			]
+		},
+		"consent": {
+			"audio:control": "deny"
+		}
+	},
+	"steps": [
+		{
+			"query": "airpods",
+			"expect": {
+				"rows": [
+					{
+						"accessories": [
+							{
+								"text": "19%"
+							}
+						],
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "output",
+										"id": "A4-C3-F0-12-34-56:output",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Use for Output"
+							},
+							{
+								"run": {
+									"action": "mute",
+									"data": {
+										"id": "A4-C3-F0-12-34-56:output",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Mute"
+							},
+							{
+								"run": {
+									"action": "louder",
+									"data": {
+										"id": "A4-C3-F0-12-34-56:output",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Volume Up"
+							},
+							{
+								"run": {
+									"action": "quieter",
+									"data": {
+										"id": "A4-C3-F0-12-34-56:output",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Volume Down"
+							}
+						],
+						"icon": "sf:headphones",
+						"id": "output:A4-C3-F0-12-34-56:output",
+						"keywords": ["Output", "Bluetooth"],
+						"subtitle": "Output · Bluetooth",
+						"title": "AirPods Pro"
+					},
+					{
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "input",
+										"id": "A4-C3-F0-12-34-56:input",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Use for Input"
+							}
+						],
+						"icon": "sf:headphones",
+						"id": "input:A4-C3-F0-12-34-56:input",
+						"keywords": ["Input", "Bluetooth"],
+						"subtitle": "Input · Bluetooth",
+						"title": "AirPods Pro"
+					}
+				],
+				"selected": 0
+			}
+		},
+		{
+			"activate": "Use for Output",
+			"expect": {
+				"effect": {
+					"run": {
+						"action": "use",
+						"data": {
+							"direction": "output",
+							"id": "A4-C3-F0-12-34-56:output",
+							"name": "AirPods Pro"
+						}
+					}
+				},
+				"invalidated": true,
+				"toasts": ["You turned off `audio:control` for this extension."]
+			}
+		},
+		{
+			"query": "airpods",
+			"expect": {
+				"rows": [
+					{
+						"accessories": [
+							{
+								"text": "19%"
+							}
+						],
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "output",
+										"id": "A4-C3-F0-12-34-56:output",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Use for Output"
+							},
+							{
+								"run": {
+									"action": "mute",
+									"data": {
+										"id": "A4-C3-F0-12-34-56:output",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Mute"
+							},
+							{
+								"run": {
+									"action": "louder",
+									"data": {
+										"id": "A4-C3-F0-12-34-56:output",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Volume Up"
+							},
+							{
+								"run": {
+									"action": "quieter",
+									"data": {
+										"id": "A4-C3-F0-12-34-56:output",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Volume Down"
+							}
+						],
+						"icon": "sf:headphones",
+						"id": "output:A4-C3-F0-12-34-56:output",
+						"keywords": ["Output", "Bluetooth"],
+						"subtitle": "Output · Bluetooth",
+						"title": "AirPods Pro"
+					},
+					{
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "input",
+										"id": "A4-C3-F0-12-34-56:input",
+										"name": "AirPods Pro"
+									}
+								},
+								"title": "Use for Input"
+							}
+						],
+						"icon": "sf:headphones",
+						"id": "input:A4-C3-F0-12-34-56:input",
+						"keywords": ["Input", "Bluetooth"],
+						"subtitle": "Input · Bluetooth",
+						"title": "AirPods Pro"
+					}
+				],
+				"selected": 0
+			}
+		}
+	]
+}

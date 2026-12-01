@@ -84,6 +84,10 @@ objc2-app-kit = { workspace = true, features = [
 	"objc2-core-graphics",
 ] }
 objc2-quick-look-ui = { workspace = true }
+objc2-core-audio = { version = "0.3", default-features = false, features = [
+	"std",
+	"AudioHardware",
+] }
 objc2-event-kit = { version = "0.3", default-features = false, features = [
 	"std",
 	"block2",

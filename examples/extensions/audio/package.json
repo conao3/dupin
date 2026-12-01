@@ -1,0 +1,17 @@
+{
+	"name": "audio",
+	"version": "0.1.0",
+	"private": true,
+	"dupin": {
+		"title": "Audio",
+		"keyword": "audio",
+		"icon": "sf:speaker.wave.2",
+		"main": "main.ts",
+		"capabilities": {
+			"audio": [
+				"read",
+				"control"
+			]
+		}
+	}
+}

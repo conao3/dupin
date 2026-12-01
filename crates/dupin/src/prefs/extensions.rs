@@ -775,7 +775,9 @@ fn glyph(scope: &Scope) -> &'static Icon {
         Scope::Snippets => &icons::QUOTE,
         Scope::Calendar { .. } => &icons::CALENDAR,
         Scope::Contacts { .. } => &icons::CONTACTS,
-        Scope::Windows { .. } | Scope::Context { .. } | Scope::Apps { .. } => &icons::PANEL,
+        Scope::Windows { .. } | Scope::Context { .. } | Scope::Apps { .. } | Scope::Audio { .. } => {
+            &icons::PANEL
+        }
         Scope::Bluetooth { .. } => &icons::BLUETOOTH,
         Scope::Rows { .. } | Scope::Query => &icons::SEARCH,
     }

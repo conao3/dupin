@@ -376,6 +376,28 @@ fn apps_declares_read_and_control_only() {
 }
 
 #[test]
+fn audio_declares_read_and_control_only() {
+    for (declared, expected) in [
+        (
+            json!({ "audio": ["volume"] }),
+            ("invalid-value", "capabilities.audio[0]"),
+        ),
+        (json!({ "audio": [] }), ("empty", "capabilities.audio")),
+        (
+            json!({ "audio": ["control", "control"] }),
+            ("duplicate", "capabilities.audio[1]"),
+        ),
+        (json!({ "audio": "read" }), ("invalid-type", "capabilities.audio")),
+    ] {
+        assert_eq!(
+            problem(declared.clone()),
+            (expected.0, expected.1.into()),
+            "{declared}"
+        );
+    }
+}
+
+#[test]
 fn contacts_declares_read_only() {
     for (declared, expected) in [
         (

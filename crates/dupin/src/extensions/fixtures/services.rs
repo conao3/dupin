@@ -23,7 +23,7 @@ use dupin_extension_bridge::{
     Revision, Scope,
 };
 use dupin_extension_http as http;
-use dupin_host_services::{apps, bluetooth, calendar, contacts, context, exec, windows};
+use dupin_host_services::{Authority, apps, audio, bluetooth, calendar, contacts, context, exec, windows};
 use dupin_js_runtime::Diagnostic;
 use dupin_storage::{Limits, MemoryKey, NewRecord, Store};
 use serde_json::Value;
@@ -83,6 +83,7 @@ struct State {
     windows: Option<windows::Service<windows::Fixture>>,
     context: Option<context::Service<context::Fixture>>,
     apps: Option<apps::Service<apps::Fixture>>,
+    audio: Option<audio::Service<audio::Fixture>>,
     contacts: Option<contacts::Service<contacts::Fixture>>,
     bluetooth: Option<bluetooth::Service<bluetooth::Fixture>>,
     /// The snippets the fixture hands the package, which its `snippets` calls change.
@@ -199,6 +200,7 @@ impl Replier {
         let windows = replies.windows.as_ref().map(window_fixture).transpose()?;
         let context = replies.context.as_ref().map(context_fixture).transpose()?;
         let apps = replies.apps.as_ref().map(apps_fixture).transpose()?;
+        let audio = replies.audio.as_ref().map(audio_fixture).transpose()?;
         let contacts = replies.contacts.as_ref().map(contacts_fixture).transpose()?;
         let bluetooth = replies.bluetooth.as_ref().map(bluetooth_fixture).transpose()?;
         let state = Arc::new(State {
@@ -211,6 +213,7 @@ impl Replier {
             windows,
             context,
             apps,
+            audio,
             contacts,
             bluetooth,
             snippets: Mutex::new(Snippets::seeded(preferences)),
@@ -234,6 +237,7 @@ impl Replier {
             windows: shared(),
             context: shared(),
             apps: shared(),
+            audio: shared(),
             contacts: shared(),
             bluetooth: shared(),
         }
@@ -580,6 +584,32 @@ fn apps_fixture(reply: &fixture::AppsReply) -> Result<apps::Service<apps::Fixtur
     )))
 }
 
+/// A fixture's `replies.audio`: the devices in the service's own shapes, and the steps a
+/// device rounds a volume to, as many do.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct AudioReply {
+    #[serde(default)]
+    outputs: Vec<audio::Device>,
+    #[serde(default)]
+    inputs: Vec<audio::Device>,
+    volume_steps: Option<u32>,
+}
+
+fn audio_fixture(reply: &Value) -> Result<audio::Service<audio::Fixture>, Diagnostic> {
+    let AudioReply {
+        outputs,
+        inputs,
+        volume_steps,
+    } = serde_json::from_value(reply.clone())
+        .map_err(|error| Diagnostic::new("invalid-fixture", error.to_string()).field("replies.audio"))?;
+    let fixture = audio::Fixture::new(audio::Devices { outputs, inputs });
+    Ok(audio::Service::new(match volume_steps {
+        Some(steps) => fixture.with_volume_steps(steps),
+        None => fixture,
+    }))
+}
+
 /// The contacts service a fixture's `replies.contacts` describes, read as the service reads
 /// cards, with macOS allowing access as it does for every fixture.
 fn contacts_fixture(reply: &Value) -> Result<contacts::Service<contacts::Fixture>, Diagnostic> {
@@ -878,6 +908,13 @@ impl Shared {
             .ok_or_else(|| missing("listing or quitting running apps".into()))
     }
 
+    fn audio(&self) -> Result<&audio::Service<audio::Fixture>, Failure> {
+        self.0
+            .audio
+            .as_ref()
+            .ok_or_else(|| missing("listing or changing sound devices".into()))
+    }
+
     fn contacts(&self) -> Result<&contacts::Service<contacts::Fixture>, Failure> {
         self.0
             .contacts
@@ -913,8 +950,8 @@ impl services::Windows for Shared {
         encoded(self.windows()?.focused()?)
     }
 
-    fn set_frame(&self, frame: windows::Frame) -> Result<Value, Failure> {
-        encoded(self.windows()?.set_frame(frame)?)
+    fn set_frame(&self, frame: windows::Frame, authority: Authority<'_>) -> Result<Value, Failure> {
+        encoded(self.windows()?.set_frame(frame, authority)?)
     }
 }
 
@@ -923,12 +960,35 @@ impl services::Apps for Shared {
         encoded(self.apps()?.running())
     }
 
-    fn hide(&self, target: &apps::Target) -> Result<Value, Failure> {
-        encoded(self.apps()?.hide(target))
+    fn hide(&self, target: &apps::Target, authority: Authority<'_>) -> Result<Value, Failure> {
+        encoded(self.apps()?.hide(target, authority)?)
     }
 
-    fn quit(&self, target: &apps::Target, force: bool) -> Result<Value, Failure> {
-        encoded(self.apps()?.quit(target, force))
+    fn quit(&self, target: &apps::Target, force: bool, authority: Authority<'_>) -> Result<Value, Failure> {
+        encoded(self.apps()?.quit(target, force, authority)?)
+    }
+}
+
+impl services::Audio for Shared {
+    fn devices(&self) -> Result<Value, Failure> {
+        services::Audio::devices(self.audio()?)
+    }
+
+    fn set_default(
+        &self,
+        direction: audio::Direction,
+        id: &str,
+        authority: Authority<'_>,
+    ) -> Result<Value, Failure> {
+        services::Audio::set_default(self.audio()?, direction, id, authority)
+    }
+
+    fn set_volume(&self, id: &str, volume: f64, authority: Authority<'_>) -> Result<Value, Failure> {
+        services::Audio::set_volume(self.audio()?, id, volume, authority)
+    }
+
+    fn set_muted(&self, id: &str, muted: bool, authority: Authority<'_>) -> Result<Value, Failure> {
+        services::Audio::set_muted(self.audio()?, id, muted, authority)
     }
 }
 

@@ -67,6 +67,7 @@ let
             "windows"
             "context"
             "apps"
+            "audio"
             "contacts"
             "bluetooth"
           ]

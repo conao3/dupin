@@ -23,6 +23,7 @@ An extension reaches nothing on its own. It declares the host services it wants 
 | [`windows`](#windows)              | `windows:read`, `windows:arrange`              | Reading               | Moving a window           | Accessibility |
 | [`context`](#context)              | `context:frontmost`, `context:document`        | Reading               |                           |               |
 | [`apps`](#apps)                    | `apps:read`, `apps:control`                    | Reading               | Hiding, quitting          |               |
+| [`audio`](#audio)                  | `audio:read`, `audio:control`                  | Reading               | Choosing, volume, mute    |               |
 | [`bluetooth`](#bluetooth)          | `bluetooth:read`, `bluetooth:connect`          | Reading               | Connecting, disconnecting | Bluetooth     |
 | [`clipboard`](#clipboard)          | `clipboard:read`, `:write`, `:watch`, `:paste` | Watching              | Reading, writing, pasting | Yes           |
 | [`rows`, `query`](#rows-and-query) | `rows:<kind>`, `query`                         | Filters               | Kind actions              |               |
@@ -45,6 +46,7 @@ An extension reaches nothing on its own. It declares the host services it wants 
 	"windows": ["read", "arrange"],
 	"context": ["frontmost", "document"],
 	"apps": ["read", "control"],
+	"audio": ["read", "control"],
 	"bluetooth": ["read", "connect"],
 	"rows": { "app": ["title"], "file": ["path"] },
 	"query": ["read"]
@@ -681,6 +683,28 @@ const outcome = await apps.quit({ path: '/Applications/Safari.app' }); // { app,
 Listing may run while you type. Hiding and quitting need an action you chose. `quit` asks the app as the Dock's Quit does, and `forceQuit` stops it as the Force Quit window does; Dupin then waits up to 2 seconds for it to end, and `done` is `false` when it hasn't, as for an app asking whether to save. None needs Automation or any other macOS access. A path may be a link to the bundle, as `/Applications/Safari.app` is.
 
 </details>
+
+## Audio
+
+`"audio": ["read", "control"]` lets an extension list the Mac's sound outputs and inputs and choose the default one, or change an output's volume or mute. Only devices that can be the default are listed, as Sound settings lists them, never hidden ones, and a change reaches only a device the list holds for its direction.
+
+```js
+const { outputs, inputs } = await audio.devices(); // { outputs: [{ id: "BuiltInSpeakerDevice", name: "MacBook Pro Speakers", transport: "built-in", default: true, volume: 0.5, muted: false }, …], inputs: […] }
+const device = await audio.setDefault({ direction: 'output', id: outputs[1].id }); // the device, now the default
+```
+
+<details>
+<summary>What each returns, and what needs an action</summary>
+
+| Access    | Function                                                           | Returns                                                                                        |
+| --------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `read`    | `audio.devices()`                                                  | `{ outputs, inputs }`, each up to 64 `{ id, name, transport, default, volume, muted }`.        |
+| `control` | `audio.setDefault({ direction, id })`                              | The device as it is after the change. `direction` is `output` or `input`.                      |
+| `control` | `audio.setVolume({ id, volume })`, `audio.setMuted({ id, muted })` | The output as it is after the change, since macOS may round a volume. `volume` is from 0 to 1. |
+
+`id` is the device's CoreAudio UID, which stays the same across launches and reconnections. A Bluetooth device's UID contains its hardware address, so `audio:read` hands that address to the extension too, without the Bluetooth access `bluetooth:read` needs. `transport` is `built-in`, `bluetooth`, `usb`, `airplay`, `hdmi`, `displayport`, `thunderbolt`, `firewire`, `pci`, `virtual`, `aggregate`, `continuity` (an iPhone through Continuity) or `other`. `volume` and `muted` are `null` for an input, and for an output without that control, as a display over HDMI often is. `volume` is the one the menu bar's slider sets, which keeps the balance between channels.
+
+Listing may run while you type. Choosing a device and changing a volume or mute need an action you chose. A device the list doesn't hold for that direction fails with `not-found`, as one unplugged since does, a volume outside 0 to 1 with `invalid`, and an output without that control with `unsupported`. Neither scope needs macOS access.
 
 ## Bluetooth
 

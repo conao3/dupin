@@ -4,8 +4,9 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::scope::{
-    AppsAccess, BluetoothAccess, ClipboardAccess, ContactsAccess, ContextAccess, DeclaredPath, FilesAccess,
-    FilesKind, MAX_EXEC_OUTPUT_BYTES, Method, Origin, RowKind, Scope, ScopeKey, ScopeName, WindowsAccess,
+    AppsAccess, AudioAccess, BluetoothAccess, ClipboardAccess, ContactsAccess, ContextAccess, DeclaredPath,
+    FilesAccess, FilesKind, MAX_EXEC_OUTPUT_BYTES, Method, Origin, RowKind, Scope, ScopeKey, ScopeName,
+    WindowsAccess,
 };
 
 const MAX_HTTP: usize = 32;
@@ -56,6 +57,7 @@ impl Capabilities {
                     "windows" => parser.windows(value, &field),
                     "context" => parser.context(value, &field),
                     "apps" => parser.apps(value, &field),
+                    "audio" => parser.audio(value, &field),
                     "contacts" => parser.contacts(value, &field),
                     "bluetooth" => parser.bluetooth(value, &field),
                     "rows" => parser.rows(value, &field),
@@ -66,7 +68,7 @@ impl Capabilities {
                             field,
                             format!("`{name}` isn't a capability"),
                             Some(
-                                "Use http, files, exec, storage, clipboard, dictionary, calculator, snippets, calendar, windows, context, apps, bluetooth, contacts, rows or query.",
+                                "Use http, files, exec, storage, clipboard, dictionary, calculator, snippets, calendar, windows, context, apps, audio, bluetooth, contacts, rows or query.",
                             ),
                         );
                         Vec::new()
@@ -835,6 +837,26 @@ impl Parser {
         .into_iter()
         .flatten()
         .map(|access| Scope::Apps { access })
+        .collect()
+    }
+
+    fn audio(&mut self, value: &Value, field: &str) -> Vec<Scope> {
+        self.set(value, field, |parser, text, field| match text {
+            "read" => Some(AudioAccess::Read),
+            "control" => Some(AudioAccess::Control),
+            _ => {
+                parser.report(
+                    "invalid-value",
+                    field,
+                    format!("`{text}` isn't an audio access"),
+                    Some("Use read or control."),
+                );
+                None
+            }
+        })
+        .into_iter()
+        .flatten()
+        .map(|access| Scope::Audio { access })
         .collect()
     }
 

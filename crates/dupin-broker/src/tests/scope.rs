@@ -48,6 +48,8 @@ fn scope_keys_round_trip_through_their_written_form() {
         "context:document",
         "apps:read",
         "apps:control",
+        "audio:read",
+        "audio:control",
         "contacts:read",
         "bluetooth:read",
         "bluetooth:connect",
@@ -65,6 +67,8 @@ fn scope_keys_round_trip_through_their_written_form() {
         "context:Frontmost",
         "apps",
         "apps:quit",
+        "audio",
+        "audio:volume",
         "contacts",
         "contacts:write",
         "bluetooth",
@@ -256,6 +260,37 @@ fn apps_scopes_need_no_macos_access_and_only_control_needs_an_activation() {
     );
     assert!(!Request::Apps(AppsAccess::Read).needs_activation(&scope(AppsAccess::Read)));
     assert!(Request::Apps(AppsAccess::Control).needs_activation(&scope(AppsAccess::Control)));
+}
+
+#[test]
+fn audio_scopes_need_no_macos_access_and_only_control_needs_an_activation() {
+    let audio = caps(json!({ "audio": ["read", "control"] }));
+    let described: Vec<_> = audio
+        .scopes()
+        .map(|scope| (scope.key().to_string(), scope.to_string(), scope.os_permission()))
+        .collect();
+    assert_eq!(
+        described,
+        [
+            (
+                "audio:read".to_string(),
+                "see your sound devices and their volume".to_string(),
+                None
+            ),
+            (
+                "audio:control".to_string(),
+                "choose your sound output and input, and change the volume".to_string(),
+                None
+            ),
+        ]
+    );
+    let scope = |access| Scope::Audio { access };
+    assert!(
+        !scope(AudioAccess::Read).covers(&scope(AudioAccess::Control)),
+        "seeing the devices never lets a package change one"
+    );
+    assert!(!Request::Audio(AudioAccess::Read).needs_activation(&scope(AudioAccess::Read)));
+    assert!(Request::Audio(AudioAccess::Control).needs_activation(&scope(AudioAccess::Control)));
 }
 
 #[test]

@@ -34,20 +34,26 @@ fn service(focused: Option<Window>) -> Service<Fixture> {
 fn a_frame_on_any_display_moves_the_focused_window() {
     let windows = service(Some(window(Frame::new(10.0, 40.0, 300.0, 200.0))));
     let target = Frame::new(1440.0, 25.0, 960.0, 1055.0);
-    assert_eq!(windows.set_frame(target), Ok(target));
+    assert_eq!(windows.set_frame(target, Authority::granted()), Ok(target));
     assert_eq!(windows.focused().unwrap().unwrap().frame, target);
     let straddling = Frame::new(1300.0, 100.0, 400.0, 300.0);
-    assert_eq!(windows.set_frame(straddling), Ok(straddling));
+    assert_eq!(
+        windows.set_frame(straddling, Authority::granted()),
+        Ok(straddling)
+    );
 }
 
 #[test]
 fn a_frame_off_every_display_or_out_of_bounds_is_refused() {
     let windows = service(Some(window(Frame::new(10.0, 40.0, 300.0, 200.0))));
     let off = Frame::new(-500.0, 0.0, 400.0, 300.0);
-    assert_matches!(windows.set_frame(off), Err(ServiceError::OutOfScope(_)));
+    assert_matches!(
+        windows.set_frame(off, Authority::granted()),
+        Err(ServiceError::OutOfScope(_))
+    );
     let touching = Frame::new(3360.0, 0.0, 100.0, 100.0);
     assert_matches!(
-        windows.set_frame(touching),
+        windows.set_frame(touching, Authority::granted()),
         Err(ServiceError::OutOfScope(_)),
         "sharing only an edge with a display isn't on it"
     );
@@ -60,7 +66,7 @@ fn a_frame_off_every_display_or_out_of_bounds_is_refused() {
         Frame::new(0.0, 0.0, f64::INFINITY, 100.0),
     ] {
         assert_matches!(
-            windows.set_frame(frame),
+            windows.set_frame(frame, Authority::granted()),
             Err(ServiceError::Invalid(_)),
             "{frame:?}"
         );
@@ -82,7 +88,7 @@ fn reading_and_moving_need_accessibility_but_displays_do_not() {
         Err(ServiceError::NeedsPermission(OsPermission::Accessibility))
     );
     assert_eq!(
-        windows.set_frame(Frame::new(0.0, 25.0, 720.0, 875.0)),
+        windows.set_frame(Frame::new(0.0, 25.0, 720.0, 875.0), Authority::granted()),
         Err(ServiceError::NeedsPermission(OsPermission::Accessibility))
     );
     assert!(windows.backend.moves.lock().unwrap().is_empty());
@@ -93,7 +99,7 @@ fn no_focused_window_reads_as_none_and_moving_it_fails() {
     let windows = service(None);
     assert_eq!(windows.focused(), Ok(None));
     assert_matches!(
-        windows.set_frame(Frame::new(0.0, 25.0, 720.0, 875.0)),
+        windows.set_frame(Frame::new(0.0, 25.0, 720.0, 875.0), Authority::granted()),
         Err(ServiceError::Failed(_))
     );
 }

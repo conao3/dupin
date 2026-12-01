@@ -1,0 +1,114 @@
+{
+	"fixture": 1,
+	"description": "On a device whose volume is only off or full, Volume Up from 0% asks for three tenths in turn, each rounded back, and then says the device didn't move rather than announcing a level.",
+	"environment": {
+		"now": "2026-11-26T12:00:00Z",
+		"seed": 1,
+		"locale": "en-GB",
+		"timeZone": "UTC",
+		"theme": "dark",
+		"window": {
+			"width": 680,
+			"scale": 2
+		}
+	},
+	"replies": {
+		"audio": {
+			"outputs": [
+				{
+					"default": true,
+					"id": "AppleUSBAudioEngine:Switch:1",
+					"muted": false,
+					"name": "Line Out",
+					"transport": "usb",
+					"volume": 0
+				}
+			],
+			"volumeSteps": 1
+		}
+	},
+	"steps": [
+		{
+			"query": "line",
+			"expect": {
+				"rows": [
+					{
+						"accessories": [
+							{
+								"tag": "Default"
+							},
+							{
+								"text": "0%"
+							}
+						],
+						"actions": [
+							{
+								"run": {
+									"action": "use",
+									"data": {
+										"direction": "output",
+										"id": "AppleUSBAudioEngine:Switch:1",
+										"name": "Line Out"
+									}
+								},
+								"title": "Use for Output"
+							},
+							{
+								"run": {
+									"action": "mute",
+									"data": {
+										"id": "AppleUSBAudioEngine:Switch:1",
+										"name": "Line Out"
+									}
+								},
+								"title": "Mute"
+							},
+							{
+								"run": {
+									"action": "louder",
+									"data": {
+										"id": "AppleUSBAudioEngine:Switch:1",
+										"name": "Line Out"
+									}
+								},
+								"title": "Volume Up"
+							},
+							{
+								"run": {
+									"action": "quieter",
+									"data": {
+										"id": "AppleUSBAudioEngine:Switch:1",
+										"name": "Line Out"
+									}
+								},
+								"title": "Volume Down"
+							}
+						],
+						"icon": "sf:speaker.wave.2",
+						"id": "output:AppleUSBAudioEngine:Switch:1",
+						"keywords": ["Output", "USB"],
+						"subtitle": "Output · USB",
+						"title": "Line Out"
+					}
+				],
+				"selected": 0
+			}
+		},
+		{
+			"activate": "Volume Up",
+			"expect": {
+				"effect": {
+					"run": {
+						"action": "louder",
+						"data": {
+							"id": "AppleUSBAudioEngine:Switch:1",
+							"name": "Line Out"
+						}
+					}
+				},
+				"invalidated": true,
+				"toasts": ["Line Out didn't move from 0%"]
+			}
+		}
+	]
+}

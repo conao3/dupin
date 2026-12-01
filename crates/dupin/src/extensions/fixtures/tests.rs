@@ -878,6 +878,7 @@ fn every_example_with_fixtures_passes_them() {
     assert_eq!(
         tested,
         [
+            "audio",
             "change-case",
             "notes-js",
             "port",

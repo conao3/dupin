@@ -665,6 +665,12 @@ declare module 'dupin' {
 		 */
 		apps?: ('read' | 'control')[];
 		/**
+		 * `read` lists the sound outputs and inputs, which is the default, and an output's volume
+		 * and mute; `control` chooses the default and sets an output's volume or mute, from an
+		 * action the user chose. Neither needs macOS access.
+		 */
+		audio?: ('read' | 'control')[];
+		/**
 		 * `read` reads each contact's name, organisation, email addresses and phone numbers, which
 		 * needs macOS Contacts access but no action the user chose.
 		 */
@@ -1139,6 +1145,58 @@ declare module 'dupin' {
 		quit(app: AppTarget): Promise<AppOutcome | null>;
 		/** Needs `control`, and an action the user chose. */
 		forceQuit(app: AppTarget): Promise<AppOutcome | null>;
+	};
+
+	/** How a sound device connects to the Mac. */
+	export type AudioTransport =
+		| 'built-in'
+		| 'bluetooth'
+		| 'usb'
+		| 'airplay'
+		| 'hdmi'
+		| 'displayport'
+		| 'thunderbolt'
+		| 'firewire'
+		| 'pci'
+		| 'virtual'
+		| 'aggregate'
+		| 'continuity'
+		| 'other';
+
+	export interface AudioDevice {
+		/** Its CoreAudio UID, which stays the same across launches and reconnections. */
+		readonly id: string;
+		readonly name: string;
+		readonly transport: AudioTransport;
+		/** The default device for its direction: the one macOS plays through, or records from. */
+		readonly default: boolean;
+		/** An output's volume from 0 to 1, or `null` for an input or an output Dupin can't set. */
+		readonly volume: number | null;
+		/** Whether an output is muted, or `null` for an input or an output that can't be muted. */
+		readonly muted: boolean | null;
+	}
+
+	export interface AudioDevices {
+		readonly outputs: AudioDevice[];
+		readonly inputs: AudioDevice[];
+	}
+
+	/**
+	 * `audio` capability: the sound devices that can be the default, never hidden ones, at most
+	 * 64 each way. A change names a device by `id`, reaches only a device `devices()` lists for
+	 * that direction, and fails with `not-found` for any other, `invalid` for a volume outside 0
+	 * to 1 and `unsupported` for an output without that control. Each resolves to the device as
+	 * it is after the change. None needs macOS access.
+	 */
+	export const audio: {
+		/** Needs `read`; may run while the user types. */
+		devices(): Promise<AudioDevices>;
+		/** Makes the device the default output or input. Needs `control`, and an action the user chose. */
+		setDefault(device: { direction: 'output' | 'input'; id: string }): Promise<AudioDevice>;
+		/** Sets an output's volume, from 0 to 1. Needs `control`, and an action the user chose. */
+		setVolume(change: { id: string; volume: number }): Promise<AudioDevice>;
+		/** Mutes or unmutes an output. Needs `control`, and an action the user chose. */
+		setMuted(change: { id: string; muted: boolean }): Promise<AudioDevice>;
 	};
 
 	export interface Contact {

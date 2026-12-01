@@ -370,6 +370,7 @@ The repository's [`examples/extensions`](../../examples/extensions) holds packag
 | [Ports](./ports.md)                         | `port`   | Lists listening ports and what holds each.               |
 | [Repositories](./repo.md)                   | `repo`   | Opens your Git repositories in an editor or terminal.    |
 | [Window Management](./window-management.md) | `window` | Moves and resizes the focused window.                    |
+| [Audio](../../examples/extensions/audio/)   | `audio`  | Chooses the sound output and input, and sets the volume. |
 | Notes                                       | `note`   | Keeps notes in a list, with a form to add and edit them. |
 | Word Count                                  | `wc`     | Counts the words typed after its keyword.                |
 

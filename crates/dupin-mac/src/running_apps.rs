@@ -4,6 +4,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use dupin_host_services::apps::{Apps, RunningApp};
+use dupin_host_services::{Authority, ServiceError};
 use objc2::rc::autoreleasepool;
 use objc2_app_kit::{NSApplicationActivationPolicy, NSRunningApplication, NSWorkspace};
 
@@ -79,18 +80,26 @@ impl Apps for RunningApps {
             .ok()
     }
 
-    fn hide(&self, pid: u32) -> bool {
-        autoreleasepool(|_| regular(pid).is_some_and(|app| app.hide()))
+    fn hide(&self, pid: u32, authority: Authority<'_>) -> Result<bool, ServiceError> {
+        autoreleasepool(|_| {
+            let Some(app) = regular(pid) else {
+                return Ok(false);
+            };
+            authority.check()?;
+            Ok(app.hide())
+        })
     }
 
-    fn quit(&self, pid: u32, force: bool) -> bool {
+    fn quit(&self, pid: u32, force: bool, authority: Authority<'_>) -> Result<bool, ServiceError> {
         autoreleasepool(|_| {
-            regular(pid).is_some_and(|app| {
-                if force {
-                    app.forceTerminate()
-                } else {
-                    app.terminate()
-                }
+            let Some(app) = regular(pid) else {
+                return Ok(false);
+            };
+            authority.check()?;
+            Ok(if force {
+                app.forceTerminate()
+            } else {
+                app.terminate()
             })
         })
     }
