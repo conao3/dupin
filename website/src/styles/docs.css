@@ -432,6 +432,49 @@
 	font-size: 13px;
 }
 
+.docs-content .doc-appearance {
+	margin: 28px 0;
+}
+
+/* Narrower than Settings' page at its smallest, the stage scrolls sideways rather than squeeze it. */
+.docs-content .doc-appearance .stage {
+	overflow-x: auto;
+	border-radius: var(--radius);
+}
+
+/* Rune lays its accessibility mirror over the canvas's positioned parent. */
+.docs-content .doc-appearance .frame {
+	position: relative;
+	min-width: 540px;
+}
+
+.docs-content .doc-appearance img,
+.docs-content .doc-appearance canvas {
+	display: block;
+	width: 100%;
+}
+
+/* Until its first frame the live page is laid out over the screenshot, unseen. */
+.docs-content .doc-appearance:not([data-live]) canvas {
+	position: absolute;
+	top: 0;
+	left: 0;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.docs-content .doc-appearance[data-live] img,
+.docs-content .doc-appearance[data-live] [data-caption='still'],
+.docs-content .doc-appearance:not([data-live]) [data-caption='live'] {
+	display: none;
+}
+
+.docs-content .doc-appearance figcaption {
+	margin-top: 12px;
+	color: var(--fg-dim);
+	font-size: 13px;
+}
+
 .docs-content .doc-choices {
 	margin: 28px 0;
 }

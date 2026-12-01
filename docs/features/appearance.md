@@ -12,10 +12,16 @@ Open **Settings → Appearance** (<kbd>⌘,</kbd> in the panel), or set `[theme]
 - Menus for **Palette**, **Font**, **Font size**, **Width**, **Rows** and **Corners**, and **Reset**.
 - **Backdrop**, the shader behind the panel, and the **Shaders folder** row.
 
+<AppearanceDemo>
+
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="../images/settings/appearance-dark.png" />
 <img alt="Settings → Appearance: a theme preview with light, dark and system appearance, palette, font, width, rows and corners, then the backdrop and shaders folder." src="../images/settings/appearance-light.png" width="760" />
 </picture>
+
+On [dupin.app](https://dupin.app/docs/features/appearance/) this page runs in the browser: the controls work, and picking a backdrop runs its shader in the preview.
+
+</AppearanceDemo>
 
 ## What you can do
 

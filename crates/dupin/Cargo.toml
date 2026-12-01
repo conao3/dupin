@@ -56,6 +56,7 @@ toml_edit = { workspace = true }
 naga = { workspace = true, features = ["msl-out"] }
 dupin-shader = { workspace = true }
 dupin-backdrop = { workspace = true }
+dupin-settings = { workspace = true }
 # Metal's own compiler and pipeline builder, which Rune links, to check a backdrop shader as
 # Rune's backend will draw it.
 objc2 = { workspace = true }

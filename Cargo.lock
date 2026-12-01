@@ -936,6 +936,7 @@ dependencies = [
  "dupin-mac",
  "dupin-panel",
  "dupin-plugin-protocol",
+ "dupin-settings",
  "dupin-shader",
  "dupin-spawn",
  "dupin-storage",
@@ -1151,6 +1152,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "dupin-settings"
+version = "0.0.0"
+dependencies = [
+ "dupin-core",
+ "rune",
+ "rune-kit",
+ "rune-theme-opencode",
+]
+
+[[package]]
 name = "dupin-shader"
 version = "0.0.0"
 dependencies = [
@@ -1217,6 +1228,19 @@ dependencies = [
  "rune",
  "serde",
  "toml",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "dupin-web-appearance"
+version = "0.0.0"
+dependencies = [
+ "dupin-backdrop",
+ "dupin-core",
+ "dupin-settings",
+ "dupin-shader",
+ "rune",
+ "rune-theme-opencode",
  "wasm-bindgen",
 ]
 

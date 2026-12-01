@@ -139,7 +139,7 @@ fn pick_file_limit(s: &mut Prefs, tx: &mut Tx) {
         .map(|n| (n.to_string(), n.to_string()))
         .collect();
     let selected = s.config.file_limit.to_string();
-    choose(tx, FILE_LIMIT, options, &selected, |s, id| {
+    choose(tx, FILE_LIMIT, options, &selected, |s: &mut Prefs, id| {
         if let Ok(n) = id.parse() {
             s.set(|c| c.file_limit = n);
         }
@@ -210,7 +210,7 @@ fn pick_clipboard_retention(s: &mut Prefs, tx: &mut Tx) {
         .map(|retention| (retention.label().to_owned(), retention.label().to_owned()))
         .collect();
     let selected = s.config.clipboard.retention.label();
-    choose(tx, CLIPBOARD_RETENTION, options, selected, |s, id| {
+    choose(tx, CLIPBOARD_RETENTION, options, selected, |s: &mut Prefs, id| {
         if let Some(retention) = Retention::ALL
             .into_iter()
             .find(|retention| retention.label() == id)

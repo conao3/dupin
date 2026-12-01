@@ -1,5 +1,6 @@
 import type { Component } from 'svelte';
 import { render } from 'svelte/server';
+import AppearanceDemo from '../components/docs/AppearanceDemo.svelte';
 import BackdropDemo from '../components/docs/BackdropDemo.svelte';
 import DesignChoices from '../components/docs/DesignChoices.svelte';
 import LatencyFigure from '../components/docs/LatencyFigure.svelte';
@@ -9,6 +10,7 @@ import Pipeline from '../components/docs/Pipeline.svelte';
 import WaysIn from '../components/docs/WaysIn.svelte';
 
 const components: Record<string, Component> = {
+	AppearanceDemo,
 	BackdropDemo,
 	DesignChoices,
 	LatencyFigure,

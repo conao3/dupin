@@ -21,6 +21,7 @@ dupin-spawn = { path = "crates/dupin-spawn" }
 dupin-storage = { path = "crates/dupin-storage" }
 dupin-shader = { path = "crates/dupin-shader" }
 dupin-backdrop = { path = "crates/dupin-backdrop" }
+dupin-settings = { path = "crates/dupin-settings" }
 dupin-sync = { path = "crates/dupin-sync" }
 
 # Rune is pre-release: pin a `dev` rev (`dev` is never rewritten) and patch every crate

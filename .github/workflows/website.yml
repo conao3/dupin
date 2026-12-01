@@ -1,8 +1,8 @@
 name: Website
 
 # dupin.app: built on every pull request that changes it, and deployed with `cf deploy` when the
-# change reaches main. The site renders docs/, the logo and VERSION, and serves the launcher
-# and backdrop demos built from the app's crates, so those count as changes.
+# change reaches main. The site renders docs/, the logo and VERSION, and serves the launcher,
+# backdrop and Appearance demos built from the app's crates, so those count as changes.
 
 on:
   push:
@@ -12,13 +12,15 @@ on:
       - docs/**
       - assets/logo/**
       - VERSION
-      # The launcher and backdrop demos, built from the app's crates and search fixtures.
+      # The launcher, backdrop and Appearance demos, built from the app's crates and search fixtures.
       - crates/dupin-backdrop/**
       - crates/dupin-core/**
       - crates/dupin-panel/**
       - crates/dupin-plugin-protocol/**
+      - crates/dupin-settings/**
       - crates/dupin-shader/**
       - crates/dupin-web/**
+      - crates/dupin-web-appearance/**
       - examples/shaders/**
       - Cargo.toml
       - Cargo.lock
@@ -37,13 +39,15 @@ on:
       - docs/**
       - assets/logo/**
       - VERSION
-      # The launcher and backdrop demos, built from the app's crates and search fixtures.
+      # The launcher, backdrop and Appearance demos, built from the app's crates and search fixtures.
       - crates/dupin-backdrop/**
       - crates/dupin-core/**
       - crates/dupin-panel/**
       - crates/dupin-plugin-protocol/**
+      - crates/dupin-settings/**
       - crates/dupin-shader/**
       - crates/dupin-web/**
+      - crates/dupin-web-appearance/**
       - examples/shaders/**
       - Cargo.toml
       - Cargo.lock
@@ -82,7 +86,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-nix-cache
-      # The backdrop demo is Rust built for wasm with rust-toolchain.toml's toolchain, and the
+      # The demos are Rust built for wasm with rust-toolchain.toml's toolchain, and the
       # wasm-bindgen CLI must match the wasm-bindgen in Cargo.lock.
       - run: >-
           nix profile install --inputs-from .

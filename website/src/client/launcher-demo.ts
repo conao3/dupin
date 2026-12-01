@@ -1,3 +1,5 @@
+import { watchOnScreen } from './on-screen.ts';
+
 // `just web-demo` builds the launcher and its backdrop into public/demo/launcher.
 const demo = '/demo/launcher/app.js';
 
@@ -12,7 +14,7 @@ function focusField(deadline: number, wanted: () => boolean) {
 
 // What Tab can reach, in document order: focusable, not disabled, shown, and not inert (the home
 // page's hidden tabs are).
-function tabStops(): HTMLElement[] {
+export function tabStops(): HTMLElement[] {
 	return [
 		...document.querySelectorAll<HTMLElement>(
 			'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable]',
@@ -108,19 +110,7 @@ export function startLauncherDemo(stage: HTMLElement) {
 				// Rune lays the app out in the canvas, so it is shown before the app mounts.
 				showDemo(stage, true);
 				module.mount(stage.dataset.launcherDemo === 'backdrops');
-				// The shader animates only while the panel can be seen: in view, and not in a tab
-				// the page has made inert.
-				let inView = true;
-				const update = () => module.set_on_screen(inView && !panel.closest('[inert]'));
-				new IntersectionObserver(([entry]) => {
-					inView = entry?.isIntersecting ?? inView;
-					update();
-				}).observe(panel);
-				new MutationObserver(update).observe(document.body, {
-					subtree: true,
-					attributes: true,
-					attributeFilter: ['inert'],
-				});
+				watchOnScreen(panel, module.set_on_screen);
 			},
 		)
 		.catch((error: unknown) => fail(stage, String(error)));

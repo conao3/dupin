@@ -1,0 +1,21 @@
+[package]
+name = "dupin-settings"
+description = "Settings' page frame, its rows and the Appearance page, drawn over a host's state so the app's Settings window and the website's demo are the same views."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+homepage.workspace = true
+license.workspace = true
+
+[dependencies]
+dupin-core = { workspace = true }
+rune = { workspace = true, features = [
+	# The icons are SVG.
+	"svg",
+] }
+rune-kit = { workspace = true }
+rune-theme-opencode = { workspace = true }
+
+[lints]
+workspace = true

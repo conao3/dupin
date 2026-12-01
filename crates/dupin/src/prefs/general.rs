@@ -229,7 +229,7 @@ fn pick_display(s: &mut Prefs, tx: &mut Tx) {
         DISPLAY,
         options,
         display_option(s.config.display).0,
-        |s, id| {
+        |s: &mut Prefs, id| {
             if let Some(value) = CHOICES.into_iter().find(|value| display_option(*value).0 == id) {
                 s.set(|config| config.display = value);
                 s.panel_screen = crate::ui::PanelScreen::current(value);
@@ -271,11 +271,17 @@ fn pick_position(s: &mut Prefs, tx: &mut Tx) {
     let options = POSITIONS
         .map(|p| (position_id(p).to_owned(), position_title(p).to_owned()))
         .to_vec();
-    choose(tx, POSITION, options, position_id(s.config.position), |s, id| {
-        if let Some(position) = POSITIONS.into_iter().find(|p| position_id(*p) == id) {
-            s.set(|c| c.position = position);
-        }
-    });
+    choose(
+        tx,
+        POSITION,
+        options,
+        position_id(s.config.position),
+        |s: &mut Prefs, id| {
+            if let Some(position) = POSITIONS.into_iter().find(|p| position_id(*p) == id) {
+                s.set(|c| c.position = position);
+            }
+        },
+    );
 }
 
 /// The position's name in config.toml.
@@ -354,7 +360,7 @@ fn pick_rows(s: &mut Prefs, tx: &mut Tx) {
         Rows::Auto => "auto".to_owned(),
         Rows::Count(count) => count.to_string(),
     };
-    choose(tx, ROWS, options, &selected, |s, id| {
+    choose(tx, ROWS, options, &selected, |s: &mut Prefs, id| {
         let rows = match id.parse() {
             Ok(count) => Rows::Count(count),
             Err(_) => Rows::Auto,
@@ -405,11 +411,17 @@ fn pick_input_source(s: &mut Prefs, tx: &mut Tx) {
         InputSource::Keep => "keep",
         InputSource::Id(_) => "id",
     };
-    choose(tx, INPUT_SOURCE, options, selected, |s, id| match id {
-        "ascii" => s.set(|c| c.input_source = InputSource::Ascii),
-        "keep" => s.set(|c| c.input_source = InputSource::Keep),
-        _ => {}
-    });
+    choose(
+        tx,
+        INPUT_SOURCE,
+        options,
+        selected,
+        |s: &mut Prefs, id| match id {
+            "ascii" => s.set(|c| c.input_source = InputSource::Ascii),
+            "keep" => s.set(|c| c.input_source = InputSource::Keep),
+            _ => {}
+        },
+    );
 }
 
 fn input_source_title(source: &InputSource) -> String {

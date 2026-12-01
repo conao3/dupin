@@ -38,7 +38,6 @@ mod extensions;
 mod features;
 mod hotkey;
 mod http;
-mod icons;
 mod latency;
 mod list_keys;
 mod log;
@@ -67,6 +66,8 @@ mod view;
 mod wall_clock;
 mod watch_source;
 mod web;
+
+use dupin_settings::icons;
 
 fn main() {
     if std::env::args_os()
