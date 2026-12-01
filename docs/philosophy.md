@@ -19,7 +19,7 @@ It owes its shape to LaunchBar, Quicksilver, Alfred, Spotlight and Raycast, and 
 
 ## Back to basics
 
-<span lang="ja">温故知新</span>: revisit the old to understand the new. Press the hotkey, type a few letters and press <kbd>↩</kbd>; a short [keyword](./features/keywords.md) and <kbd>Space</kbd> reaches anything else, and <kbd>?</kbd> lists every one. That is the whole interface, and it stays that way.
+<span class="japanese-quote" lang="ja">温故知新</span>: revisit the old to understand the new. Press the hotkey, type a few letters and press <kbd>↩</kbd>; a short [keyword](./features/keywords.md) and <kbd>Space</kbd> reaches anything else, and <kbd>?</kbd> lists every one. That is the whole interface, and it stays that way.
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="images/philosophy/basics-dark.webp" />

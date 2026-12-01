@@ -199,6 +199,9 @@ importers:
       oxlint:
         specifier: 1.94.0
         version: 1.94.0
+      playwright:
+        specifier: 1.65.1
+        version: 1.65.1
       svelte:
         specifier: 5.57.3
         version: 5.57.3

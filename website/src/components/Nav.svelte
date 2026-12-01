@@ -47,6 +47,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 12px 24px;
 	}
 
 	.brand {
@@ -61,10 +63,13 @@
 	.nav-links {
 		display: flex;
 		align-items: center;
-		gap: 24px;
+		gap: 12px 24px;
 		font-size: 13px;
 		color: var(--fg-muted);
 		letter-spacing: -0.01em;
+		flex-wrap: wrap;
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 
 	.nav-links a {

@@ -10,5 +10,12 @@
 		"resolveJsonModule": true,
 		"types": ["vite/client", "node", "svelte"]
 	},
-	"include": ["src/**/*.ts", "vite.config.ts", "cloudflare.config.ts", "oxlint.config.ts"]
+	"include": [
+		"src/**/*.ts",
+		"e2e/**/*.ts",
+		"playwright.config.ts",
+		"vite.config.ts",
+		"cloudflare.config.ts",
+		"oxlint.config.ts"
+	]
 }

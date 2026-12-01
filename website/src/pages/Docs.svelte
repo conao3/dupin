@@ -22,7 +22,7 @@
 <div class="docs">
 	<aside class="docs-sidebar" aria-label="Documentation">
 		<div id="docs-search" class="docs-search"></div>
-		<details class="docs-toc">
+		<details class="docs-toc" open>
 			<summary><span class="docs-toc-label">Docs</span><span class="docs-toc-current">{currentTitle}</span></summary>
 			<nav>
 			{#each sections as section (section.title)}
@@ -51,4 +51,3 @@
 	</main>
 </div>
 <Footer />
-

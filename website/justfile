@@ -27,7 +27,12 @@ test: install
     pnpm run test
 
 # Build, lint and test, as the Website workflow does
-check: build lint test
+check: build lint test test-browser
+
+# Exercise the built docs in Chromium, Firefox and WebKit, on screen and on paper
+test-browser: install
+    pnpm exec playwright install --with-deps chromium firefox webkit
+    pnpm run test:browser
 
 # Build and deploy the static site
 deploy: install

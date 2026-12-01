@@ -550,8 +550,16 @@ just website::install # dependencies from the lockfile
 just website::dev     # local server, rendering the real pages
 just website::preview # build, then serve the result with the redirects
 just website::lint    # oxlint, type-aware and type-checked through tsrs
+just website::test-browser # install browsers, then test the built site's layout with Playwright
 just website::deploy  # build and deploy the static site
 ```
+
+`just website::check` also runs the browser tests after building. They exercise every published
+document in Chromium, Firefox and WebKit, including Android and iPhone emulation, and check
+translation DOM changes, narrow layouts, keyboard navigation, JavaScript-disabled navigation,
+print, color schemes and reduced motion. Translation tests change the document language and
+insert nested inline wrappers; they do not depend on an online translation service. Failed
+runs keep screenshots and traces in `target/website-e2e/`.
 
 Building and deploying go through `cf`, with the Cloudflare Vite plugin producing the Build Output. The `Website` workflow builds and lints the site on every pull request that changes what it serves (`website/`, `docs/`, `assets/logo/`, `VERSION`, and the crates, fixtures and toolchain the wasm demos are built from; `.github/workflows/website.yml` lists them), uploads it as that pull request's Preview, and deploys it with `just website::deploy` (the `dupin` Worker on `dupin.app`) when such a change reaches `main`; see [Deployment](#deployment). The site is static assets only, with no Worker code: HTTP reaches HTTPS through the `dupin.app` zone's Always Use HTTPS setting, and `dupin.app/gh` redirects to the repository through `_redirects`, declared in `website/vite.config.ts`.
 

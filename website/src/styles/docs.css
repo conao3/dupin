@@ -9,22 +9,22 @@
 }
 
 .docs-sidebar {
+	min-width: 0;
 	position: sticky;
-	top: 72px;
+	top: calc(var(--docs-header-height, 48px) + 24px);
 	align-self: start;
-	max-height: calc(100vh - 96px);
+	max-height: calc(100vh - var(--docs-header-height, 48px) - 48px);
 	overflow-y: auto;
+	overflow-wrap: anywhere;
 	font-size: 14px;
 }
 
-.docs-toc > summary {
-	display: none;
-}
-
-/* On wide screens the list is always shown, so the closed state must not hide it. */
-.docs-toc::details-content {
-	content-visibility: visible;
-	display: block;
+/* Use native open/closed behavior, including in browsers without ::details-content. A closed
+   list keeps its toggle if scripts are disabled and the viewport grows after it was closed. */
+@media (min-width: 821px) {
+	.docs-toc[open] > summary {
+		display: none;
+	}
 }
 
 .docs-section {
@@ -75,6 +75,8 @@
 .docs-content {
 	line-height: 1.65;
 	color: var(--fg-muted);
+	/* Long translated words, URLs and inline code must not widen the page. */
+	overflow-wrap: anywhere;
 }
 
 .docs-content h1,
@@ -84,7 +86,7 @@
 	color: var(--fg);
 	line-height: 1.25;
 	letter-spacing: -0.01em;
-	scroll-margin-top: 80px;
+	scroll-margin-top: calc(var(--docs-header-height, 48px) + 32px);
 }
 
 .docs-content h1 {
@@ -110,6 +112,22 @@
 	max-width: 100%;
 	height: auto;
 	border-radius: var(--radius);
+}
+
+.docs-content video,
+.docs-content canvas,
+.docs-content svg,
+.docs-content iframe {
+	max-width: 100%;
+}
+
+.docs-content video {
+	height: auto;
+}
+
+.docs-content figure {
+	margin-inline: 0;
+	min-width: 0;
 }
 
 .docs-content code {
@@ -138,6 +156,7 @@
 	border-radius: var(--radius);
 	background: var(--bg-card);
 	border: 1px solid var(--border);
+	overflow-wrap: normal;
 }
 
 .docs-content pre code {
@@ -186,8 +205,9 @@
 	border-radius: var(--radius-sm);
 }
 
-/* Japanese text, set in the self-hosted Shippori Mincho B1 where the browser has its glyphs. */
-.docs-content :lang(ja) {
+/* Only authored display quotes use the subset font. :lang(ja) also matches every descendant
+   when translation changes the document language, compounding an em size at every level. */
+.docs-content .japanese-quote {
 	font-family:
 		'Shippori Mincho B1', 'Hiragino Mincho ProN', 'Yu Mincho', YuMincho, 'Noto Serif CJK JP', serif;
 	font-weight: 700;
@@ -264,10 +284,6 @@
 		white-space: nowrap;
 	}
 
-	.docs-toc:not([open])::details-content {
-		content-visibility: hidden;
-	}
-
 	.docs-toc nav {
 		padding: 0 8px 12px;
 	}
@@ -342,7 +358,7 @@
 }
 
 .docs-content .doc-loop ol {
-	grid-template-columns: repeat(4, 1fr);
+	grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .docs-content .doc-loop li,
@@ -429,6 +445,8 @@
    growing and shrinking as you type moves the page below. */
 .docs-content .doc-launcher-stage {
 	position: relative;
+	/* A definite width prevents min-height and aspect-ratio from imposing a 680px minimum. */
+	width: 100%;
 	max-width: 680px;
 	/* Rune lays the panel out in CSS pixels, so it keeps its height on a narrow page: its tallest,
 	   the field over five rows (crates/dupin-web's ROWS), is room the ratio can't shrink below. */
@@ -456,7 +474,7 @@
 
 .docs-content .doc-handoff .row {
 	display: grid;
-	grid-template-columns: 1fr 48px 1.2fr;
+	grid-template-columns: minmax(0, 1fr) 48px minmax(0, 1.2fr);
 	align-items: center;
 }
 
@@ -468,7 +486,7 @@
 
 .docs-content .doc-ways .row {
 	display: grid;
-	grid-template-columns: 1fr 40px 1.3fr 40px 1fr;
+	grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1.3fr) 40px minmax(0, 1fr);
 	align-items: center;
 }
 
@@ -631,5 +649,65 @@
 		bottom: 0;
 		left: -3px;
 		transform: rotate(135deg);
+	}
+}
+
+@media print {
+	.docs {
+		display: block;
+		max-width: none;
+		padding: 0;
+	}
+
+	.docs-sidebar,
+	.docs-source {
+		display: none;
+	}
+
+	.docs-main {
+		max-width: none;
+	}
+
+	/* Scroll containers clip on paper; wrap their contents instead. */
+	.docs-content pre {
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+
+	.docs-content table {
+		display: table;
+		width: 100%;
+		table-layout: fixed;
+	}
+
+	.docs-content pre,
+	.docs-content table {
+		overflow: visible;
+	}
+
+	.docs-content h1,
+	.docs-content h2,
+	.docs-content h3,
+	.docs-content h4,
+	.docs-content summary {
+		break-after: avoid;
+	}
+
+	.docs-content img,
+	.docs-content tr {
+		break-inside: avoid;
+	}
+
+	.docs-content .doc-pair {
+		grid-template-columns: 1fr;
+	}
+
+	/* A GPU canvas may print blank. The screenshot remains useful without a running demo. */
+	.docs-content [data-demo-panel] {
+		display: none !important;
+	}
+
+	.docs-content [data-demo-fallback] {
+		display: block !important;
 	}
 }
