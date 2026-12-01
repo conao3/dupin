@@ -52,4 +52,4 @@ Try a signed bundle locally with `nu scripts/package-app.nu --channel nightly --
 
 ### Homebrew
 
-`packaging/homebrew/Casks` holds the casks for the `x-ryoppippi/homebrew-tap` repository. `dupin@nightly` always downloads the current nightly. `dupin` names a version and checksum, so bump both in the tap after a release; both casks declare `auto_updates`, so `brew upgrade` leaves installed copies to the app.
+`packaging/homebrew/Casks` holds the casks for the [`dupinapp/homebrew-tap`](https://github.com/dupinapp/homebrew-tap) repository. `dupin@nightly` always downloads the current nightly. `dupin` names a version and checksum, so bump both in the tap after a release; both casks declare `auto_updates`, so `brew upgrade` leaves installed copies to the app.

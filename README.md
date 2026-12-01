@@ -23,7 +23,7 @@
 ## Install
 
 ```sh
-brew install --cask x-ryoppippi/tap/dupin@nightly
+brew install --cask dupinapp/tap/dupin@nightly
 nix profile install github:dupinapp/dupin
 ```
 
