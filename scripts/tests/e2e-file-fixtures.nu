@@ -6,9 +6,10 @@ def main [] {
     let failure = try {
         let bin = $root | path join bin
         mkdir $bin
+        let interpreter = which nu | first | get path
         '#!/usr/bin/env nu
 def --wrapped main [...args: string] { exit ($env.FIXTURE_PGREP_EXIT | into int) }
-' | save ($bin | path join pgrep)
+' | str replace '#!/usr/bin/env nu' $"#!($interpreter)" | save ($bin | path join pgrep)
         ^chmod +x ($bin | path join pgrep)
         with-env {PATH: ($env.PATH | prepend $bin)} {
             with-env {FIXTURE_PGREP_EXIT: '0'} { assert (viewer-running) }

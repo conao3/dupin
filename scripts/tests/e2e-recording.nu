@@ -13,7 +13,10 @@ let failure = try {
     mkdir $bin
     for name in [timeout ffmpeg ffprobe] {
         let destination = $bin | path join $name
-        cp scripts/tests/fixtures/e2e-video.nu $destination
+        let interpreter = which nu | first | get path
+        open --raw scripts/tests/fixtures/e2e-video.nu
+        | str replace '#!/usr/bin/env nu' $"#!($interpreter)"
+        | save $destination
         ^chmod +x $destination
     }
     for kind in [

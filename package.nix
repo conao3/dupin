@@ -9,6 +9,17 @@
   inter,
   cargo-about,
   nushell,
+  stdenv,
+  pkg-config,
+  libxkbcommon,
+  wayland,
+  vulkan-loader,
+  libx11,
+  libxcursor,
+  libxi,
+  libxrandr,
+  libxcb,
+  fontconfig,
 }:
 let
   root = ./.;
@@ -150,12 +161,30 @@ let
     prePatch = ''
       export NIX_RUSTFLAGS="''${NIX_RUSTFLAGS-} --remap-path-prefix=$cargoDepsCopy=/vendor"
     '';
+  }
+  // lib.optionalAttrs stdenv.hostPlatform.isLinux {
+    nativeBuildInputs = [ pkg-config ];
+    buildInputs = [
+      libxkbcommon
+      wayland
+    ];
   };
+  runtimeLibraries = lib.optionals stdenv.hostPlatform.isLinux [
+    libxkbcommon
+    wayland
+    vulkan-loader
+    libx11
+    libxcursor
+    libxi
+    libxrandr
+    libxcb
+    fontconfig
+  ];
   stripMachOBinary = {
     stripAllList = [ "Applications/Dupin.app/Contents/MacOS" ];
     stripAllFlags = [ "--strip-all" ];
   };
-  packagingArgs = stripMachOBinary // {
+  macPackaging = stripMachOBinary // {
     nativeBuildInputs = [
       resvg
       oxipng
@@ -201,11 +230,26 @@ let
       platforms = [ "aarch64-darwin" ];
     };
   };
+  linuxPackaging = {
+    postInstall = ''
+      install -Dm644 ${thirdPartyNotices} "$out/share/doc/dupin/ThirdPartyNotices.txt"
+    '';
+    postFixup = ''
+      patchelf --add-rpath ${lib.makeLibraryPath runtimeLibraries} "$out/bin/dupin"
+    '';
+    meta = macPackaging.meta // {
+      description = "A lightweight resident launcher";
+      platforms = [ "x86_64-linux" ];
+    };
+  };
+  packagingArgs = if stdenv.hostPlatform.isLinux then linuxPackaging else macPackaging;
 in
 rustPlatform.buildRustPackage (
   commonArgs
   // packagingArgs
   // {
+    nativeBuildInputs =
+      (commonArgs.nativeBuildInputs or [ ]) ++ (packagingArgs.nativeBuildInputs or [ ]);
     cargoBuildFlags = [
       "--package"
       "dupin"
@@ -220,6 +264,7 @@ rustPlatform.buildRustPackage (
         bundleSrc
         bundledExtensions
         thirdPartyNotices
+        runtimeLibraries
         ;
     };
   }

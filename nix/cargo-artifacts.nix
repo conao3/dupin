@@ -74,7 +74,7 @@ let
   debugArgs = baseArgs // {
     CARGO_PROFILE = "dev";
     cargoExtraArgs = "--offline --locked --workspace";
-    nativeBuildInputs = [ ];
+    nativeBuildInputs = commonArgs.nativeBuildInputs or [ ];
   };
   latencyArgs = baseArgs // {
     pname = "dupin-latency";
@@ -89,14 +89,17 @@ let
     // {
       pname = "dupin-lint-and-test";
       cargoArtifacts = debugArtifacts;
-      nativeBuildInputs = debugArgs.nativeBuildInputs ++ [
-        pkgs.git
-        rolldown
-      ];
+      nativeBuildInputs =
+        debugArgs.nativeBuildInputs
+        ++ [
+          pkgs.git
+          rolldown
+        ]
+        ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.curl;
       buildPhaseCargoCommand = ''
         cargo clippy --workspace --all-targets --offline --locked --config 'build.warnings="deny"'
       '';
-      checkPhaseCargoCommand = "cargo test --workspace --offline --locked";
+      checkPhaseCargoCommand = "TZ=UTC cargo test --workspace --offline --locked";
       doCheck = true;
       doInstallCargoArtifacts = false;
       installPhaseCommand = "touch $out";

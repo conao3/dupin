@@ -1,9 +1,5 @@
-{ inputs, ... }:
+{ inputs, lib, ... }:
 {
-  flake.packages.x86_64-linux.rust-toolchain = import ./rust-toolchain.nix {
-    rust-bin = inputs.rust-overlay.lib.mkRustBin { } inputs.nixpkgs.legacyPackages.x86_64-linux;
-  };
-
   perSystem =
     {
       config,
@@ -27,7 +23,7 @@
         inherit pkgs rustToolchain;
         inherit (inputs) crane;
         inherit native rolldown;
-        inherit (config.packages) cargo-hawk;
+        cargo-hawk = config.packages.cargo-hawk or null;
       };
       blacksmith = pkgs.callPackage ./blacksmith.nix { };
       dmg-background =
@@ -51,16 +47,17 @@
       packages = {
         inherit
           dupin
-          dmg-background
-          blacksmith
           changelogithub
           rolldown
           ;
         rust-toolchain = rustToolchain;
+        default = dupin;
+      }
+      // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+        inherit dmg-background blacksmith;
         dupin-latency = dupin.latencyBinary;
         dupin-search-quality = dupin.searchQualityBinary;
         dupin-release = dupin.release;
-        default = dupin;
       };
     };
 }

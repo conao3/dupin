@@ -22,12 +22,13 @@ def main [] {
 
         let bin = $root | path join bin
         mkdir $bin
+        let interpreter = which nu | first | get path
         '#!/usr/bin/env nu
 def --wrapped main [...args: string] {
     if $env.FIXTURE_PS_MODE == gone { exit 1 }
     if "command=" in $args { print "/foreign/process" } else if "pgid=" in $args { print "999999" } else { print $env.FIXTURE_PS_MODE }
 }
-' | save ($bin | path join ps)
+' | str replace '#!/usr/bin/env nu' $"#!($interpreter)" | save ($bin | path join ps)
         ^chmod +x ($bin | path join ps)
         {parent: 999999, child: 999998} | to json | save ($output | path join processes.json)
         with-env {PATH: ($env.PATH | prepend $bin)} {

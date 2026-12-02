@@ -1,6 +1,6 @@
 # Development
 
-Dupin targets Apple silicon macOS only. It builds with Nix, with the Rust toolchain `rust-toolchain.toml` names, from [rust-overlay](https://github.com/oxalica/rust-overlay).
+Dupin targets Apple silicon macOS and x86_64 Linux under X11. It builds with Nix, with the Rust toolchain `rust-toolchain.toml` names, from [rust-overlay](https://github.com/oxalica/rust-overlay).
 
 ## Build and run
 
@@ -37,6 +37,20 @@ cargo run -p dupin-mac --example search -- in invoice # a provider from the term
 Dev builds keep full debug info for the workspace's own crates only; dependencies carry line tables, so backtraces still name their files and lines. To profile, build with `cargo build -p dupin --profile profiling`: the release build's code, with full debug info and its symbols kept, in `target/profiling/dupin`.
 
 For rebuild times and the sccache decision, see [Build caching](#build-caching).
+
+### Linux under X11
+
+```sh
+nix build .#dupin
+./result/bin/dupin
+nix develop --command cargo build --locked
+```
+
+Press <kbd>Super</kbd> + <kbd>Space</kbd> to toggle the launcher, type an app name and press <kbd>↩</kbd> to open it. <kbd>Escape</kbd> or moving focus to another window hides the panel. The Settings shortcut is <kbd>Ctrl</kbd> + <kbd>,</kbd>.
+
+Apps come from the XDG data directories' `applications` folders. File and URL hand-off uses `xdg-open`. The settings file lives at `$XDG_CONFIG_HOME/dupin/config.toml`, usage data at `$XDG_DATA_HOME/dupin/storage`, and logs at `$XDG_STATE_HOME/dupin/dupin.log`. Dupin uses a private local key file to encrypt usage data. The defaults for these XDG directories are `~/.config`, `~/.local/share` and `~/.local/state`.
+
+Linux supports app launching, usage history, folder browsing and Settings. Extension execution requires a sandbox. Spotlight, Quick Look, macOS integrations and self-updates require macOS.
 
 ## What CI runs
 
@@ -229,7 +243,7 @@ RUSTC_WRAPPER="$PWD/target/sccache/bin/sccache" cargo build
 
 Entering the development shell installs Git hooks (`nix/git-hooks.nix`, run by prek): treefmt and `gitleaks protect` on each commit, the [commit subject check](#commits-and-pull-requests) on each commit message, and `treefmt --fail-on-change` and `gitleaks detect` on each push. The hooks and their config live in the repository's common Git directory, so one shell entry from any worktree covers every worktree of the clone, including those created later with `git worktree add`. Never skip them with `PREK_ALLOW_NO_CONFIG` or `--no-verify`; if a commit reports a missing config, enter the development shell once.
 
-On every pull request, the `autofix.ci` workflow runs `nix fmt` after the [Rune step](#rune-updates), and autofix.ci commits both fixes in one commit, so unformatted files come back formatted instead of failing CI. The flake targets only aarch64-darwin, but it exports the same treefmt configuration as `formatter.x86_64-linux`, so the workflow runs on a cheap Linux runner. The `treefmt` check in CI still fails where autofix.ci can't commit, such as a pull request from a fork that hasn't installed the app, and on what the formatters report but can't fix, such as a typo, a [comment](#comments), an actionlint error or a zizmor finding. The workflow also runs on every push to `main`, without formatting or committing anything, because Blacksmith saves the job's Nix store only from `main`; without it, every pull request would download the formatter, Nushell and cargo again.
+On every pull request, the `autofix.ci` workflow runs `nix fmt` after the [Rune step](#rune-updates), and autofix.ci commits both fixes in one commit, so unformatted files come back formatted instead of failing CI. The workflow uses the flake’s Linux formatter. The `treefmt` check in CI still fails where autofix.ci can't commit, such as a pull request from a fork that hasn't installed the app, and on what the formatters report but can't fix, such as a typo, a [comment](#comments), an actionlint error or a zizmor finding. The workflow also runs on every push to `main`, without formatting or committing anything, because Blacksmith saves the job's Nix store only from `main`; without it, every pull request would download the formatter, Nushell and cargo again.
 
 ## Comments
 

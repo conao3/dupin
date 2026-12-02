@@ -1,4 +1,5 @@
 {
+  lib,
   pkgs,
   rustToolchain,
   crane,
@@ -25,12 +26,16 @@ let
         };
       };
     }).passthru;
-  dependencyOutputs = dupin: {
-    release = dupin.releaseArtifacts.outPath;
-    debug = dupin.debugArtifacts.outPath;
-    hawk = dupin.hawkArtifacts.outPath;
-    latency = dupin.latencyBinary.cargoArtifacts.outPath;
-  };
+  dependencyOutputs =
+    dupin:
+    {
+      release = dupin.releaseArtifacts.outPath;
+      debug = dupin.debugArtifacts.outPath;
+    }
+    // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+      hawk = dupin.hawkArtifacts.outPath;
+      latency = dupin.latencyBinary.cargoArtifacts.outPath;
+    };
   current = dependencyOutputs (artifacts native.passthru.commonArgs.version);
   bumped = dependencyOutputs (artifacts "999.0.0");
 in

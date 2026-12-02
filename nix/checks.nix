@@ -44,36 +44,19 @@ in
               nu scripts/tests/size.nu
               nu scripts/tests/update-rune.nu
             '';
-        inherit (dupin) hawk;
         lint-and-test = dupin.lintAndTest;
         dependency-cache-keys = import ./tests/dependency-cache-keys.nix {
-          inherit pkgs rustToolchain;
+          inherit lib pkgs rustToolchain;
           inherit (inputs) crane;
           native = dupin.baseline;
-          inherit (config.packages) cargo-hawk rolldown;
+          inherit (config.packages) rolldown;
+          cargo-hawk = config.packages.cargo-hawk or null;
         };
         home-manager-module = import ./tests/home-manager-module.nix {
           inherit lib pkgs;
           module = self.homeManagerModules.default;
           inherit (dupin) bundledExtensions;
         };
-        bundled-extension-scopes =
-          pkgs.runCommand "dupin-bundled-extension-scopes"
-            {
-              nativeBuildInputs = [ pkgs.jq ];
-              expected = builtins.toJSON dupin.bundledExtensions;
-              passAsFile = [ "expected" ];
-            }
-            ''
-              export HOME=$TMPDIR
-              for package in ${dupin}/Applications/Dupin.app/Contents/Resources/extensions/*/; do
-                ${lib.getExe' dupin "dupin"} ext revision "$package" --json \
-                  | jq -c '{(.package): .scopes}'
-              done | jq -s --sort-keys 'add | map_values(sort)' > actual.json
-              jq --sort-keys 'map_values(sort)' "$expectedPath" > expected.json
-              diff expected.json actual.json
-              touch $out
-            '';
         treefmt-typos-report-only =
           pkgs.runCommand "dupin-treefmt-typos-report-only"
             { nativeBuildInputs = [ config.treefmt.build.wrapper ]; }
@@ -136,6 +119,26 @@ in
             error make {msg: ($errors | select file message | to text)}
           }
         '';
+      }
+      // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+        inherit (dupin) hawk;
+        bundled-extension-scopes =
+          pkgs.runCommand "dupin-bundled-extension-scopes"
+            {
+              nativeBuildInputs = [ pkgs.jq ];
+              expected = builtins.toJSON dupin.bundledExtensions;
+              passAsFile = [ "expected" ];
+            }
+            ''
+              export HOME=$TMPDIR
+              for package in ${dupin}/Applications/Dupin.app/Contents/Resources/extensions/*/; do
+                ${lib.getExe' dupin "dupin"} ext revision "$package" --json \
+                  | jq -c '{(.package): .scopes}'
+              done | jq -s --sort-keys 'add | map_values(sort)' > actual.json
+              jq --sort-keys 'map_values(sort)' "$expectedPath" > expected.json
+              diff expected.json actual.json
+              touch $out
+            '';
       };
     };
 }

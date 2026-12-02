@@ -1,3 +1,4 @@
+{ lib, ... }:
 {
   perSystem =
     {
@@ -47,8 +48,10 @@
             nushell
             nodejs
             config.packages.pnpm
-            config.packages.blacksmith
             just
+          ]
+          ++ lib.optionals stdenv.hostPlatform.isDarwin [
+            config.packages.blacksmith
             config.packages.cargo-hawk
           ]
           ++ extensionAuthoring
@@ -57,7 +60,11 @@
           ++ webDemoLinkers
           ++ config.pre-commit.settings.enabledPackages;
         DUPIN_CAPTION_FONT = "${pkgs.inter}/share/fonts/truetype/InterVariable.ttf";
-        shellHook = config.gitHooks.shellHook;
+        shellHook =
+          config.gitHooks.shellHook
+          + lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+            export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS="''${CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS-} -C link-arg=-Wl,-rpath,${lib.makeLibraryPath config.packages.dupin.baseline.runtimeLibraries}"
+          '';
       };
     };
 }

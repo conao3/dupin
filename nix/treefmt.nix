@@ -124,6 +124,4 @@ let
 in
 {
   perSystem.treefmt = treefmt;
-
-  flake.formatter.x86_64-linux = inputs.treefmt-nix.lib.mkWrapper inputs.nixpkgs.legacyPackages.x86_64-linux treefmt;
 }

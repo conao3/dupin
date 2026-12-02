@@ -10,7 +10,10 @@ let failure = try {
     let bin = $root | path join bin
     mkdir $bin
     let gh = $bin | path join gh
-    cp scripts/tests/fixtures/e2e-gh.nu $gh
+    let interpreter = which nu | first | get path
+    open --raw scripts/tests/fixtures/e2e-gh.nu
+    | str replace '#!/usr/bin/env -S nu --no-config-file' $"#!($interpreter) --no-config-file"
+    | save $gh
     ^chmod +x $gh
     let fixtures = $root | path join fixtures
     mkdir $fixtures
