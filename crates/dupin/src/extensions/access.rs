@@ -9,7 +9,8 @@ use dupin_extension_bridge::{
 };
 use dupin_extension_http::{HttpConfig, HttpService, Limits};
 use dupin_host_services::{
-    Authority, apps, audio, bluetooth, calendar, clipboard, contacts, context, dictionary, exec, windows,
+    Authority, apps, audio, bluetooth, calendar, clipboard, contacts, context, dictionary, exec, reminders,
+    windows,
 };
 use dupin_mac::privacy::Prompts;
 use serde_json::Value;
@@ -143,6 +144,12 @@ pub fn open(platform: Platform) -> Bridge {
                 false => dupin_mac::EventStore::new(platform.prompts.clone()),
             },
         ))),
+        reminders: match crate::recording::active() {
+            true => Box::new(services::Unavailable("a recording reads no reminders")),
+            false => Box::new(Reminders(reminders::Service::new(dupin_mac::ReminderStore::new(
+                platform.prompts.clone(),
+            )))),
+        },
         windows: Box::new(Windows(windows::Service::new(
             dupin_mac::window_management::Windows(platform.front.clone()),
         ))),
@@ -342,6 +349,25 @@ impl services::Calendar for Calendars {
         let bounds = calendar::Bounds::of(scope)
             .ok_or_else(|| Failure::new("failed", "the permit isn't for calendars"))?;
         encoded(self.0.events(&query, bounds).map_err(Failure::from)?)
+    }
+}
+
+struct Reminders(reminders::Service<dupin_mac::ReminderStore>);
+
+impl services::Reminders for Reminders {
+    fn list(
+        &self,
+        query: Option<&str>,
+        completed_days: u32,
+        limit: usize,
+        stop: &dyn Fn() -> bool,
+    ) -> Result<Value, Failure> {
+        let query = reminders::Query::new(query, completed_days, Some(limit)).map_err(Failure::from)?;
+        encoded(self.0.list(&query, stop).map_err(Failure::from)?)
+    }
+
+    fn complete(&self, id: &str, authority: Authority<'_>) -> Result<bool, Failure> {
+        self.0.complete(id, authority).map_err(Failure::from)
     }
 }
 

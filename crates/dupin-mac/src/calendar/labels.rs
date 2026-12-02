@@ -18,7 +18,7 @@ pub(super) struct Writers {
 impl Writers {
     pub(super) fn new(now: &NSDate, calendar: &NSCalendar, zone: &NSTimeZone, key: String) -> Self {
         Self {
-            days: Days::new(now, calendar),
+            days: Days::new(now, calendar, None),
             times: Times::new(now, calendar, zone),
             links: Links::new(zone),
             key,
@@ -53,7 +53,7 @@ pub(super) fn describe(events: &mut [service::Event], days: &Days, times: &Times
     }
 }
 
-pub(super) struct Days {
+pub(crate) struct Days {
     calendar: Retained<NSCalendar>,
     year: isize,
     same_year: Retained<NSDateFormatter>,
@@ -61,11 +61,14 @@ pub(super) struct Days {
 }
 
 impl Days {
-    pub(super) fn new(now: &NSDate, calendar: &NSCalendar) -> Self {
+    pub(crate) fn new(now: &NSDate, calendar: &NSCalendar, locale: Option<&NSLocale>) -> Self {
         let zone = calendar.timeZone();
         let formatter = |template: &str| {
             let formatter = NSDateFormatter::new();
             formatter.setTimeZone(Some(&zone));
+            if let Some(locale) = locale {
+                formatter.setLocale(Some(locale));
+            }
             formatter.setLocalizedDateFormatFromTemplate(&NSString::from_str(template));
             formatter
         };
@@ -77,11 +80,11 @@ impl Days {
         }
     }
 
-    fn at(&mut self, now: &NSDate) {
+    pub(crate) fn at(&mut self, now: &NSDate) {
         self.year = self.calendar.component_fromDate(NSCalendarUnit::Year, now);
     }
 
-    fn date(&self, date: &NSDate) -> String {
+    pub(crate) fn date(&self, date: &NSDate) -> String {
         if self.calendar.component_fromDate(NSCalendarUnit::Year, date) == self.year {
             self.same_year.stringFromDate(date).to_string()
         } else {

@@ -3,7 +3,7 @@ use std::sync::{Arc, RwLock};
 
 use dupin_core::{CommandId, CommandSpec, Config, Provider, QueryEligibility};
 use dupin_extension_bridge::OsPermission;
-use dupin_host_services::{bluetooth, calendar, clipboard, contacts};
+use dupin_host_services::{bluetooth, calendar, clipboard, contacts, reminders};
 use dupin_mac::privacy::Permission;
 
 use super::apps::APPS;
@@ -17,6 +17,12 @@ pub(super) const FEATURE: Feature = Feature {
         PermissionUse {
             capability: Capability::Permission(Permission::of(calendar::PERMISSION)),
             label: "extensions that read calendars",
+            enabled: |config| config.extensions,
+            request_on_enable: false,
+        },
+        PermissionUse {
+            capability: Capability::Permission(Permission::of(reminders::PERMISSION)),
+            label: "extensions that read or complete reminders",
             enabled: |config| config.extensions,
             request_on_enable: false,
         },

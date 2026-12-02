@@ -77,6 +77,7 @@ impl Authority<'static> {
 pub fn permission_id(permission: OsPermission) -> &'static str {
     match permission {
         OsPermission::Calendars => "calendars",
+        OsPermission::Reminders => "reminders",
         OsPermission::Pasteboard => "pasteboard",
         OsPermission::Accessibility => "accessibility",
         OsPermission::Contacts => "contacts",

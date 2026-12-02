@@ -117,6 +117,7 @@ fn world_with(
         audio: Box::new(audio.clone()),
         contacts: Box::new(fixture::Contacts::default()),
         bluetooth: Box::new(bluetooth.clone()),
+        reminders: Box::new(Arc::new(fixture::Reminders::new(REMINDERS_NOW))),
     };
     let grants = MemoryLocal::default();
     let bridge = Bridge::new(
@@ -243,7 +244,7 @@ const ASKED: HostRequest = HostRequest { run: 0, call: 1 };
 
 fn guest(body: &str) -> String {
     format!(
-        "import {{ http, files, exec, storage, clipboard, dictionary, calculator, snippets, calendar, windows, context, apps, audio, bluetooth, contacts }} from 'dupin';\n{REPORT}\n{body}"
+        "import {{ http, files, exec, storage, clipboard, dictionary, calculator, snippets, calendar, windows, context, apps, audio, bluetooth, contacts, reminders }} from 'dupin';\n{REPORT}\n{body}"
     )
 }
 
@@ -2125,6 +2126,109 @@ fn a_connect_queued_behind_another_is_denied_once_revoked_and_changes_nothing() 
         devices[0]["connected"], attempts[0],
         "the headphones are connected only when their request went first"
     );
+}
+
+const REMINDERS_NOW: i64 = 43_200_000;
+
+#[test]
+fn a_search_reads_reminders_within_the_declared_days_but_only_a_chosen_action_completes_one() {
+    dupin_extension_host::skip_inside_a_sandbox!();
+    let world = world(
+        serde_json::json!({ "reminders": { "access": ["read", "complete"], "completedDays": 1 } }),
+        &guest(
+            "const titles = async (options) => (await reminders.list(options)).map((each) => each.title).join(',');
+             export async function search() {
+               const first = async () => (await reminders.list({}))[0];
+               return [{ title: [
+                 await report(() => titles({})),
+                 await report(() => titles({ completedDays: 1 })),
+                 await report(() => titles({ completedDays: 2 })),
+                 await report(() => titles({ query: 'BINS', limit: 1 })),
+                 await report(async () => { const { due, completed, link } = await first(); return [due.at, completed, link]; }),
+                 await report(() => reminders.complete('milk')),
+               ].join(' ') }];
+             }
+             export const actions = {
+               async complete(data) {
+                 const done = await report(() => reminders.complete(data.id));
+                 return { type: 'toast', text: `${done} ${await report(() => titles({}))}` };
+               },
+             };",
+        ),
+    );
+    world.enable();
+    world.grant("reminders:read");
+    world.grant("reminders:complete");
+    assert!(
+        world.first("").starts_with("needs-consent"),
+        "macOS hasn't let Dupin read reminders yet"
+    );
+    assert_eq!(
+        world.bridge.pending(None)[0].reason,
+        ConsentReason::OsAccess(OsPermission::Reminders)
+    );
+    world
+        .bridge
+        .set_os_access(OsPermission::Reminders, OsAccess::Allowed);
+    assert_eq!(
+        world.first(""),
+        [
+            r#"ok "Buy milk,Put the bins out""#,
+            r#"ok "Buy milk,Put the bins out,Water the plants""#,
+            "out-of-scope",
+            r#"ok "Put the bins out""#,
+            r#"ok ["1970-01-01T12:00:00.000Z",null,"x-apple-reminderkit://REMCDReminder/milk"]"#,
+            "needs-activation",
+        ]
+        .join(" "),
+        "completed ones only within the declared day, and nothing completes while the user types"
+    );
+    let toast = |data: serde_json::Value| match world.act("complete", data).unwrap().effect {
+        Some(ActionEffect::Toast { text }) => text,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(
+        toast(serde_json::json!({ "id": "milk" })),
+        r#"ok true ok "Put the bins out""#
+    );
+    assert_eq!(
+        toast(serde_json::json!({ "id": "missing" })),
+        r#"ok false ok "Put the bins out""#
+    );
+    assert!(toast(serde_json::json!({ "id": "" })).starts_with("invalid"));
+    world
+        .bridge
+        .set_os_access(OsPermission::Reminders, OsAccess::Denied);
+    assert!(toast(serde_json::json!({ "id": "bins" })).starts_with("os-denied"));
+}
+
+#[test]
+fn a_call_opens_only_the_reminder_links_its_own_reads_returned() {
+    dupin_extension_host::skip_inside_a_sandbox!();
+    let world = world(
+        serde_json::json!({ "reminders": { "access": ["read"] } }),
+        &guest("export const search = () => [];"),
+    );
+    world.enable();
+    world.grant("reminders:read");
+    world
+        .bridge
+        .set_os_access(OsPermission::Reminders, OsAccess::Allowed);
+    let link = "x-apple-reminderkit://REMCDReminder/milk";
+    let call = world.bridge.call(&world.id, Trigger::Query);
+    assert!(!call.services.opens(link));
+    let read: serde_json::Value = serde_json::from_slice(&call.services.call(
+        ASKED,
+        "reminders.list",
+        b"{}",
+        Instant::now() + Duration::from_secs(1),
+        &Default::default(),
+    ))
+    .unwrap();
+    assert_eq!(read["ok"]["reminders"][0]["link"], link);
+    assert!(call.services.opens(link));
+    assert!(!call.services.opens("x-apple-reminderkit://REMCDReminder/plants"));
+    assert!(!world.bridge.call(&world.id, Trigger::Query).services.opens(link));
 }
 
 fn world_with_document() -> World {

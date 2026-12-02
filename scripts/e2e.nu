@@ -12,6 +12,7 @@ use e2e/scripts.nu scripts-stage
 use e2e/extension-images.nu extension-images-stage
 use e2e/extension-hide.nu extension-hide-stage
 use e2e/audio.nu audio-stage
+use e2e/reminders.nu reminders-stage
 use e2e/cli.nu cli-stage
 use e2e/calendar.nu calendar-stage
 
@@ -29,6 +30,7 @@ def "main run" [app: path, --out: path = 'target/e2e', --record] {
         extension-images-stage $out
         extension-hide-stage $out
         audio-stage $out
+        reminders-stage $out
         with-env {XDG_RUNTIME_DIR: $cli.runtime, XDG_DATA_HOME: $cli.data} { cli-stage $out $cli.binary }
     }
     let calendar = $out | path join calendar
@@ -41,7 +43,7 @@ def "main run" [app: path, --out: path = 'target/e2e', --record] {
         let name = if ($name | str starts-with calendar-) { $name } else { $'calendar-($name)' }
         cp $file ($out | path join $name)
     }
-    print 'e2e: Quick Look, Calculator, Settings and list keys, Bluetooth, Open with…, confirmed Trash, CLI picker, Snapshot controls, Script Commands, the Audio example and joining a calendar meeting passed'
+    print 'e2e: Quick Look, Calculator, Settings and list keys, Bluetooth, Open with…, confirmed Trash, Reminders consent, CLI picker, Snapshot controls, Script Commands, the Audio example and joining a calendar meeting passed'
 }
 
 def main [] {

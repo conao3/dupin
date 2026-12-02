@@ -1442,7 +1442,7 @@ fn issued<'a>(
         )
         .file(package.entry())
         .hint(
-            "Open the `link` of an event `calendar.events` returned, or a link of a contact `contacts.list` or `contacts.get` returned, while answering this query.",
+            "Open the `link` of an event `calendar.events` or a reminder `reminders.list` returned, or a link of a contact `contacts.list` or `contacts.get` returned, while answering this query.",
         ),
     ))
 }

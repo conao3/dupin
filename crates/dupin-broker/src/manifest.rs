@@ -5,8 +5,8 @@ use serde_json::{Map, Value};
 
 use crate::scope::{
     AppsAccess, AudioAccess, BluetoothAccess, ClipboardAccess, ContactsAccess, ContextAccess, DeclaredPath,
-    FilesAccess, FilesKind, MAX_EXEC_OUTPUT_BYTES, Method, Origin, RowKind, Scope, ScopeKey, ScopeName,
-    WindowsAccess,
+    FilesAccess, FilesKind, MAX_EXEC_OUTPUT_BYTES, Method, Origin, RemindersAccess, RowKind, Scope, ScopeKey,
+    ScopeName, WindowsAccess,
 };
 
 const MAX_HTTP: usize = 32;
@@ -16,6 +16,7 @@ const MAX_ARG_BYTES: usize = 1024;
 const MAX_QUOTA_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_RETENTION_DAYS: u64 = 3650;
 const MAX_CALENDAR_DAYS: u64 = 366;
+const MAX_COMPLETED_REMINDER_DAYS: u64 = 366;
 const SCRIPT_PREFIX: &str = "@script:";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -53,6 +54,7 @@ impl Capabilities {
                     "audio" => parser.audio(value, &field),
                     "contacts" => parser.contacts(value, &field),
                     "bluetooth" => parser.bluetooth(value, &field),
+                    "reminders" => parser.reminders(value, &field),
                     "rows" => parser.rows(value, &field),
                     "query" => parser.query(value, &field),
                     _ => {
@@ -61,7 +63,7 @@ impl Capabilities {
                             field,
                             format!("`{name}` isn't a capability"),
                             Some(
-                                "Use http, files, exec, storage, clipboard, dictionary, calculator, snippets, calendar, windows, context, apps, audio, bluetooth, contacts, rows or query.",
+                                "Use http, files, exec, storage, clipboard, dictionary, calculator, snippets, calendar, windows, context, apps, audio, bluetooth, contacts, reminders, rows or query.",
                             ),
                         );
                         Vec::new()
@@ -883,6 +885,60 @@ impl Parser {
         .flatten()
         .map(|access| Scope::Bluetooth { access })
         .collect()
+    }
+
+    fn reminders(&mut self, value: &Value, field: &str) -> Vec<Scope> {
+        let Some(object) = self.fields(value, field, &["access", "completedDays"], &["access"]) else {
+            return Vec::new();
+        };
+        let access = object.get("access").and_then(|access| {
+            self.set(
+                access,
+                &format!("{field}.access"),
+                |parser, text, field| match text {
+                    "read" => Some(RemindersAccess::Read),
+                    "complete" => Some(RemindersAccess::Complete),
+                    _ => {
+                        parser.report(
+                            "invalid-value",
+                            field,
+                            format!("`{text}` isn't a reminders access"),
+                            Some("Use read or complete."),
+                        );
+                        None
+                    }
+                },
+            )
+        });
+        let completed_days = match object.get("completedDays") {
+            None => Some(0),
+            Some(days) => self
+                .integer(
+                    days,
+                    &format!("{field}.completedDays"),
+                    0..=MAX_COMPLETED_REMINDER_DAYS,
+                )
+                .map(|days| days as u32),
+        };
+        let (Some(access), Some(completed_days)) = (access, completed_days) else {
+            return Vec::new();
+        };
+        if completed_days > 0 && !access.contains(&RemindersAccess::Read) {
+            self.report(
+                "invalid-value",
+                format!("{field}.completedDays"),
+                "`completedDays` bounds `read`, which isn't declared",
+                Some("Declare read, or remove completedDays."),
+            );
+            return Vec::new();
+        }
+        access
+            .into_iter()
+            .map(|access| match access {
+                RemindersAccess::Read => Scope::Reminders { completed_days },
+                RemindersAccess::Complete => Scope::RemindersComplete,
+            })
+            .collect()
     }
 
     fn context(&mut self, value: &Value, field: &str) -> Vec<Scope> {

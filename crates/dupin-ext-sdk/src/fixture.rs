@@ -205,6 +205,8 @@ pub struct Replies {
     pub contacts: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bluetooth: Option<BluetoothReply>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reminders: Option<Vec<Value>>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub consent: BTreeMap<String, Consent>,
 }

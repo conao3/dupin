@@ -9,10 +9,11 @@ use super::extensions::ExtensionUse;
 use crate::features::{Capability, PermissionUse, permission_uses};
 use crate::icons;
 
-const ROW_ORDER: [Permission; 5] = [
+const ROW_ORDER: [Permission; 6] = [
     Permission::Accessibility,
     Permission::Bluetooth,
     Permission::Calendars,
+    Permission::Reminders,
     Permission::Contacts,
     Permission::Pasteboard,
 ];
@@ -53,6 +54,7 @@ fn glyph(permission: Permission) -> &'static Icon {
         Permission::Bluetooth => &icons::BLUETOOTH,
         Permission::Calendars => &icons::CALENDAR,
         Permission::Contacts => &icons::CONTACTS,
+        Permission::Reminders => &icons::CHECKLIST,
         Permission::Pasteboard => &icons::CLIPBOARD,
     }
 }
@@ -88,7 +90,9 @@ fn request_access(prompts: &Prompts, capability: Capability) {
         return;
     }
     match capability {
-        Capability::Permission(permission @ (Permission::Calendars | Permission::Contacts)) => {
+        Capability::Permission(
+            permission @ (Permission::Calendars | Permission::Reminders | Permission::Contacts),
+        ) => {
             prompts.request(permission);
         }
         Capability::Permission(permission @ Permission::Accessibility) => {
@@ -182,6 +186,9 @@ fn entry_row(s: &Prefs, k: &Kit, index: usize, permission: Permission, status: P
                 detail.push_str(". Turn on a feature that uses Accessibility in General or Search.");
             }
             Permission::Calendars => detail = "Turn on Calendar search in Search to use it.".into(),
+            Permission::Reminders => {
+                detail = "Turn on the extensions folder in Extensions to use it.".into();
+            }
             Permission::Pasteboard => detail = "Turn on Clipboard history in Search to use it.".into(),
             Permission::Contacts => detail = "Turn on Contacts in Extensions to use it.".into(),
             Permission::Bluetooth => {
@@ -326,6 +333,10 @@ mod tests {
                 (
                     Permission::Calendars,
                     vec!["extensions that read calendars", "calendar search"],
+                ),
+                (
+                    Permission::Reminders,
+                    vec!["extensions that read or complete reminders"],
                 ),
                 (Permission::Contacts, vec!["extensions that read contacts"]),
                 (

@@ -261,6 +261,28 @@ export const calendar = Object.freeze({
 	},
 });
 
+const reminder = (reminder) =>
+	reminder &&
+	Object.freeze({
+		...reminder,
+		due: reminder.due && Object.freeze({ ...reminder.due, at: iso(reminder.due.at) }),
+		completed: reminder.completed === null ? null : iso(reminder.completed),
+	});
+
+export const reminders = Object.freeze({
+	async list(options = {}) {
+		const listed = await call('reminders.list', {
+			query: options.query,
+			completedDays: options.completedDays,
+			limit: options.limit,
+		});
+		return listed.reminders.map(reminder);
+	},
+	async complete(id) {
+		return (await call('reminders.complete', { id })).completed;
+	},
+});
+
 export const windows = Object.freeze({
 	async displays() {
 		return (await call('windows.displays', {})).displays;

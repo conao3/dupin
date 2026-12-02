@@ -3,6 +3,7 @@ use ../e2e-script-fixtures.nu [prepare-scripts cleanup-scripts]
 use ../e2e-file-fixtures.nu [prepare cleanup viewer-running]
 use image-extension-fixture.nu prepare-image-extension
 use audio-extension-fixture.nu prepare-audio-extension
+use reminders-extension-fixture.nu prepare-reminders-extension
 use keys.nu key-script
 
 export const DUPIN = 'app.dupin.Dupin'
@@ -53,6 +54,7 @@ export def run-suite [
     mkdir ($config | path join dupin)
     prepare-image-extension $out
     prepare-audio-extension $out
+    prepare-reminders-extension $out
     let calendar = if $recording { "\n[calendar]\nenabled = true\n" } else { '' }
     $"hotkey = \"($HOTKEY)\"\nbackdrop = \"flow\"\nup_key = \"ctrl+p\"\ndown_key = \"ctrl+n\"\nextensions = true\n($calendar)" | save --force ($config | path join dupin config.toml)
     try { prepare-scripts $out } catch {|failure|

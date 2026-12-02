@@ -34,6 +34,8 @@
 	<string>Dupin needs to read your calendars to find events when you use Calendar search.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Dupin needs to read your contacts to find people when you use the Contacts extension.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Dupin reads your reminders, and marks one completed when you choose it, for the extensions you allow to.</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Dupin sends Apple events to macOS or Finder when you confirm a system command.</string>
 </dict>

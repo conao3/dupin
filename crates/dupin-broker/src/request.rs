@@ -2,7 +2,7 @@ use std::path::{Component, Path};
 
 use crate::scope::{
     AppsAccess, AudioAccess, BluetoothAccess, ClipboardAccess, ContactsAccess, ContextAccess, FilesAccess,
-    Method, Origin, RowField, RowKind, Scope, ScopeKey, ScopeName, StorageOp, WindowsAccess,
+    Method, Origin, RemindersAccess, RowField, RowKind, Scope, ScopeKey, ScopeName, StorageOp, WindowsAccess,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -41,6 +41,10 @@ pub enum Request {
     Audio(AudioAccess),
     Contacts(ContactsAccess),
     Bluetooth(BluetoothAccess),
+    RemindersRead {
+        completed_days: u32,
+    },
+    RemindersComplete,
     Rows {
         kind: RowKind,
         field: RowField,
@@ -81,6 +85,8 @@ impl Request {
             Self::Audio(access) => ScopeKey::Audio(*access),
             Self::Contacts(access) => ScopeKey::Contacts(*access),
             Self::Bluetooth(access) => ScopeKey::Bluetooth(*access),
+            Self::RemindersRead { .. } => ScopeKey::Reminders(RemindersAccess::Read),
+            Self::RemindersComplete => ScopeKey::Reminders(RemindersAccess::Complete),
             Self::Rows { kind, .. } => ScopeKey::Rows(*kind),
             Self::Query => ScopeKey::Query,
         })
@@ -90,7 +96,7 @@ impl Request {
         match self {
             Self::Http { method, .. } => method.mutates(),
             Self::Exec { .. } => !matches!(declared, Scope::Exec { background: true, .. }),
-            Self::Script { .. } | Self::SnippetsWrite => true,
+            Self::Script { .. } | Self::SnippetsWrite | Self::RemindersComplete => true,
             Self::Clipboard(access) => *access != ClipboardAccess::Watch,
             Self::Windows(access) => *access == WindowsAccess::Arrange,
             Self::Apps(access) => *access == AppsAccess::Control,
@@ -102,6 +108,7 @@ impl Request {
             | Self::DictionaryLookup
             | Self::CalculatorEvaluate
             | Self::CalendarRead { .. }
+            | Self::RemindersRead { .. }
             | Self::Context(_)
             | Self::Contacts(_)
             | Self::Rows { .. }
@@ -145,6 +152,13 @@ impl Request {
                 },
             ) => (past_days > past || future_days > future)
                 .then(|| format!("calendar reads are limited to {past} days back and {future} days ahead")),
+            (
+                Self::RemindersRead { completed_days },
+                Scope::Reminders {
+                    completed_days: declared,
+                },
+            ) => (completed_days > declared)
+                .then(|| format!("reminders completed more than {declared} days ago aren't declared")),
             (Self::Rows { field, .. }, Scope::Rows { kind, fields }) => (!fields.contains(field))
                 .then(|| format!("the {} of {} rows isn't declared", field.as_str(), kind.as_str())),
             _ => None,

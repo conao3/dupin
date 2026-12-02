@@ -53,6 +53,8 @@ fn scope_keys_round_trip_through_their_written_form() {
         "contacts:read",
         "bluetooth:read",
         "bluetooth:connect",
+        "reminders:read",
+        "reminders:complete",
     ] {
         assert_eq!(key(written).to_string(), written);
     }
@@ -74,6 +76,8 @@ fn scope_keys_round_trip_through_their_written_form() {
         "bluetooth",
         "bluetooth:pair",
         "bluetooth:Read",
+        "reminders",
+        "reminders:write",
         "windows",
         "network",
         "storage:x",
@@ -442,4 +446,46 @@ fn scopes_describe_themselves_for_consent() {
             "read calendar events from 1 day back to 30 days ahead",
         ]
     );
+}
+
+#[test]
+fn reminders_scopes_need_reminders_access_and_only_completing_needs_an_activation() {
+    let reminders = caps(json!({ "reminders": { "access": ["read", "complete"], "completedDays": 7 } }));
+    let described: Vec<_> = reminders
+        .scopes()
+        .map(|scope| (scope.key().to_string(), scope.to_string(), scope.os_permission()))
+        .collect();
+    assert_eq!(
+        described,
+        [
+            (
+                "reminders:read".to_string(),
+                "read your reminders that aren't completed and those completed in the last 7 days"
+                    .to_string(),
+                Some(OsPermission::Reminders)
+            ),
+            (
+                "reminders:complete".to_string(),
+                "mark your reminders as completed".to_string(),
+                Some(OsPermission::Reminders)
+            ),
+        ]
+    );
+    assert_eq!(
+        Scope::Reminders { completed_days: 0 }.to_string(),
+        "read your reminders that aren't completed"
+    );
+    let read = |completed_days| Scope::Reminders { completed_days };
+    assert!(read(7).covers(&read(3)));
+    assert!(!read(3).covers(&read(7)), "a wider window asks again");
+    assert!(
+        !read(366).covers(&Scope::RemindersComplete),
+        "reading never completes one"
+    );
+    assert!(!Scope::RemindersComplete.covers(&read(0)));
+    let request = |completed_days| Request::RemindersRead { completed_days };
+    assert_eq!(request(7).exceeds(&read(7)), None);
+    assert!(request(8).exceeds(&read(7)).is_some());
+    assert!(!request(0).needs_activation(&read(0)));
+    assert!(Request::RemindersComplete.needs_activation(&Scope::RemindersComplete));
 }

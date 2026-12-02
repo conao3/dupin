@@ -96,6 +96,7 @@ objc2-event-kit = { version = "0.3", default-features = false, features = [
 	"EKEvent",
 	"EKEventStore",
 	"EKObject",
+	"EKReminder",
 	"EKTypes",
 ] }
 objc2-contacts = { version = "0.3", default-features = false, features = [

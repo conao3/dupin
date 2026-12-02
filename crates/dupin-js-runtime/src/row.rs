@@ -635,7 +635,8 @@ pub(crate) fn is_openable(url: &str, source: Source) -> bool {
     }
     is_web_url(url)
         || is_dictionary_url(url)
-        || (source == Source::Search && (is_calendar_link(url) || is_contact_link(url) || is_held_link(url)))
+        || (source == Source::Search
+            && (is_calendar_link(url) || is_reminder_link(url) || is_contact_link(url) || is_held_link(url)))
 }
 
 pub fn held_link(number: u64) -> String {
@@ -689,8 +690,18 @@ fn is_contact_link(url: &str) -> bool {
     }
 }
 
+fn is_reminder_link(url: &str) -> bool {
+    url.strip_prefix(REMINDER_LINK).is_some_and(|reminder| {
+        !reminder.is_empty()
+            && reminder
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b"%-._~".contains(&byte))
+    })
+}
+
 const CALENDAR_LINK: &str = "ical://ekevent/";
 const CALENDAR_LINK_QUERY: &str = "?method=show&options=more";
+const REMINDER_LINK: &str = "x-apple-reminderkit://REMCDReminder/";
 
 pub(crate) fn check_handler(handler: &str) -> Result<(), String> {
     check_name(handler, "run")

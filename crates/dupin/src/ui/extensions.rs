@@ -758,6 +758,7 @@ impl Ui {
                 match pending(&scope).and_then(|request| request.permission) {
                     Some(
                         permission @ (dupin_extension_bridge::OsPermission::Calendars
+                        | dupin_extension_bridge::OsPermission::Reminders
                         | dupin_extension_bridge::OsPermission::Contacts),
                     ) => {
                         self.prompts

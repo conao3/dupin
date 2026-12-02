@@ -756,6 +756,7 @@ fn glyph(scope: &Scope) -> &'static Icon {
         Scope::Snippets => &icons::QUOTE,
         Scope::Calendar { .. } => &icons::CALENDAR,
         Scope::Contacts { .. } => &icons::CONTACTS,
+        Scope::Reminders { .. } | Scope::RemindersComplete => &icons::CHECKLIST,
         Scope::Windows { .. } | Scope::Context { .. } | Scope::Apps { .. } | Scope::Audio { .. } => {
             &icons::PANEL
         }
@@ -969,7 +970,7 @@ impl Prefs {
             return;
         }
         match permission {
-            OsPermission::Calendars | OsPermission::Contacts => {
+            OsPermission::Calendars | OsPermission::Reminders | OsPermission::Contacts => {
                 self.prompts
                     .request(dupin_mac::privacy::Permission::of(permission));
             }

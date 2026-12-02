@@ -355,6 +355,22 @@ impl BluetoothAccess {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+pub enum RemindersAccess {
+    Read,
+    Complete,
+}
+
+impl RemindersAccess {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Read => "read",
+            Self::Complete => "complete",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum ContextAccess {
     Frontmost,
     Document,
@@ -450,6 +466,7 @@ pub enum StorageOp {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum OsPermission {
     Calendars,
+    Reminders,
     Pasteboard,
     Accessibility,
     Contacts,
@@ -457,8 +474,9 @@ pub enum OsPermission {
 }
 
 impl OsPermission {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Calendars,
+        Self::Reminders,
         Self::Pasteboard,
         Self::Accessibility,
         Self::Contacts,
@@ -468,6 +486,7 @@ impl OsPermission {
     pub fn name(self) -> &'static str {
         match self {
             Self::Calendars => "Calendars",
+            Self::Reminders => "Reminders",
             Self::Pasteboard => "Paste from Other Apps",
             Self::Accessibility => "Accessibility",
             Self::Contacts => "Contacts",
@@ -547,6 +566,10 @@ pub enum Scope {
     Bluetooth {
         access: BluetoothAccess,
     },
+    Reminders {
+        completed_days: u32,
+    },
+    RemindersComplete,
     Rows {
         kind: RowKind,
         fields: BTreeSet<RowField>,
@@ -574,6 +597,8 @@ impl Scope {
             Self::Audio { access } => ScopeKey::Audio(*access),
             Self::Contacts { access } => ScopeKey::Contacts(*access),
             Self::Bluetooth { access } => ScopeKey::Bluetooth(*access),
+            Self::Reminders { .. } => ScopeKey::Reminders(RemindersAccess::Read),
+            Self::RemindersComplete => ScopeKey::Reminders(RemindersAccess::Complete),
             Self::Rows { kind, .. } => ScopeKey::Rows(*kind),
             Self::Query => ScopeKey::Query,
         }
@@ -654,7 +679,8 @@ impl Scope {
             (Self::Dictionary, Self::Dictionary)
             | (Self::StorageSync, Self::StorageSync)
             | (Self::Calculator, Self::Calculator)
-            | (Self::Snippets, Self::Snippets) => true,
+            | (Self::Snippets, Self::Snippets)
+            | (Self::RemindersComplete, Self::RemindersComplete) => true,
             (
                 Self::Calendar {
                     past_days,
@@ -671,6 +697,9 @@ impl Scope {
             (Self::Audio { access }, Self::Audio { access: a }) => access == a,
             (Self::Contacts { access }, Self::Contacts { access: a }) => access == a,
             (Self::Bluetooth { access }, Self::Bluetooth { access: a }) => access == a,
+            (Self::Reminders { completed_days }, Self::Reminders { completed_days: c }) => {
+                completed_days >= c
+            }
             (Self::Rows { kind, fields }, Self::Rows { kind: k, fields: f }) => {
                 kind == k && fields.is_superset(f)
             }
@@ -683,6 +712,7 @@ impl Scope {
         match self {
             Self::Calendar { .. } => Some(OsPermission::Calendars),
             Self::Contacts { .. } => Some(OsPermission::Contacts),
+            Self::Reminders { .. } | Self::RemindersComplete => Some(OsPermission::Reminders),
             Self::Clipboard {
                 access: ClipboardAccess::Read | ClipboardAccess::Watch,
             } => Some(OsPermission::Pasteboard),
@@ -850,6 +880,13 @@ impl fmt::Display for Scope {
                     f.write_str("connect and disconnect your paired Bluetooth devices")
                 }
             },
+            Self::Reminders { completed_days: 0 } => f.write_str("read your reminders that aren't completed"),
+            Self::Reminders { completed_days } => write!(
+                f,
+                "read your reminders that aren't completed and those completed in the last {}",
+                days(*completed_days)
+            ),
+            Self::RemindersComplete => f.write_str("mark your reminders as completed"),
             Self::Rows { kind, fields } => write!(
                 f,
                 "see the {} of {} Dupin finds, where you compose its filters or actions",
@@ -881,6 +918,7 @@ pub enum ScopeKey {
     Audio(AudioAccess),
     Contacts(ContactsAccess),
     Bluetooth(BluetoothAccess),
+    Reminders(RemindersAccess),
     Rows(RowKind),
     Query,
 }
@@ -905,6 +943,7 @@ impl fmt::Display for ScopeKey {
             Self::Audio(access) => write!(f, "audio:{}", access.as_str()),
             Self::Contacts(access) => write!(f, "contacts:{}", access.as_str()),
             Self::Bluetooth(access) => write!(f, "bluetooth:{}", access.as_str()),
+            Self::Reminders(access) => write!(f, "reminders:{}", access.as_str()),
             Self::Rows(kind) => write!(f, "rows:{}", kind.as_str()),
             Self::Query => f.write_str("query"),
         }
@@ -946,6 +985,8 @@ impl FromStr for ScopeKey {
             Some(("contacts", "read")) => Self::Contacts(ContactsAccess::Read),
             Some(("bluetooth", "read")) => Self::Bluetooth(BluetoothAccess::Read),
             Some(("bluetooth", "connect")) => Self::Bluetooth(BluetoothAccess::Connect),
+            Some(("reminders", "read")) => Self::Reminders(RemindersAccess::Read),
+            Some(("reminders", "complete")) => Self::Reminders(RemindersAccess::Complete),
             Some(("rows", kind)) => Self::Rows(
                 RowKind::ALL
                     .into_iter()

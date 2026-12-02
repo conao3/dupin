@@ -128,6 +128,11 @@ line_icon!(
 );
 line_icon!(BLUETOOTH, "bluetooth", r#"<path d="M7 7l10 10-5 5V2l5 5L7 17"/>"#);
 line_icon!(
+    CHECKLIST,
+    "checklist",
+    r#"<path d="M4 6.5l1.5 1.5 2.5-2.5M4 12.5l1.5 1.5 2.5-2.5M4 18.5l1.5 1.5 2.5-2.5M11 7h9M11 13h9M11 19h9"/>"#
+);
+line_icon!(
     CALENDAR,
     "calendar",
     r#"<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>"#

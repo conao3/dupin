@@ -11,8 +11,9 @@ use objc2_foundation::{NSArray, NSCalendar, NSDate, NSLocale, NSString, NSTimeZo
 use crate::privacy::{Permission, Prompts, calendar_authorization};
 
 use fixture::fixture_events;
+pub(crate) use labels::Days;
 #[cfg(test)]
-use labels::{Days, Links, Times, describe};
+use labels::{Links, Times, describe};
 use labels::{WRITERS, Writers, day_number};
 use notes::Notes;
 #[cfg(test)]
@@ -114,7 +115,7 @@ fn read_events(
         .collect()
 }
 
-fn color(calendar: &EKCalendar) -> Option<String> {
+pub(crate) fn color(calendar: &EKCalendar) -> Option<String> {
     // SAFETY: `color` and the NSColor methods below take no arguments but the color space and
     // return an object or a CGFloat, as declared.
     unsafe {
@@ -227,11 +228,11 @@ impl EventStore {
     }
 }
 
-fn date(at: Millis) -> Retained<NSDate> {
+pub(crate) fn date(at: Millis) -> Retained<NSDate> {
     NSDate::dateWithTimeIntervalSince1970(at as f64 / 1000.0)
 }
 
-fn millis(date: &NSDate) -> Millis {
+pub(crate) fn millis(date: &NSDate) -> Millis {
     (date.timeIntervalSince1970() * 1000.0).round() as Millis
 }
 
@@ -450,9 +451,10 @@ mod tests {
         let zone = NSTimeZone::timeZoneForSecondsFromGMT(0);
         let calendar = NSCalendar::currentCalendar();
         calendar.setTimeZone(&zone);
-        let days = Days::new(&now, &calendar);
+        let locale = NSLocale::localeWithLocaleIdentifier(&NSString::from_str("en_GB"));
+        let days = Days::new(&now, &calendar, Some(&locale));
         let mut times = Times::new(&now, &calendar, &zone);
-        times.locale = Some(NSLocale::localeWithLocaleIdentifier(&NSString::from_str("en_GB")));
+        times.locale = Some(locale);
         let mut events = [event.into_service()];
         describe(&mut events, &days, &times, &Links::new(&zone));
         let [event] = events;

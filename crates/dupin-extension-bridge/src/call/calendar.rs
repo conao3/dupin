@@ -63,7 +63,7 @@ impl Session {
         let mut events = calendar.events(&read, permit.scope())?;
         self.release(&permit, op.asker)?;
         self.hold_meetings(&mut events);
-        self.issue_links(event_links(&events));
+        self.issue_links(item_links(&events));
         Ok(json!({ "events": events }))
     }
 
@@ -110,10 +110,10 @@ fn instant(value: f64, name: &str) -> Result<i64, Failure> {
     }
 }
 
-fn event_links(events: &Value) -> impl Iterator<Item = &str> {
-    events
+pub(super) fn item_links(items: &Value) -> impl Iterator<Item = &str> {
+    items
         .as_array()
         .into_iter()
         .flatten()
-        .filter_map(|event| event.get("link")?.as_str())
+        .filter_map(|item| item.get("link")?.as_str())
 }

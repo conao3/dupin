@@ -234,6 +234,17 @@ pub trait Bluetooth: Send + Sync {
     ) -> Result<Value, Failure>;
 }
 
+pub trait Reminders: Send + Sync {
+    fn list(
+        &self,
+        query: Option<&str>,
+        completed_days: u32,
+        limit: usize,
+        stop: &dyn Fn() -> bool,
+    ) -> Result<Value, Failure>;
+    fn complete(&self, id: &str, authority: Authority<'_>) -> Result<bool, Failure>;
+}
+
 pub struct Unavailable(pub &'static str);
 
 impl Unavailable {
@@ -392,6 +403,21 @@ impl Audio for Unavailable {
     }
 }
 
+impl Reminders for Unavailable {
+    fn list(
+        &self,
+        _query: Option<&str>,
+        _completed_days: u32,
+        _limit: usize,
+        _stop: &dyn Fn() -> bool,
+    ) -> Result<Value, Failure> {
+        Err(self.failure())
+    }
+    fn complete(&self, _id: &str, _authority: Authority<'_>) -> Result<bool, Failure> {
+        Err(self.failure())
+    }
+}
+
 impl Bluetooth for Unavailable {
     fn devices(&self) -> Result<Value, Failure> {
         Err(self.failure())
@@ -430,6 +456,7 @@ pub struct Services {
     pub audio: Box<dyn Audio>,
     pub contacts: Box<dyn Contacts>,
     pub bluetooth: Box<dyn Bluetooth>,
+    pub reminders: Box<dyn Reminders>,
 }
 
 impl Services {
@@ -449,6 +476,7 @@ impl Services {
             audio: Box::new(Unavailable("sound devices aren't available")),
             contacts: Box::new(Unavailable("contacts aren't available")),
             bluetooth: Box::new(Unavailable("Bluetooth devices aren't available")),
+            reminders: Box::new(Unavailable("reminders aren't available")),
         }
     }
 }
@@ -916,6 +944,63 @@ pub(crate) mod fixture {
             self.requests.fetch_add(1, Ordering::Relaxed);
             let outcome = self.service.set_connected(address, connect, proceed)?;
             Ok(serde_json::to_value(outcome).unwrap())
+        }
+    }
+
+    pub(crate) struct Reminders(
+        dupin_host_services::reminders::Service<dupin_host_services::reminders::Fixture>,
+    );
+
+    impl Reminders {
+        pub(crate) fn new(now: i64) -> Self {
+            use dupin_host_services::reminders::{Due, Fixture, Labels, List, Reminder, Service};
+            let reminder = |id: &str, title: &str| Reminder {
+                id: id.into(),
+                title: title.into(),
+                list: List {
+                    name: "Home".into(),
+                    color: None,
+                },
+                due: None,
+                priority: None,
+                completed: None,
+                link: Some(format!("x-apple-reminderkit://REMCDReminder/{id}")),
+            };
+            Self(Service::new(Fixture::new(
+                dupin_broker::OsAccess::Allowed,
+                now,
+                vec![
+                    Reminder {
+                        due: Some(Due {
+                            at: now,
+                            all_day: false,
+                            labels: Labels::default(),
+                        }),
+                        ..reminder("milk", "Buy milk")
+                    },
+                    reminder("bins", "Put the bins out"),
+                    Reminder {
+                        completed: Some(now - 3_600_000),
+                        ..reminder("plants", "Water the plants")
+                    },
+                ],
+            )))
+        }
+    }
+
+    impl super::Reminders for Arc<Reminders> {
+        fn list(
+            &self,
+            query: Option<&str>,
+            completed_days: u32,
+            limit: usize,
+            stop: &dyn Fn() -> bool,
+        ) -> Result<Value, Failure> {
+            let query = dupin_host_services::reminders::Query::new(query, completed_days, Some(limit))?;
+            Ok(serde_json::to_value(self.0.list(&query, stop)?).unwrap())
+        }
+        fn complete(&self, id: &str, authority: Authority<'_>) -> Result<bool, Failure> {
+            Ok(self.0.complete(id, authority)?)
         }
     }
 

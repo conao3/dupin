@@ -8,13 +8,13 @@ Open **Settings → Permissions** (<kbd>⌘,</kbd> in the panel). An extension's
 
 ## What you see
 
-- One row each for Accessibility, Bluetooth, Calendars, Contacts and Paste from Other Apps. Bluetooth and Contacts are used only by extensions.
+- One row each for Accessibility, Bluetooth, Calendars, Reminders, Contacts and Paste from Other Apps. Bluetooth, Reminders and Contacts are used only by extensions.
 - Under each, the features and installed extensions that use it, with extensions you haven't allowed marked.
 - Its status, such as **Allowed**, **Not asked yet**, **Denied**, **Restricted** or **Add only**.
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="../images/settings/permissions-dark.png" />
-<img alt="Settings → Permissions: Accessibility, Calendars and Paste from Other Apps, each with its status and a Request Access button." src="../images/settings/permissions-light.png" width="760" />
+<img alt="Settings → Permissions: Accessibility, Bluetooth, Calendars, Reminders, Contacts and Paste from Other Apps, each with its status and a Request Access button." src="../images/settings/permissions-light.png" width="760" />
 </picture>
 
 ## What you can do
@@ -39,7 +39,7 @@ Open **Settings → Permissions** (<kbd>⌘,</kbd> in the panel). An extension's
 <details>
 <summary>When the status refreshes</summary>
 
-Dupin refreshes the status when a Calendars or Contacts request finishes and when Settings regains focus. While a request is open the row shows **Waiting for macOS**; it can also show **Request incomplete**, **Not allowed**, **Unknown** or **Unavailable**.
+Dupin refreshes the status when a Calendars, Reminders or Contacts request finishes and when Settings regains focus. While a request is open the row shows **Waiting for macOS**; it can also show **Request incomplete**, **Not allowed**, **Unknown** or **Unavailable**.
 
 </details>
 

@@ -15,6 +15,8 @@ use crate::accessibility;
 const PRIVACY_SETTINGS_URL: &str = "x-apple.systempreferences:com.apple.preference.security";
 const CALENDARS_SETTINGS_URL: &str =
     "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars";
+const REMINDERS_SETTINGS_URL: &str =
+    "x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders";
 const CONTACTS_SETTINGS_URL: &str =
     "x-apple.systempreferences:com.apple.preference.security?Privacy_Contacts";
 
@@ -22,6 +24,7 @@ const CONTACTS_SETTINGS_URL: &str =
 pub enum Permission {
     Accessibility,
     Calendars,
+    Reminders,
     Contacts,
     Pasteboard,
     Bluetooth,
@@ -43,6 +46,7 @@ impl Permission {
         match self {
             Permission::Accessibility => "Accessibility",
             Permission::Calendars => "Calendars",
+            Permission::Reminders => "Reminders",
             Permission::Contacts => "Contacts",
             Permission::Pasteboard => "Paste from Other Apps",
             Permission::Bluetooth => "Bluetooth",
@@ -52,6 +56,7 @@ impl Permission {
     pub const fn of(permission: OsPermission) -> Self {
         match permission {
             OsPermission::Calendars => Self::Calendars,
+            OsPermission::Reminders => Self::Reminders,
             OsPermission::Pasteboard => Self::Pasteboard,
             OsPermission::Accessibility => Self::Accessibility,
             OsPermission::Contacts => Self::Contacts,
@@ -65,6 +70,7 @@ impl Permission {
             Permission::Accessibility if accessibility::was_requested() => Access::NotAllowed,
             Permission::Accessibility => Access::NotDetermined,
             Permission::Calendars => calendar_access(calendar_authorization().0),
+            Permission::Reminders => calendar_access(reminders_authorization().0),
             Permission::Contacts => contacts_access(contacts_authorization().0),
             Permission::Pasteboard => crate::clipboard::policy_access(),
             Permission::Bluetooth => crate::bluetooth::access(),
@@ -75,6 +81,7 @@ impl Permission {
         match self {
             Permission::Accessibility => accessibility::SETTINGS_URL,
             Permission::Calendars => CALENDARS_SETTINGS_URL,
+            Permission::Reminders => REMINDERS_SETTINGS_URL,
             Permission::Contacts => CONTACTS_SETTINGS_URL,
             Permission::Pasteboard => PRIVACY_SETTINGS_URL,
             Permission::Bluetooth => crate::bluetooth::SETTINGS_URL,
@@ -84,6 +91,7 @@ impl Permission {
     fn usage_description(self) -> Option<&'static str> {
         match self {
             Permission::Calendars => Some("NSCalendarsFullAccessUsageDescription"),
+            Permission::Reminders => Some("NSRemindersFullAccessUsageDescription"),
             Permission::Contacts => Some("NSContactsUsageDescription"),
             Permission::Accessibility | Permission::Pasteboard | Permission::Bluetooth => None,
         }
@@ -253,6 +261,9 @@ fn queue_request(prompts: Prompts, permission: Permission) -> bool {
             Permission::Calendars => EVENTS.with(|store| unsafe {
                 store.requestFullAccessToEventsWithCompletion(RcBlock::as_ptr(&completion));
             }),
+            Permission::Reminders => EVENTS.with(|store| unsafe {
+                store.requestFullAccessToRemindersWithCompletion(RcBlock::as_ptr(&completion));
+            }),
             Permission::Contacts => CONTACTS.with(|store| unsafe {
                 store.requestAccessForEntityType_completionHandler(CNEntityType::Contacts, &completion);
             }),
@@ -280,6 +291,11 @@ fn calendar_access(raw: isize) -> Access {
         4 => Access::WriteOnly,
         _ => Access::Unknown,
     }
+}
+
+pub(crate) fn reminders_authorization() -> EKAuthorizationStatus {
+    // SAFETY: This status query neither requests access nor reads reminders.
+    unsafe { EKEventStore::authorizationStatusForEntityType(EKEntityType::Reminder) }
 }
 
 pub(crate) fn contacts_authorization() -> CNAuthorizationStatus {
@@ -466,8 +482,9 @@ mod tests {
     }
 
     #[test]
-    fn only_calendars_and_contacts_are_asked_for_through_a_prompt_of_their_own() {
+    fn only_calendars_reminders_and_contacts_are_asked_for_through_a_prompt_of_their_own() {
         assert!(Permission::Calendars.usage_description().is_some());
+        assert!(Permission::Reminders.usage_description().is_some());
         assert!(Permission::Contacts.usage_description().is_some());
         assert!(Permission::Accessibility.usage_description().is_none());
         assert!(Permission::Pasteboard.usage_description().is_none());
@@ -478,6 +495,7 @@ mod tests {
         for (permission, anchor) in [
             (Permission::Accessibility, "Privacy_Accessibility"),
             (Permission::Calendars, "?Privacy_Calendars"),
+            (Permission::Reminders, "?Privacy_Reminders"),
             (Permission::Contacts, "?Privacy_Contacts"),
             (Permission::Pasteboard, "com.apple.preference.security"),
             (Permission::Bluetooth, "?Privacy_Bluetooth"),
@@ -493,6 +511,7 @@ mod tests {
         assert_eq!(Permission::of(OsPermission::Calendars), Permission::Calendars);
         assert_eq!(Permission::of(OsPermission::Pasteboard), Permission::Pasteboard);
         assert_eq!(Permission::of(OsPermission::Contacts), Permission::Contacts);
+        assert_eq!(Permission::of(OsPermission::Reminders), Permission::Reminders);
         assert_eq!(
             Permission::of(OsPermission::Accessibility),
             Permission::Accessibility

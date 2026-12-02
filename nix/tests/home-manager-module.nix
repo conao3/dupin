@@ -203,6 +203,8 @@ assert
           "script:build.v2"
           "storage"
           "rows:file"
+          "reminders:read"
+          "reminders:complete"
           "query"
           "bluetooth:read"
           "bluetooth:connect"

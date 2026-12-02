@@ -33,7 +33,7 @@ declare module 'dupin' {
 		id?: string;
 		/**
 		 * An `http` or `https` URL with a host, a `dict://` URL or, from `search` or a view, a link
-		 * the same call's `calendar` or `contacts` replies gave; up to 2,048 bytes.
+		 * the same call's `calendar`, `reminders` or `contacts` replies gave; up to 2,048 bytes.
 		 */
 		url?: string;
 		/** Non-empty, up to 16 KiB. */
@@ -681,6 +681,12 @@ declare module 'dupin' {
 		 */
 		bluetooth?: ('read' | 'connect')[];
 		/**
+		 * `read` lists the reminders not yet completed and those completed in the last
+		 * `completedDays` (0–366, 0 by default); `complete` marks one completed, from an action the
+		 * user chose. Both need macOS Reminders access.
+		 */
+		reminders?: { access: ('read' | 'complete')[]; completedDays?: number };
+		/**
 		 * The fields of each kind of row Dupin's own sources find that the package's filters and
 		 * kind actions may receive. Another extension's rows never reach them.
 		 */
@@ -1106,6 +1112,61 @@ declare module 'dupin' {
 		 * that access for this. Needs `document`.
 		 */
 		document(): Promise<FrontDocument | null>;
+	};
+
+	/** A reminder, as the Reminders app keeps it. */
+	export interface Reminder {
+		/**
+		 * This Mac's ID for the reminder, which `reminders.complete` takes. Read it again rather
+		 * than keep it: a full sync of the reminder's account can change it.
+		 */
+		readonly id: string;
+		/** One line, up to 512 bytes, so it fits an item's `title` as it comes. */
+		readonly title: string;
+		readonly list: {
+			readonly name: string;
+			/** `#rrggbb` in sRGB. */ readonly color: string | null;
+		};
+		readonly due: {
+			/** ISO 8601, UTC: the time it is due, or the start of its day when it has no time. */
+			readonly at: string;
+			/** Due on a day, at no particular time. */
+			readonly allDay: boolean;
+			/** When it is due as this Mac's locale and time zone write it, since the guest has no `Intl`. */
+			readonly labels: {
+				/** The day, such as `Wednesday 25 November`, with the year when it isn't this year. */
+				readonly day: string;
+				/** Only the time, such as `10:00`, or `null` when it is due on a day. */
+				readonly time: string | null;
+				/** The date and any time, such as `25 Nov, 10:00`, with the year when it isn't this year. */
+				readonly date: string;
+			};
+		} | null;
+		readonly priority: 'high' | 'medium' | 'low' | null;
+		/** ISO 8601, UTC: when it was completed, or `null` while it isn't. */
+		readonly completed: string | null;
+		/** Shows the reminder in Reminders, as an `open` action of the `search` or view whose own read returned it. */
+		readonly link: string | null;
+	}
+
+	/**
+	 * `reminders` capability. Neither prompts: until macOS lets Dupin read reminders, a call fails
+	 * with `needs-consent` and `permission: 'reminders'`, and Dupin offers Request Access.
+	 */
+	export const reminders: {
+		/**
+		 * Needs `read`; may run while the user types. The reminders not yet completed, soonest due
+		 * first and those with no due date after them, then, within `completedDays` (today and the
+		 * days before it, at most the declared number), those completed, the latest first: the
+		 * first `limit` (500 at most) whose title or list holds every word of `query`, up to 200
+		 * characters, in any order and case.
+		 */
+		list(options?: { query?: string; completedDays?: number; limit?: number }): Promise<Reminder[]>;
+		/**
+		 * Needs `complete`, and an action the user chose. Marks the reminder completed and resolves
+		 * to whether a reminder has that ID; it hands back nothing else of the reminder.
+		 */
+		complete(id: string): Promise<boolean>;
 	};
 
 	/** An app that runs now with a place in the Dock. */

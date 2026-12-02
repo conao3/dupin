@@ -19,6 +19,7 @@ An extension reaches nothing on its own. It declares the host services it wants 
 | [`calculator`](#calculator)        | `calculator`                                   | Evaluating            |                           |               |
 | [`snippets`](#snippets)            | `snippets`                                     |                       | Changing snippets         |               |
 | [`calendar`](#calendar)            | `calendar`                                     | Reading events        |                           | Calendars     |
+| [`reminders`](#reminders)          | `reminders:read`, `reminders:complete`         | Reading               | Completing one            | Reminders     |
 | [`contacts`](#contacts)            | `contacts:read`                                | Reading               |                           | Contacts      |
 | [`windows`](#windows)              | `windows:read`, `windows:arrange`              | Reading               | Moving a window           | Accessibility |
 | [`context`](#context)              | `context:frontmost`, `context:document`        | Reading               |                           |               |
@@ -48,6 +49,7 @@ An extension reaches nothing on its own. It declares the host services it wants 
 	"apps": ["read", "control"],
 	"audio": ["read", "control"],
 	"bluetooth": ["read", "connect"],
+	"reminders": { "access": ["read", "complete"], "completedDays": 7 },
 	"rows": { "app": ["title"], "file": ["path"] },
 	"query": ["read"]
 }
@@ -107,14 +109,14 @@ Revoking a scope or turning an extension off takes effect at once: a request in 
 <details>
 <summary>What needs an action you chose</summary>
 
-While you type, an extension may use what you allowed to read: GET and HEAD, files, the dictionary, the calculator, calendars, contacts, the displays and the focused window, the app and file you were using, its own `storage`, writes included, and a program whose profile you allowed to run in the background. Any other HTTP method, any other program or script, reading, writing or pasting from the clipboard, moving a window and changing your snippets need an action you chose. Dupin, not the extension, says which: a query, an event or an action of yours.
+While you type, an extension may use what you allowed to read: GET and HEAD, files, the dictionary, the calculator, calendars, reminders, contacts, the displays and the focused window, the app and file you were using, its own `storage`, writes included, and a program whose profile you allowed to run in the background. Any other HTTP method, any other program or script, reading, writing or pasting from the clipboard, moving a window, completing a reminder and changing your snippets need an action you chose. Dupin, not the extension, says which: a query, an event or an action of yours.
 
 </details>
 
 <details>
 <summary>macOS access</summary>
 
-Calendars, contacts, reading or watching the clipboard, pasting, windows and Bluetooth devices also need macOS access. Dupin never asks macOS on its own: not at startup, on opening Settings, on reload or while an extension runs. Turning on a bundled extension that ships off is turning on its feature and asks for what its grants need; turning on any other extension never asks. A request that needs it fails with `needs-consent` and `permission` set, and **Request Access** in the panel or Settings asks macOS once.
+Calendars, reminders, contacts, reading or watching the clipboard, pasting, windows and Bluetooth devices also need macOS access. Dupin never asks macOS on its own: not at startup, on opening Settings, on reload or while an extension runs. Turning on a bundled extension that ships off is turning on its feature and asks for what its grants need; turning on any other extension never asks. A request that needs it fails with `needs-consent` and `permission` set, and **Request Access** in the panel or Settings asks macOS once.
 
 </details>
 
@@ -543,6 +545,58 @@ With `query`, a search sends the extension only what matches.
 - `link` shows the occurrence in Calendar: give it as a row's `url` or an [`open` action](./extension-api.md#actions) of the `search` or view that read it. A link no read in that call returned, or one in an `items()` catalogue, fails the answer with `invalid-url`.
 - `meeting` is the event's video call, or `null`: a Google Meet, Zoom, Microsoft Teams, FaceTime or Webex meeting that Dupin found in the event's URL, location or notes. Neither the notes nor the link, which may carry a passcode, reach an extension, and Dupin takes such links out of the event's `title`, `url` and `location` before a query matches them: `provider` says whose call it is, and `join` is a [held link](../capability-broker.md#held-links), which an `open` action of the `search` that read it may offer and Dupin opens when the user chooses it. Reading meetings is part of `calendar`; it asks nothing more. Only links to those providers' own sites (`meet.google.com`, `zoom.us` and `zoomgov.com`, `teams.microsoft.com`, `teams.microsoft.us` and `teams.live.com`, `facetime.apple.com` and `webex.com`) are taken out; a link to any other service, or a passcode written out beside a link, stays as the calendar holds it.
 - The guest has no `Intl`, so `labels` has the event's dates as this Mac's locale and time zone write them: `day` the weekday and date it starts, `time` only its time, or `All day`, when it falls within one day and `null` otherwise, and `dates` its dates and times, each with the year when it isn't this year.
+
+</details>
+
+## Reminders
+
+`"reminders": { "access": ["read", "complete"], "completedDays": 7 }` lets `reminders.list({ query, completedDays, limit })` read the reminders you haven't completed, and those you completed today and in the `completedDays` − 1 days before it, and `reminders.complete(id)` mark one completed from an action you chose. Without `completedDays`, a read sees no completed reminders. Both need macOS Reminders access, which only **Request Access** asks for. The [Reminders example](../../examples/extensions/reminders) is written this way.
+
+```js
+const open = await reminders.list(); // not yet completed, soonest due first
+const found = await reminders.complete(open[0].id); // true, or false when no reminder has that ID
+```
+
+<details>
+<summary>Options, order and what needs an action</summary>
+
+| `reminders.list` option | Value                                                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `query`                 | Up to 200 characters: only reminders whose title or list holds every word of it, in any order and case.                              |
+| `completedDays`         | Also those completed today and the days before it, up to the declared `completedDays`; more is `out-of-scope`, not quietly narrowed. |
+| `limit`                 | At most 500 reminders, which is also the default.                                                                                    |
+
+Reminders not yet completed come first, the soonest due first, those due at the same time by priority and those with no due date after them; then the completed ones, the latest completed first. Listing may run while you type. `reminders.complete(id)` needs an action you chose; it resolves to `true`, also for one already completed, or `false` when no reminder has that ID, and hands back nothing else of it, so completing never reads more than `read` allows. It never changes a calendar event, whatever ID it is given.
+
+</details>
+
+<details>
+<summary>A reminder</summary>
+
+Dates are ISO 8601 in UTC:
+
+```json
+{
+	"id": "5E3B9C1A-4F2D-4C1B-9E7A-2B6D8F0C1A3E",
+	"title": "Send the invoice",
+	"list": { "name": "Work", "color": "#007aff" },
+	"due": {
+		"at": "2026-11-23T17:00:00.000Z",
+		"allDay": false,
+		"labels": { "day": "Monday 23 November", "time": "17:00", "date": "23 Nov, 17:00" }
+	},
+	"priority": "medium",
+	"completed": null,
+	"link": "x-apple-reminderkit://REMCDReminder/5E3B9C1A-4F2D-4C1B-9E7A-2B6D8F0C1A3E"
+}
+```
+
+- `id` is this Mac's ID for the reminder, for `reminders.complete`. A full sync of its account can change it, so read it again rather than keep it.
+- `due` is `null` without a due date. A reminder due on a day, at no time, has `allDay` set, `at` the start of that day and no `time` label.
+- `priority` is `high`, `medium`, `low` or `null`, as Reminders shows it. Reminders' flags aren't available to Dupin.
+- `color` is the list's colour in sRGB. A title comes as one line of up to 512 bytes; list names are cut to 1 KiB.
+- `link` shows the reminder in Reminders: give it as an [`open` action](./extension-api.md#actions) of the `search` or view whose own read returned it. As for a calendar event's link, one no read in that call returned, or one in an `items()` catalogue, fails the answer with `invalid-url`.
+- The guest has no `Intl`, so `labels` has the due date as this Mac's locale and time zone write it: `day` the weekday and date, `time` only the time or `null`, and `date` the date and any time, each with the year when it isn't this year.
 
 </details>
 

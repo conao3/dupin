@@ -12,7 +12,9 @@ use dupin_extension_bridge::{
     Revision, Scope,
 };
 use dupin_extension_http as http;
-use dupin_host_services::{Authority, apps, audio, bluetooth, calendar, contacts, context, exec, windows};
+use dupin_host_services::{
+    Authority, apps, audio, bluetooth, calendar, contacts, context, exec, reminders, windows,
+};
 use dupin_js_runtime::Diagnostic;
 use dupin_storage::{Limits, MemoryKey, NewRecord, Store};
 use serde_json::Value;
@@ -62,6 +64,7 @@ struct State {
     audio: Option<audio::Service<audio::Fixture>>,
     contacts: Option<contacts::Service<contacts::Fixture>>,
     bluetooth: Option<bluetooth::Service<bluetooth::Fixture>>,
+    reminders: Option<reminders::Service<reminders::Fixture>>,
     snippets: Mutex<Snippets>,
     watchers: Mutex<Vec<(u64, Watcher)>>,
     subscriptions: AtomicU64,
@@ -164,6 +167,11 @@ impl Replier {
         let audio = replies.audio.as_ref().map(audio_fixture).transpose()?;
         let contacts = replies.contacts.as_ref().map(contacts_fixture).transpose()?;
         let bluetooth = replies.bluetooth.as_ref().map(bluetooth_fixture).transpose()?;
+        let reminders = replies
+            .reminders
+            .as_ref()
+            .map(|reply| reminders_fixture(reply, now))
+            .transpose()?;
         let state = Arc::new(State {
             replies: replies.clone(),
             now,
@@ -177,6 +185,7 @@ impl Replier {
             audio,
             contacts,
             bluetooth,
+            reminders,
             snippets: Mutex::new(Snippets::seeded(preferences)),
             watchers: Mutex::default(),
             subscriptions: AtomicU64::default(),
@@ -201,6 +210,7 @@ impl Replier {
             audio: shared(),
             contacts: shared(),
             bluetooth: shared(),
+            reminders: shared(),
         }
     }
 
@@ -532,6 +542,19 @@ fn audio_fixture(reply: &Value) -> Result<audio::Service<audio::Fixture>, Diagno
     }))
 }
 
+fn reminders_fixture(
+    reply: &[Value],
+    now: i64,
+) -> Result<reminders::Service<reminders::Fixture>, Diagnostic> {
+    let listed = serde_json::from_value(Value::from(reply.to_vec()))
+        .map_err(|error| Diagnostic::new("invalid-fixture", error.to_string()).field("replies.reminders"))?;
+    Ok(reminders::Service::new(reminders::Fixture::new(
+        OsAccess::Allowed,
+        now,
+        listed,
+    )))
+}
+
 fn contacts_fixture(reply: &Value) -> Result<contacts::Service<contacts::Fixture>, Diagnostic> {
     let cards = serde_json::from_value(reply.clone())
         .map_err(|error| Diagnostic::new("invalid-fixture", error.to_string()).field("replies.contacts"))?;
@@ -827,6 +850,13 @@ impl Shared {
             .ok_or_else(|| missing("listing or changing sound devices".into()))
     }
 
+    fn reminders(&self) -> Result<&reminders::Service<reminders::Fixture>, Failure> {
+        self.0
+            .reminders
+            .as_ref()
+            .ok_or_else(|| missing("reading or completing reminders".into()))
+    }
+
     fn contacts(&self) -> Result<&contacts::Service<contacts::Fixture>, Failure> {
         self.0
             .contacts
@@ -901,6 +931,23 @@ impl services::Audio for Shared {
 
     fn set_muted(&self, id: &str, muted: bool, authority: Authority<'_>) -> Result<Value, Failure> {
         services::Audio::set_muted(self.audio()?, id, muted, authority)
+    }
+}
+
+impl services::Reminders for Shared {
+    fn list(
+        &self,
+        query: Option<&str>,
+        completed_days: u32,
+        limit: usize,
+        stop: &dyn Fn() -> bool,
+    ) -> Result<Value, Failure> {
+        let query = reminders::Query::new(query, completed_days, Some(limit))?;
+        encoded(self.reminders()?.list(&query, stop)?)
+    }
+
+    fn complete(&self, id: &str, authority: Authority<'_>) -> Result<bool, Failure> {
+        Ok(self.reminders()?.complete(id, authority)?)
     }
 }
 

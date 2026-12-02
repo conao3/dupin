@@ -10,6 +10,7 @@ mod exec;
 mod files;
 mod http;
 mod lookup;
+mod reminders;
 mod snippets;
 mod storage;
 mod windows;
@@ -76,6 +77,7 @@ impl Session {
             "snippets" => self.snippets(&op),
             "calendar" => self.calendar(&op),
             "contacts" => self.contacts(&op),
+            "reminders" => self.reminders(&op),
             "windows" => self.windows(&op),
             "apps" => self.apps(&op),
             "audio" => self.audio(&op),

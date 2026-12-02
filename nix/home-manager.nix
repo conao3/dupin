@@ -41,7 +41,7 @@
           name = "[A-Za-z0-9][A-Za-z0-9._-]{0,63}";
         in
         lib.types.strMatching (
-          "storage|dictionary|calculator|snippets|calendar|query|clipboard:(read|write|watch|paste)|windows:(read|arrange)|context:(frontmost|document)|apps:(read|control)|audio:(read|control)|bluetooth:(read|connect)|contacts:read|rows:(text|url|file|app)"
+          "storage|dictionary|calculator|snippets|calendar|query|clipboard:(read|write|watch|paste)|windows:(read|arrange)|context:(frontmost|document)|apps:(read|control)|audio:(read|control)|bluetooth:(read|connect)|contacts:read|reminders:(read|complete)|rows:(text|url|file|app)"
           + "|(files|exec|script):${name}|http:https://${host}(\\.${host})*(:[0-9]{1,5})?"
         );
       grantsFile =
