@@ -256,7 +256,9 @@ impl crate::services::Storage for PackageStorage {
                     .take(),
             );
         }
-        self.storage.discard(namespace).map_err(failure)
+        let deleted = self.storage.discard(namespace).map_err(failure);
+        drop(open);
+        deleted
     }
 }
 

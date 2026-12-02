@@ -166,6 +166,12 @@ impl Device {
         self.state.lock().unwrap_or_else(|poison| poison.into_inner())
     }
 
+    fn save_then_apply(&self, state: &mut StateFile, next: StateFile) -> Result<(), Error> {
+        write(&self.path, &self.keys, &next)?;
+        *state = next;
+        Ok(())
+    }
+
     pub fn id(&self) -> DeviceId {
         self.lock().device_id
     }
@@ -185,8 +191,7 @@ impl Device {
             newer: state.newer.clone(),
             ..StateFile::fresh(state.hardware.clone(), Some(state.device_id), state.hlc)?
         };
-        write(&self.path, &self.keys, &next)?;
-        *state = next;
+        self.save_then_apply(&mut state, next)?;
         Ok(state.device_id)
     }
 
@@ -198,8 +203,7 @@ impl Device {
         }
         let mut next = state.clone();
         next.hlc = hlc_from_millis(now_millis);
-        write(&self.path, &self.keys, &next)?;
-        *state = next;
+        self.save_then_apply(&mut state, next)?;
         Ok(true)
     }
 
@@ -214,8 +218,7 @@ impl Device {
             Some(stamp) => next.left_at.insert(namespace.to_owned(), stamp),
             None => next.left_at.remove(namespace),
         };
-        write(&self.path, &self.keys, &next)?;
-        *state = next;
+        self.save_then_apply(&mut state, next)?;
         Ok(())
     }
 
@@ -224,8 +227,7 @@ impl Device {
         let hlc = state.hlc.saturating_add(1).max(hlc_from_millis(now_millis));
         let mut next = state.clone();
         next.hlc = hlc;
-        write(&self.path, &self.keys, &next)?;
-        *state = next;
+        self.save_then_apply(&mut state, next)?;
         Ok(Stamp {
             hlc,
             device: state.device_id,
@@ -239,8 +241,7 @@ impl Device {
         }
         let mut next = state.clone();
         next.hlc = hlc;
-        write(&self.path, &self.keys, &next)?;
-        *state = next;
+        self.save_then_apply(&mut state, next)?;
         Ok(())
     }
 }

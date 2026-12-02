@@ -27,6 +27,8 @@ const WATCH: Duration = Duration::from_secs(1);
 const RESTING_CPU: Duration = Duration::from_millis(250);
 const MAX_RESIDENT: usize = 8;
 const FOOTPRINT_ALLOWANCE: u64 = 64 * 1024 * 1024;
+const SOURCE_COPIES_WHILE_COMPILING: u64 = 4;
+const BYTECODE_COPIES_WHILE_RUNNING: u64 = 2;
 
 pub type Launcher = Box<dyn Fn() -> io::Result<Command> + Send + Sync>;
 
@@ -243,7 +245,7 @@ impl Host {
     ) -> Result<Compiled, RunError> {
         let (modules, tail) = wire::spans(sources.files().map(|(name, source)| (name, source.as_bytes())));
         let bytes: u64 = tail.iter().map(|part| part.len() as u64).sum();
-        let allowance = dupin_js_runtime::COMPILE_HEAP_BYTES as u64 + 4 * bytes;
+        let allowance = dupin_js_runtime::COMPILE_HEAP_BYTES as u64 + SOURCE_COPIES_WHILE_COMPILING * bytes;
         let request = Request {
             entry: sources.entry(),
             package: None,
@@ -590,18 +592,7 @@ impl Host {
         is_cancelled: &dyn Fn() -> bool,
         services: &Arc<dyn Services>,
     ) -> Result<(Answer, Vec<u8>), RunError> {
-        if solo
-            .helper
-            .as_mut()
-            .is_some_and(|helper| solo.package != request.package || !helper.is_idle())
-        {
-            solo.helper = None;
-        }
-        solo.package = request.package;
-        let helper = match solo.helper.as_mut() {
-            Some(helper) => helper,
-            None => solo.helper.insert(Helper::start(&self.shared.launch)?),
-        };
+        let helper = solo.helper_for(request.package, &self.shared.launch)?;
         let mut meter = Meter::start(&self.shared.clock, helper, greet_by);
         match helper.greet(&request, &meter, self.shared.tick, is_cancelled) {
             Greeting::Ready => {}
@@ -687,7 +678,7 @@ impl<'a> Request<'a> {
             tail,
             call,
             work,
-            allowance: 2 * bytes,
+            allowance: BYTECODE_COPIES_WHILE_RUNNING * bytes,
         }
     }
 }
@@ -761,8 +752,25 @@ pub struct Solo {
     helper: Option<Helper>,
 }
 
-#[cfg(test)]
 impl Solo {
+    fn helper_for(&mut self, package: Option<u64>, launch: &Launcher) -> Result<&mut Helper, RunError> {
+        let started_for_another = self.package != package;
+        if self
+            .helper
+            .as_mut()
+            .is_some_and(|helper| started_for_another || !helper.is_idle())
+        {
+            self.helper = None;
+        }
+        self.package = package;
+        let helper = match self.helper.take() {
+            Some(helper) => helper,
+            None => Helper::start(launch)?,
+        };
+        Ok(self.helper.insert(helper))
+    }
+
+    #[cfg(test)]
     pub(crate) fn pid(&self) -> Option<u32> {
         self.helper.as_ref().map(|helper| helper.child.id())
     }
@@ -1197,7 +1205,7 @@ fn write(socket: &Mutex<UnixStream>, message: &ToHelper, tail: &[&[u8]]) -> io::
 impl Drop for Requests {
     fn drop(&mut self) {
         self.cancelled.store(true, Ordering::Relaxed);
-        let answered: Vec<u32> = {
+        let sent_and_taken: Vec<u32> = {
             let sent = self.sent.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
             self.answered
                 .iter()
@@ -1205,7 +1213,7 @@ impl Drop for Requests {
                 .filter(|call| sent.contains(call))
                 .collect()
         };
-        self.services.ended(self.token, &answered);
+        self.services.ended(self.token, &sent_and_taken);
     }
 }
 
@@ -1346,7 +1354,8 @@ impl Since {
     fn elapsed(self, pid: u32, now: Instant) -> Duration {
         match self {
             Self::Processor(since) => {
-                processor_time(pid).map_or(Duration::MAX, |time| time.saturating_sub(since))
+                const EXITED: Duration = Duration::MAX;
+                processor_time(pid).map_or(EXITED, |time| time.saturating_sub(since))
             }
             Self::Wall(since) => now.saturating_duration_since(since),
         }
@@ -1380,8 +1389,8 @@ pub(crate) fn processor_time(pid: u32) -> Option<Duration> {
     if unsafe { mach_timebase_info(&mut timebase) } != 0 || timebase.denominator == 0 {
         return None;
     }
-    let ticks = u128::from(usage.ri_user_time) + u128::from(usage.ri_system_time);
-    let nanos = ticks * u128::from(timebase.numerator) / u128::from(timebase.denominator);
+    let mach_ticks = u128::from(usage.ri_user_time) + u128::from(usage.ri_system_time);
+    let nanos = mach_ticks * u128::from(timebase.numerator) / u128::from(timebase.denominator);
     Some(Duration::from_nanos(u64::try_from(nanos).unwrap_or(u64::MAX)))
 }
 

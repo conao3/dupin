@@ -13,7 +13,6 @@ use crate::extensions::{Extension, ExtensionProvider, QUERY_DEADLINE, Role};
 use crate::ui::Ui;
 
 pub(super) const FEATURE: Feature = Feature {
-    reload,
     permissions: &[
         PermissionUse {
             capability: Capability::Permission(Permission::of(calendar::PERMISSION)),
@@ -81,7 +80,7 @@ pub(crate) fn hand_over(
 
 const DEFAULT_SEARCH_ROWS: usize = 8;
 
-fn reload(ui: &mut Ui, config: &Config, commands: &mut ConfiguredCommands) -> bool {
+pub(super) fn register(ui: &mut Ui, config: &Config, commands: &mut ConfiguredCommands) -> bool {
     ui.watch_extensions(config.extensions);
     ui.install_extensions(commands)
 }

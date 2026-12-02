@@ -17,7 +17,7 @@ const WORD_COUNT: &str = include_str!("../fixtures/word-count.js");
 const SEARCH_QUERY: &str = "pr";
 const WORD_QUERY: &str = "two words";
 const SEARCH_ROWS: usize = 50;
-const WORKER_STACK: usize = 2 * 1024 * 1024;
+const DEFAULT_THREAD_STACK: usize = 2 * 1024 * 1024;
 const WARM_GATE_P95_MS: f64 = 5.0;
 const WARM_GATE_P99_MS: f64 = 10.0;
 const COLD_GATE_P95_MS: f64 = 20.0;
@@ -78,7 +78,7 @@ fn main() {
 
 fn on_worker<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
     thread::Builder::new()
-        .stack_size(WORKER_STACK)
+        .stack_size(DEFAULT_THREAD_STACK)
         .spawn(work)
         .expect("spawn worker")
         .join()
@@ -435,7 +435,7 @@ fn all(label: &str, samples: usize, runs: usize) -> Json {
             "outer_limit_ms": OUTER_LIMIT.as_millis(),
             "kill_after_ms": KILL_AFTER.as_millis(),
             "heap_slack_bytes": HEAP_SLACK,
-            "worker_stack_bytes": WORKER_STACK,
+            "worker_stack_bytes": DEFAULT_THREAD_STACK,
         },
         "warm": {"search_400": search_warm, "word_count": word_warm},
         "cold": {"bytecode": cold_bytecode, "source": cold_source},

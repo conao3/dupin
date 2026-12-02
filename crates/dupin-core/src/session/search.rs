@@ -215,7 +215,41 @@ impl Session {
             return false;
         }
         let selected = self.held_selection();
-        let state = self.search.providers.get_mut(&origin).unwrap();
+        self.take_delivery(&origin, delivery);
+        let pending = self
+            .search
+            .providers
+            .values()
+            .any(|s| s.phase == ProviderPhase::Pending);
+        let show_fallback = self
+            .search
+            .providers
+            .values()
+            .filter(|state| !state.fallback)
+            .all(|state| state.phase != ProviderPhase::Pending && state.items.is_empty());
+        let (items, origins) = self.merged_rows(show_fallback);
+        if items.is_empty()
+            && pending
+            && matches!(self.search.results, Results::Searching { replaced: false })
+        {
+            self.keep_rows_still_pending();
+            return true;
+        }
+        let (items, origins) = self.move_providers_own_rows_into_the_suggestion_slots(items, origins);
+        self.search.items = items;
+        self.search.origins = origins;
+        self.prune_presentations();
+        self.restore_selection(selected, show_fallback);
+        self.search.results = if pending {
+            Results::Searching { replaced: true }
+        } else {
+            Results::Done
+        };
+        true
+    }
+
+    fn take_delivery(&mut self, origin: &CommandId, delivery: Delivery) {
+        let state = self.search.providers.get_mut(origin).unwrap();
         let limit = state.candidate_limit;
         let batch = match delivery {
             Delivery::Batch { items, .. } => Batch::from(items),
@@ -278,17 +312,9 @@ impl Session {
                 .unwrap()
                 .rerank(&mut state.items, &self.search.query, (self.clock)());
         }
-        let pending = self
-            .search
-            .providers
-            .values()
-            .any(|s| s.phase == ProviderPhase::Pending);
-        let show_fallback = self
-            .search
-            .providers
-            .values()
-            .filter(|state| !state.fallback)
-            .all(|state| state.phase != ProviderPhase::Pending && state.items.is_empty());
+    }
+
+    fn merged_rows(&self, show_fallback: bool) -> (Vec<Item>, Vec<CommandId>) {
         let mut items = Vec::new();
         let mut origins = Vec::new();
         let mut order = self.search.active_order.clone();
@@ -313,37 +339,42 @@ impl Session {
                 origins.push(id.clone());
             }
         }
-        if items.is_empty()
-            && pending
-            && matches!(self.search.results, Results::Searching { replaced: false })
-        {
-            let previous_items = std::mem::take(&mut self.search.items);
-            let previous_origins = std::mem::take(&mut self.search.origins);
-            let previous_selection = self.search.selected;
-            self.search.selected = 0;
-            for (index, (item, origin)) in previous_items.into_iter().zip(previous_origins).enumerate() {
-                if self
-                    .search
-                    .providers
-                    .get(&origin)
-                    .is_some_and(|state| state.phase == ProviderPhase::Pending)
-                {
-                    if index == previous_selection {
-                        self.search.selected = self.search.items.len();
-                    }
-                    self.search.items.push(item);
-                    self.search.origins.push(origin);
+        (items, origins)
+    }
+
+    fn keep_rows_still_pending(&mut self) {
+        let previous_items = std::mem::take(&mut self.search.items);
+        let previous_origins = std::mem::take(&mut self.search.origins);
+        let previous_selection = self.search.selected;
+        self.search.selected = 0;
+        for (index, (item, origin)) in previous_items.into_iter().zip(previous_origins).enumerate() {
+            if self
+                .search
+                .providers
+                .get(&origin)
+                .is_some_and(|state| state.phase == ProviderPhase::Pending)
+            {
+                if index == previous_selection {
+                    self.search.selected = self.search.items.len();
                 }
+                self.search.items.push(item);
+                self.search.origins.push(origin);
             }
-            return true;
         }
-        let mut found = HashMap::new();
+    }
+
+    fn move_providers_own_rows_into_the_suggestion_slots(
+        &self,
+        items: Vec<Item>,
+        origins: Vec<CommandId>,
+    ) -> (Vec<Item>, Vec<CommandId>) {
+        let mut providers_own_rows = HashMap::new();
         let (kept_items, kept_origins): (Vec<_>, Vec<_>) = items
             .into_iter()
             .zip(origins)
             .filter_map(|(item, origin)| {
                 if self.search.suggestions.iter().any(|row| row.id == item.id) {
-                    found.insert(item.id.clone(), item);
+                    providers_own_rows.insert(item.id.clone(), item);
                     None
                 } else {
                     Some((item, origin))
@@ -358,14 +389,18 @@ impl Session {
             } else {
                 after + index - self.search.leading
             };
-            let item = found.remove(&item.id).unwrap_or_else(|| item.clone());
+            let item = providers_own_rows
+                .remove(&item.id)
+                .unwrap_or_else(|| item.clone());
             items.insert(at.min(items.len()), item);
             origins.insert(at.min(origins.len()), keywords::origin());
         }
         items.truncate(self.search.active_limit);
         origins.truncate(self.search.active_limit);
-        self.search.items = items;
-        self.search.origins = origins;
+        (items, origins)
+    }
+
+    fn prune_presentations(&mut self) {
         let providers = &self.search.providers;
         let suggestions = &self.search.suggestions;
         self.search.presentations.retain(|origin, rows| {
@@ -378,13 +413,6 @@ impl Session {
                 !rows.is_empty()
             })
         });
-        self.restore_selection(selected, show_fallback);
-        self.search.results = if pending {
-            Results::Searching { replaced: true }
-        } else {
-            Results::Done
-        };
-        true
     }
 
     pub(super) fn search(&mut self) -> Vec<Effect> {

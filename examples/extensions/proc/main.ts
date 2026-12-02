@@ -14,7 +14,7 @@ import {
 import type { Process } from './ps.ts';
 
 const TTL_SECONDS = 2;
-const PART = 400;
+const ROWS_PER_PART = 400;
 
 interface Target {
 	pid: number;
@@ -57,10 +57,10 @@ function row(
 		title: process.name,
 		subtitle: cut(`${process.pid} · ${process.user} · ${command ?? process.path}`, 160),
 		keywords: [String(process.pid), process.user],
-		time: now - process.elapsed,
+		time: now - process.elapsedMs,
 		accessories: [
 			{ text: `${process.cpu.toFixed(1)}%` },
-			{ text: memory(process.rss) },
+			{ text: memory(process.rssKib) },
 			{ freshness: now },
 		],
 		actions,
@@ -71,7 +71,7 @@ export async function items(ctx: ItemsContext): Promise<ItemsResult> {
 	const after = ctx.reason === 'more' ? Number(ctx.cursor ?? 0) : 0;
 	const processes = parseProcesses(await run('processes'));
 	const uid = ownUid(processes);
-	const part = processes.filter((process) => process.pid > after).slice(0, PART);
+	const part = processes.filter((process) => process.pid > after).slice(0, ROWS_PER_PART);
 	const commands = part.length
 		? parseCommands(await run('commands', { pids: part.map((process) => process.pid).join(',') }))
 		: new Map<number, string>();

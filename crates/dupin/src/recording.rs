@@ -7,11 +7,11 @@ pub const RECORDING: &str = "DUPIN_RECORDING";
 
 pub fn active() -> bool {
     static ACTIVE: OnceLock<bool> = OnceLock::new();
-    *ACTIVE.get_or_init(|| {
-        std::env::var_os(RECORDING).is_some_and(|value| value == "1")
-            && std::env::var_os("HOME")
-                .is_some_and(|home| account_home().is_some_and(|account| account != home))
-    })
+    *ACTIVE.get_or_init(|| std::env::var_os(RECORDING).is_some_and(|value| value == "1") && scratch_home())
+}
+
+fn scratch_home() -> bool {
+    std::env::var_os("HOME").is_some_and(|home| account_home().is_some_and(|account| account != home))
 }
 
 fn account_home() -> Option<PathBuf> {

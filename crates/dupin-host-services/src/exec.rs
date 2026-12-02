@@ -222,82 +222,14 @@ impl Profile {
         if template.len() > MAX_ARGS {
             return Err(invalid("at most 64 arguments are allowed"));
         }
-        for (input, spec) in &inputs {
-            if !valid_name(input) {
-                return Err(invalid(format!("{input:?} is not a valid input name")));
-            }
-            match &spec.kind {
-                InputKind::Text { max_bytes, .. } if *max_bytes == 0 || *max_bytes > MAX_TEXT_BYTES => {
-                    return Err(invalid(format!("{input} must allow 1 to 16384 bytes")));
-                }
-                InputKind::Integer { min, max } if min > max => {
-                    return Err(invalid(format!("{input} has an empty range")));
-                }
-                InputKind::Choice(choices)
-                    if choices.is_empty() || !choices.iter().all(|choice| displayable(choice)) =>
-                {
-                    return Err(invalid(format!(
-                        "{input} needs choices without control or invisible formatting characters"
-                    )));
-                }
-                _ => {}
-            }
-        }
+        validate::inputs(&inputs)?;
         let args = template
             .iter()
             .map(|arg| parse_arg(arg, &inputs))
             .collect::<Result<Vec<_>, _>>()?;
-        let mut after_separator = false;
-        for pair @ [first, _] in args.array_windows() {
-            after_separator |= matches!(first, Arg::Literal(text) if text == "--");
-            if let [Arg::Literal(option), Arg::Input { prefix, name, .. }] = pair
-                && !after_separator
-                && option.starts_with('-')
-                && option != "-"
-                && option != "--"
-                && !option.contains('=')
-                && prefix.is_empty()
-                && !inputs[name].required
-            {
-                return Err(invalid(format!(
-                    "{name} is optional, so it cannot follow {option:?} as its own argument: leaving it out \
-                     would hand the next argument to that option; write them as one argument, such as \
-                     \"{option}={{{name}}}\", or make {name} required"
-                )));
-            }
-        }
-        if let Some(unused) = inputs.keys().find(|input| {
-            !args
-                .iter()
-                .any(|arg| matches!(arg, Arg::Input { name, .. } if name == *input))
-        }) {
-            return Err(invalid(format!("{unused} is not used by the arguments")));
-        }
-        if options.timeout.is_zero() || options.timeout > MAX_TIMEOUT {
-            return Err(invalid("the timeout must be between zero and five minutes"));
-        }
-        if options.output_bytes > MAX_OUTPUT_BYTES {
-            return Err(invalid("output is limited to 1 MiB"));
-        }
-        if matches!(target, Target::Script(_)) && options.ssh_agent {
-            return Err(invalid(
-                "script commands already run with Dupin's own environment",
-            ));
-        }
-        match (&target, &options.working_directory) {
-            (Target::Script(_), Some(_)) => {
-                return Err(invalid("script commands run in your home folder"));
-            }
-            (_, Some(directory)) if !directory.is_absolute() => {
-                return Err(invalid("the working folder must be absolute"));
-            }
-            (_, Some(directory)) if !displayable(&directory.to_string_lossy()) => {
-                return Err(invalid(
-                    "the working folder contains control or invisible formatting characters",
-                ));
-            }
-            _ => {}
-        }
+        validate::option_values(&args, &inputs)?;
+        validate::all_used(&args, &inputs)?;
+        validate::options(&target, &options)?;
         Ok(Self {
             name: name.into(),
             target,
@@ -349,96 +281,6 @@ impl Profile {
             return Err(problem("arguments", "longer than 64 KiB in total"));
         }
         Ok(argv)
-    }
-
-    pub fn describe(&self) -> String {
-        let program = match &self.target {
-            Target::Executable(path) => crate::display_path(path),
-            Target::Script(name) => format!("your script command {name:?}"),
-        };
-        let args: Vec<_> = self
-            .args
-            .iter()
-            .map(|arg| match arg {
-                Arg::Literal(text) => quote(text),
-                Arg::Input { prefix, name, suffix } => {
-                    let input = &self.inputs[name];
-                    let optional = if input.required { "" } else { ", optional" };
-                    let kind = match &input.kind {
-                        InputKind::Text {
-                            max_bytes,
-                            multiline,
-                            option_like,
-                        } => {
-                            let mut kind = format!("text up to {max_bytes} bytes");
-                            if *multiline {
-                                kind.push_str(" on one or more lines");
-                            }
-                            if *option_like {
-                                kind.push_str(", which may start with - and act as an option");
-                            }
-                            kind
-                        }
-                        InputKind::Integer { min, max } => format!("whole number {min}–{max}"),
-                        InputKind::Choice(choices) => format!(
-                            "one of {}",
-                            choices
-                                .iter()
-                                .map(|choice| quote(choice))
-                                .collect::<Vec<_>>()
-                                .join(", ")
-                        ),
-                    };
-                    let placeholder = format!("{prefix}‹{name}: {kind}{optional}›{suffix}");
-                    if quote(&format!("{prefix}{suffix}x")).starts_with('\'') {
-                        format!("'{placeholder}'")
-                    } else {
-                        placeholder
-                    }
-                }
-            })
-            .collect();
-        let mut lines = vec![if args.is_empty() {
-            format!("Runs {program} with no arguments.")
-        } else {
-            format!("Runs {program} with arguments: {}", args.join(" "))
-        }];
-        let variables = if self.options.ssh_agent {
-            "PATH, HOME, TMPDIR, LANG, USER and SSH_AUTH_SOCK"
-        } else {
-            "PATH, HOME, TMPDIR, LANG and USER"
-        };
-        lines.push(match (&self.target, &self.options.working_directory) {
-            (Target::Script(_), _) => {
-                "Runs in your home folder with Dupin's own environment, as when you run the script from Dupin."
-                    .into()
-            }
-            (_, Some(directory)) => format!(
-                "Runs in {} with only {variables} set.",
-                crate::display_path(directory)
-            ),
-            (_, None) => format!("Runs in your home folder with only {variables} set."),
-        });
-        if self.options.ssh_agent {
-            lines.push("SSH_AUTH_SOCK lets it use every key your SSH agent holds.".into());
-        }
-        lines.push(
-            "It runs with your full user access and can use its own credentials, configuration and hooks."
-                .into(),
-        );
-        lines.push(format!(
-            "Dupin stops it and its child processes after {} s.",
-            self.options.timeout.as_secs_f64()
-        ));
-        lines.push(if self.options.return_output {
-            format!(
-                "The extension receives the exit status and up to {} KiB of its output.",
-                self.options.output_bytes.div_ceil(1024)
-            )
-        } else {
-            "The extension receives only the exit status, not the output.".into()
-        });
-        lines.join("\n")
     }
 
     pub fn prepare(
@@ -644,6 +486,9 @@ pub fn run(
         output,
     })
 }
+
+mod describe;
+mod validate;
 
 #[cfg(test)]
 mod tests;

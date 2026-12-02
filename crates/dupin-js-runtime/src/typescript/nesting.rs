@@ -12,7 +12,7 @@ enum Open {
 pub(super) fn too_deep(source: &[u8]) -> Option<usize> {
     let mut open: Vec<Open> = Vec::new();
     let mut at = 0;
-    let mut operand = false;
+    let mut after_operand = false;
     let mut name = false;
     while at < source.len() {
         let byte = source[at];
@@ -37,7 +37,7 @@ pub(super) fn too_deep(source: &[u8]) -> Option<usize> {
             }
             b'\'' | b'"' => {
                 at = string_end(source, at);
-                operand = true;
+                after_operand = true;
                 name = false;
                 continue;
             }
@@ -46,9 +46,9 @@ pub(super) fn too_deep(source: &[u8]) -> Option<usize> {
                 at = end;
                 if interpolation {
                     open.push(Open::Interpolation);
-                    operand = false;
+                    after_operand = false;
                 } else {
-                    operand = true;
+                    after_operand = true;
                 }
                 name = false;
                 if open.len() > MAX_DEPTH {
@@ -56,9 +56,9 @@ pub(super) fn too_deep(source: &[u8]) -> Option<usize> {
                 }
                 continue;
             }
-            b'/' if !operand => {
+            b'/' if !after_operand => {
                 at = regex_end(source, at);
-                operand = true;
+                after_operand = true;
                 name = false;
                 continue;
             }
@@ -84,9 +84,9 @@ pub(super) fn too_deep(source: &[u8]) -> Option<usize> {
                     at = end;
                     if interpolation {
                         open.push(Open::Interpolation);
-                        operand = false;
+                        after_operand = false;
                     } else {
-                        operand = true;
+                        after_operand = true;
                     }
                     name = false;
                     continue;
@@ -112,7 +112,7 @@ pub(super) fn too_deep(source: &[u8]) -> Option<usize> {
                 ends_operand = !BEFORE_EXPRESSION.contains(&word);
                 is_name = ends_operand && !byte.is_ascii_digit();
                 at += length;
-                operand = ends_operand;
+                after_operand = ends_operand;
                 name = is_name;
                 continue;
             }
@@ -121,7 +121,7 @@ pub(super) fn too_deep(source: &[u8]) -> Option<usize> {
         if open.len() > MAX_DEPTH {
             return Some(at);
         }
-        operand = ends_operand;
+        after_operand = ends_operand;
         name = is_name;
         at += 1;
     }

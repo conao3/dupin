@@ -271,7 +271,8 @@ pub struct OutputLine {
     pub text: Arc<str>,
 }
 
-const OUTPUT_LINE_OVERHEAD: usize = size_of::<OutputLine>() + 2 * size_of::<usize>();
+const ARC_COUNTS: usize = 2 * size_of::<usize>();
+const OUTPUT_LINE_OVERHEAD: usize = size_of::<OutputLine>() + ARC_COUNTS;
 
 #[derive(Clone, Debug, Default)]
 pub struct OutputBuffer {

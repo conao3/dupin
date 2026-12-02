@@ -4,6 +4,8 @@ use docs-images.nu [
     MANIFEST
     GLASS
     CLIP_FPS
+    DEMO_FRAME
+    even-for-h264
     manifest-entries
     image-id
     image-themes
@@ -18,8 +20,8 @@ use e2e/keys.nu key-script
 use headless-config.nu only-env
 
 const STAGE = path self docs-glass/Stage.swift
-const MARGIN = 32
-const FRAME = {width: 680, height: 578}
+const WALLPAPER_MARGIN = 32
+const PANEL_FADE_IN = 1sec
 
 const WALLPAPERS = {
     dusk: {
@@ -170,7 +172,7 @@ def main [
     rm --recursive --force $tmp
     mkdir $tmp
     let stage = $tmp | path join stage
-    ^env -u SDKROOT -u DEVELOPER_DIR /usr/bin/swiftc -O -framework AppKit $STAGE -o $stage
+    system-swiftc -O -framework AppKit $STAGE -o $stage
     if (^$stage preflight | complete).exit_code != 0 {
         error make {
             msg: "this terminal may not record the screen: allow it in System Settings → Privacy & Security → Screen Recording, then run this again"
@@ -198,6 +200,10 @@ def main [
     {clips: $captured} | to json --tabs 1 | $"($in)\n" | save --force $GLASS
     if $retina != null { job kill $retina }
     $recorded | select image bytes wallpaper scale
+}
+
+def --wrapped system-swiftc [...args: string] {
+    ^env -u SDKROOT -u DEVELOPER_DIR /usr/bin/swiftc ...$args
 }
 
 def retina-display [stage: path]: nothing -> any {
@@ -406,9 +412,7 @@ def record-clip [
             )
             true | job send 0 --tag 1
         } | ignore
-        wait-for "the recording's first frame" { ($progress | path exists) and ((open --raw $progress) =~ '(?m)^out_time_us=[1-9]') }
-        let written = open --raw $progress | parse --regex '(?m)^out_time_us=(?P<us>\d+)' | last | get us | into int
-        let started = (date now) - ($written * 1us)
+        let started = recording-start $progress
         wait-for $"($id) to open; see ($log)" {
             (
                 ^/usr/bin/env ...$launch $binary open | complete
@@ -416,26 +420,14 @@ def record-clip [
         }
         let pid = dupin-pid $binary
         wait-for $"($id)'s panel to show; see ($log)" { (^$stage panel ($pid | into string) | complete).exit_code == 0 }
-        sleep 1sec
+        sleep $PANEL_FADE_IN
         print --stderr (^$stage windows)
         let mark = $tmp | path join $"($name).start"
         job spawn {
             ^osascript -e (steps-script $timeline.events $mark) | complete | ignore
             true | job send 0 --tag 2
         } | ignore
-        mut frames = []
-        loop {
-            let reply = ^$stage panel ($pid | into string) | complete
-            if $reply.exit_code == 0 {
-                $frames = $frames | append ($reply.stdout | from json)
-            }
-            if (try {
-                job recv --tag 2 --timeout 200ms | ignore
-                true
-            } catch {
-                false
-            }) { break }
-        }
+        let frames = track-panel $stage $pid
         job recv --tag 1 --timeout 60sec | ignore
         if ($frames | is-empty) {
             error make {msg: $"($id): the panel never showed; see ($log)"}
@@ -462,6 +454,29 @@ def record-clip [
     $outcome.clip
 }
 
+def recording-start [progress: path]: nothing -> datetime {
+    wait-for "the recording's first frame" { ($progress | path exists) and ((open --raw $progress) =~ '(?m)^out_time_us=[1-9]') }
+    let written = open --raw $progress | parse --regex '(?m)^out_time_us=(?P<us>\d+)' | last | get us | into int
+    (date now) - ($written * 1us)
+}
+
+def track-panel [stage: path, pid: int]: nothing -> list<record> {
+    mut frames = []
+    loop {
+        let reply = ^$stage panel ($pid | into string) | complete
+        if $reply.exit_code == 0 {
+            $frames = $frames | append ($reply.stdout | from json)
+        }
+        if (try {
+            job recv --tag 2 --timeout 200ms | ignore
+            true
+        } catch {
+            false
+        }) { break }
+    }
+    $frames
+}
+
 def finish-glass [
     clip: record
     timeline: record
@@ -473,7 +488,7 @@ def finish-glass [
     let id = image-id $clip
     let name = $id | str replace --all / -
     let scale = $panel.scale
-    let margin = $MARGIN * $scale | math round
+    let margin = $WALLPAPER_MARGIN * $scale | math round
     let x = [
         ($panel.x - $margin)
         0
@@ -482,8 +497,8 @@ def finish-glass [
         ($panel.y - $margin)
         0
     ] | math max
-    let width = ($FRAME.width * $scale + 2 * $margin) // 2 * 2
-    let height = ($width * $FRAME.height / $FRAME.width | math ceil) // 2 * 2 + 2
+    let width = $DEMO_FRAME.width * $scale + 2 * $margin | even-for-h264
+    let height = ($width * $DEMO_FRAME.height / $DEMO_FRAME.width | math ceil | even-for-h264) + 2
     if $height > $panel.bottom {
         error make {
             msg: $"($id): a ($width)x($height) cut doesn't fit above the Dock, at ($panel.bottom)"

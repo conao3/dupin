@@ -1,5 +1,5 @@
 const ROWS = 5000;
-const PART = 500;
+const MAX_ROWS_PER_ANSWER = 500;
 
 const first = [
 	'Terminal',
@@ -42,7 +42,7 @@ function row(index) {
 
 export function items(ctx) {
 	const start = ctx.reason === 'more' ? Number(ctx.cursor) : 0;
-	const end = Math.min(start + PART, ROWS);
+	const end = Math.min(start + MAX_ROWS_PER_ANSWER, ROWS);
 	const rows = [];
 	for (let index = start; index < end; index += 1) rows.push(row(index));
 	const more = end < ROWS;

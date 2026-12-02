@@ -274,7 +274,7 @@ impl Cached {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         held.retain(|shared| shared.strong_count() > 0);
-        let mut others: Vec<Arc<Shared>> = held
+        let others: Vec<Arc<Shared>> = held
             .iter()
             .filter_map(Weak::upgrade)
             .filter(|shared| !Arc::ptr_eq(shared, &self.shared))
@@ -282,8 +282,12 @@ impl Cached {
         drop(held);
         let weight = |shared: &Shared| shared.bytes.load(Ordering::Relaxed);
         let mut total = weight(&self.shared) + others.iter().map(|shared| weight(shared)).sum::<usize>();
-        others.sort_by_cached_key(|shared| shared.used.load(Ordering::Relaxed));
-        for other in others {
+        let mut by_use: Vec<(u64, Arc<Shared>)> = others
+            .into_iter()
+            .map(|shared| (shared.used.load(Ordering::Relaxed), shared))
+            .collect();
+        by_use.sort_by_key(|(used, _)| *used);
+        for (_, other) in by_use {
             if total <= BUDGET_BYTES {
                 return;
             }

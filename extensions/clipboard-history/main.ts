@@ -10,6 +10,9 @@ import type {
 	Metadata,
 	StoredRecord,
 } from 'dupin';
+import { decode, encode } from './cursor.ts';
+import type { Cursor } from './cursor.ts';
+import { clip, cyrb53, finderSize, line, lines, plural, utf8 } from './text.ts';
 
 interface Preferences {
 	retention: '1d' | '7d' | '30d' | '90d' | 'forever';
@@ -36,16 +39,6 @@ type Stored = (
 
 type Copy = Extract<Stored, { kind: 'text' | 'image' | 'files' }>;
 
-interface Cursor {
-	s: number;
-	o: number;
-	b: number;
-	n?: number;
-	l?: number;
-	p?: number;
-	c?: string;
-}
-
 const DAY_MS = 864e5;
 const RETENTION_MS: Record<Preferences['retention'], number> = {
 	'1d': DAY_MS,
@@ -59,20 +52,22 @@ const TITLE_BYTES = 512;
 const SUBTITLE_BYTES = 2048;
 const MATCH_BYTES = 64 * 1024;
 const FILE_BYTES = 4096;
+const FILE_PATH_COPIES = 2;
 const METADATA_BYTES = 512;
 const MIN_TITLE_BYTES = 48;
 const ROW_BYTES = 480;
 const TYPICAL_MIN_ROW = ROW_BYTES + MIN_TITLE_BYTES + 32;
-const LARGEST_MIN_ROW = ROW_BYTES + MIN_TITLE_BYTES + SUBTITLE_BYTES + 2 * FILE_BYTES;
+const LARGEST_MIN_ROW =
+	ROW_BYTES + MIN_TITLE_BYTES + SUBTITLE_BYTES + FILE_PATH_COPIES * FILE_BYTES;
 const PART_BYTES = 960 * 1024;
 const CATALOGUE_BYTES = 8 * 1024 * 1024 - 256 * 1024;
 const LOAD_BYTES = 6.5 * 1024 * 1024;
 const PAGE = 200;
 const PART_ROWS = 500;
-const MAX_DELETES = 150;
+const MAX_DELETES_PER_CALL = 150;
 const MAX_TRIM = 100;
 const MAX_EVICTIONS = 32;
-const TTL = 3600;
+const RETENTION_RECHECK_SECONDS = 3600;
 
 function preferences(context: { preferences: Readonly<Record<string, unknown>> }): Preferences {
 	return context.preferences as unknown as Preferences;
@@ -99,88 +94,6 @@ function cutoffOf(prefs: Preferences): number {
 	return Date.now() - RETENTION_MS[prefs.retention];
 }
 
-function hash(text: string): string {
-	let h1 = 0xdeadbeef;
-	let h2 = 0x41c6ce57;
-	for (let index = 0; index < text.length; index++) {
-		const code = text.charCodeAt(index);
-		h1 = Math.imul(h1 ^ code, 2654435761);
-		h2 = Math.imul(h2 ^ code, 1597334677);
-	}
-	h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-	h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-	return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
-}
-
-function utf8(text: string): number {
-	const wide = text.replace(/[^\u0080-￿]+/g, '');
-	let bytes = text.length - wide.length;
-	for (let index = 0; index < wide.length; index++) {
-		const code = wide.charCodeAt(index);
-		if (code < 0x800) bytes += 2;
-		else if (code >= 0xd800 && code < 0xdc00 && (wide.charCodeAt(index + 1) & 0xfc00) === 0xdc00) {
-			bytes += 4;
-			index++;
-		} else bytes += 3;
-	}
-	return bytes;
-}
-
-function clip(text: string, bytes: number, chars = Infinity, more = ''): string {
-	let end = text.length;
-	if (chars < text.length) {
-		let count = 0;
-		end = 0;
-		for (const char of text) {
-			if (count === chars) break;
-			end += char.length;
-			count++;
-		}
-	}
-	if (end === text.length && utf8(text) <= bytes) return text;
-	const room = bytes - utf8(more);
-	let low = 0;
-	let high = end;
-	while (low < high) {
-		const middle = Math.ceil((low + high) / 2);
-		if (utf8(text.slice(0, middle)) <= room) low = middle;
-		else high = middle - 1;
-	}
-	if (low > 0 && (text.charCodeAt(low - 1) & 0xfc00) === 0xd800) low--;
-	return low === 0 ? '' : `${text.slice(0, low)}${more}`;
-}
-
-function line(text: string): string {
-	let shown = '';
-	for (const word of text.split(/\s+/u)) {
-		if (!word) continue;
-		shown = shown ? `${shown} ${word}` : word;
-		if (shown.length >= TITLE_CHARS && Array.from(shown).length >= TITLE_CHARS) break;
-	}
-	return shown;
-}
-
-function plural(count: number, one: string, many: string): string {
-	return `${count} ${count === 1 ? one : many}`;
-}
-
-function size(bytes: number): string {
-	const units = ['KB', 'MB', 'GB', 'TB'];
-	if (bytes < 1000) return `${bytes} B`;
-	let value = bytes / 1000;
-	let unit = 0;
-	while (value >= 999.95 && unit + 1 < units.length) {
-		value /= 1000;
-		unit++;
-	}
-	return `${value < 10 ? value.toFixed(1) : value.toFixed(0)} ${units[unit]}`;
-}
-
-function lines(text: string): number {
-	const parts = text.split(/\r?\n/u);
-	return parts.at(-1) === '' ? parts.length - 1 : parts.length;
-}
-
 interface View {
 	title: string;
 	subtitle: string;
@@ -197,7 +110,7 @@ function view(record: StoredRecord, copy: Copy): View {
 		case 'text': {
 			const count = lines(copy.text);
 			return {
-				title: line(copy.text),
+				title: line(copy.text, TITLE_CHARS),
 				subtitle:
 					count > 1
 						? plural(count, 'line', 'lines')
@@ -207,7 +120,7 @@ function view(record: StoredRecord, copy: Copy): View {
 		}
 		case 'image': {
 			const dimensions = `${copy.width}×${copy.height}`;
-			const shown = size(copy.size);
+			const shown = finderSize(copy.size);
 			const blob = record.blobs[0]?.handle;
 			return {
 				title: `Image · ${dimensions} PNG`,
@@ -237,7 +150,7 @@ function view(record: StoredRecord, copy: Copy): View {
 				file && first.handle && PICTURE.test(first.name)
 					? { path: first.path, handle: first.handle }
 					: undefined;
-			const shown = first.size === undefined ? undefined : size(first.size);
+			const shown = first.size === undefined ? undefined : finderSize(first.size);
 			const alone = copy.files.length === 1;
 			return {
 				title: copy.files.map((file) => file.name).join(', '),
@@ -284,7 +197,7 @@ function fixedCost(shown: View): number {
 	return (
 		ROW_BYTES +
 		utf8(clip(shown.subtitle, SUBTITLE_BYTES)) +
-		2 * utf8(shown.file ?? '') +
+		FILE_PATH_COPIES * utf8(shown.file ?? '') +
 		imageCost(shown.image) +
 		detailCost(shown.image, shown.metadata)
 	);
@@ -300,7 +213,7 @@ function cost(item: CatalogueItem): number {
 		utf8(item.title) +
 		utf8(item.subtitle ?? '') +
 		utf8(item.matchText ?? '') +
-		2 * utf8(item.file ?? '') +
+		FILE_PATH_COPIES * utf8(item.file ?? '') +
 		imageCost(item.image) +
 		detailCost(item.detail?.image, item.detail?.metadata)
 	);
@@ -337,29 +250,30 @@ function row(record: StoredRecord, copy: Copy, shown: View, room: number): Catal
 	};
 }
 
-function parse(cursor: string | null): Cursor | null {
-	if (!cursor) return null;
-	try {
-		const parsed = JSON.parse(cursor) as Cursor;
-		return typeof parsed.s === 'number' && typeof parsed.b === 'number' ? parsed : null;
-	} catch {
-		return null;
-	}
-}
-
 function seqOf(record: StoredRecord): number {
 	return data(record).seq ?? 0;
 }
 
+async function deleteKeepingNewestSeq(
+	record: StoredRecord,
+	stored: Stored,
+	newest: string | undefined,
+): Promise<void> {
+	await storage.delete(record.id);
+	if (record.id !== newest) return;
+	await storage.put({ kind: 'removed', ids: [], copiedAt: Date.now(), seq: stored.seq ?? 0 });
+}
+
 async function load(from: Cursor | null, prefs: Preferences): Promise<ItemsResult> {
 	const cutoff = cutoffOf(prefs);
-	const expected = from?.n ?? Math.min(prefs.maxEntries, (await storage.usage()).entries);
-	let seq = from?.s ?? 0;
-	let oldest = from?.o ?? Number.MAX_SAFE_INTEGER;
-	let bytes = from?.b ?? 0;
-	let listed = from?.l ?? 0;
-	let before = from?.c;
-	const part = (from?.p ?? 0) + 1;
+	const expected =
+		from?.expectedRows ?? Math.min(prefs.maxEntries, (await storage.usage()).entries);
+	let seq = from?.newestSeq ?? 0;
+	let oldest = from?.oldestKept ?? Number.MAX_SAFE_INTEGER;
+	let bytes = from?.rowBytes ?? 0;
+	let listed = from?.listedRows ?? 0;
+	let before = from?.storageCursor;
+	const part = (from?.partsSent ?? 0) + 1;
 	const rows: CatalogueItem[] = [];
 	let partBytes = 0;
 	let deletes = 0;
@@ -380,17 +294,9 @@ async function load(from: Cursor | null, prefs: Preferences): Promise<ItemsResul
 			if (kept(stored, prefs, cutoff) && listed + shown.length < prefs.maxEntries) {
 				const copyView = view(record, stored);
 				shown.push({ record, copy: stored, view: copyView, min: minCost(copyView) });
-			} else if (deletes < MAX_DELETES && (isCopy(stored) || record.id !== newest)) {
-				await storage.delete(record.id);
+			} else if (deletes < MAX_DELETES_PER_CALL && (isCopy(stored) || record.id !== newest)) {
+				await deleteKeepingNewestSeq(record, stored, newest);
 				deletes++;
-				if (record.id === newest) {
-					await storage.put({
-						kind: 'removed',
-						ids: [],
-						copiedAt: Date.now(),
-						seq: stored.seq ?? 0,
-					});
-				}
 			}
 		}
 		let pageReserve = shown.reduce((sum, entry) => sum + entry.min, 0);
@@ -421,9 +327,17 @@ async function load(from: Cursor | null, prefs: Preferences): Promise<ItemsResul
 		}
 	}
 	const cursor: Cursor = done
-		? { s: seq, o: oldest, b: bytes }
-		: { s: seq, o: oldest, b: bytes, n: expected, l: listed, p: part, c: before };
-	const answer = { cursor: JSON.stringify(cursor), more: !done, ttl: TTL };
+		? { newestSeq: seq, oldestKept: oldest, rowBytes: bytes }
+		: {
+				newestSeq: seq,
+				oldestKept: oldest,
+				rowBytes: bytes,
+				expectedRows: expected,
+				listedRows: listed,
+				partsSent: part,
+				storageCursor: before,
+			};
+	const answer = { cursor: encode(cursor), more: !done, ttl: RETENTION_RECHECK_SECONDS };
 	return from ? { ...answer, type: 'update', append: rows } : { ...answer, items: rows };
 }
 
@@ -432,17 +346,17 @@ async function changes(cursor: Cursor, prefs: Preferences): Promise<ItemsResult 
 	if (page.records.length === 0) {
 		return {
 			items: [],
-			cursor: JSON.stringify({ s: 0, o: Number.MAX_SAFE_INTEGER, b: 0 }),
-			ttl: TTL,
+			cursor: encode({ newestSeq: 0, oldestKept: Number.MAX_SAFE_INTEGER, rowBytes: 0 }),
+			ttl: RETENTION_RECHECK_SECONDS,
 		};
 	}
-	const fresh = page.records.filter((record) => seqOf(record) > cursor.s);
+	const fresh = page.records.filter((record) => seqOf(record) > cursor.newestSeq);
 	if (fresh.length === page.records.length && page.next) return null;
 	const cutoff = cutoffOf(prefs);
 	const shown: { record: StoredRecord; copy: Copy; view: View; min: number }[] = [];
 	const remove: string[] = [];
 	const notes: string[] = [];
-	let seq = cursor.s;
+	let seq = cursor.newestSeq;
 	for (const record of fresh) {
 		const stored = data(record);
 		seq = Math.max(seq, stored.seq ?? 0);
@@ -463,10 +377,10 @@ async function changes(cursor: Cursor, prefs: Preferences): Promise<ItemsResult 
 	const prepend: CatalogueItem[] = [];
 	let reserve = shown.reduce((sum, entry) => sum + entry.min, 0);
 	let used = 0;
-	let oldest = cursor.o;
+	let oldest = cursor.oldestKept;
 	for (const entry of shown) {
 		reserve -= entry.min;
-		const room = Math.min(PART_BYTES - used, CATALOGUE_BYTES - cursor.b - used) - reserve;
+		const room = Math.min(PART_BYTES - used, CATALOGUE_BYTES - cursor.rowBytes - used) - reserve;
 		const item = row(entry.record, entry.copy, entry.view, room);
 		if (!item) return null;
 		used += cost(item);
@@ -474,20 +388,26 @@ async function changes(cursor: Cursor, prefs: Preferences): Promise<ItemsResult 
 		oldest = Math.min(oldest, entry.copy.copiedAt);
 	}
 	for (const id of notes) if (id !== page.records[0].id) await storage.delete(id);
-	const next: Cursor = { s: seq, o: oldest, b: cursor.b + used };
-	return { type: 'update', prepend, remove: removed, cursor: JSON.stringify(next), ttl: TTL };
+	const next: Cursor = { newestSeq: seq, oldestKept: oldest, rowBytes: cursor.rowBytes + used };
+	return {
+		type: 'update',
+		prepend,
+		remove: removed,
+		cursor: encode(next),
+		ttl: RETENTION_RECHECK_SECONDS,
+	};
 }
 
 export async function items(ctx: ItemsContext): Promise<ItemsResult> {
 	const prefs = preferences(ctx);
-	const cursor = parse(ctx.cursor);
+	const cursor = decode(ctx.cursor);
 	if (ctx.reason === 'more' && cursor) return load(cursor, prefs);
 	if (ctx.reason === 'invalidated' && cursor) {
 		const update = await changes(cursor, prefs);
 		if (update) return update;
 	}
-	if (ctx.reason === 'expired' && cursor && cursor.o >= cutoffOf(prefs)) {
-		return { type: 'update', cursor: ctx.cursor ?? undefined, ttl: TTL };
+	if (ctx.reason === 'expired' && cursor && cursor.oldestKept >= cutoffOf(prefs)) {
+		return { type: 'update', cursor: ctx.cursor ?? undefined, ttl: RETENTION_RECHECK_SECONDS };
 	}
 	return load(null, prefs);
 }
@@ -505,7 +425,7 @@ function stored(
 			if (!text.trim() || change.truncated) return null;
 			return {
 				data: { kind: 'text', text, copiedAt, source },
-				key: `text:${text.length}:${hash(text)}`,
+				key: `text:${text.length}:${cyrb53(text)}`,
 			};
 		}
 		case 'image': {
@@ -532,7 +452,7 @@ function stored(
 			});
 			return {
 				data: { kind: 'files', files, copiedAt, source },
-				key: `files:${hash(files.map((file) => file.path).join('\n'))}`,
+				key: `files:${cyrb53(files.map((file) => file.path).join('\n'))}`,
 			};
 		}
 	}

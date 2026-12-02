@@ -16,6 +16,7 @@
 		"playwright.config.ts",
 		"vite.config.ts",
 		"cloudflare.config.ts",
+		"cloudflare-assets.ts",
 		"oxlint.config.ts"
 	]
 }

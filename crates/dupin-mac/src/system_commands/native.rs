@@ -176,10 +176,15 @@ impl Drop for Descriptor {
 }
 
 fn loginwindow(id: [u8; 4]) -> Result<(), String> {
-    let mut psn = [0u8; 8];
-    psn[4..].copy_from_slice(&1u32.to_ne_bytes());
-    let target = Descriptor::address(u32::from_be_bytes(*b"psn "), &psn)?;
+    let target = Descriptor::address(u32::from_be_bytes(*b"psn "), &this_sessions_loginwindow())?;
     send_event(&target, "loginwindow", *b"aevt", id, None)
+}
+
+fn this_sessions_loginwindow() -> [u8; 8] {
+    const SYSTEM_PROCESS: u32 = 1;
+    let mut psn = [0u8; 8];
+    psn[4..].copy_from_slice(&SYSTEM_PROCESS.to_ne_bytes());
+    psn
 }
 
 fn send_event(

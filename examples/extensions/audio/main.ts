@@ -10,7 +10,8 @@ import type {
 } from 'dupin';
 
 const TTL_SECONDS = 2;
-const STEP = 0.1;
+const VOLUME_STEP = 0.1;
+const MAX_ID_BYTES = 128;
 
 type Direction = 'output' | 'input';
 
@@ -54,14 +55,14 @@ function percent(volume: number): string {
 }
 
 export function stepped(volume: number, direction: 1 | -1): number {
-	const steps = (volume + (direction * STEP) / 2) / STEP;
+	const steps = (volume + (direction * VOLUME_STEP) / 2) / VOLUME_STEP;
 	const next = direction > 0 ? Math.ceil(steps - 1e-6) : Math.floor(steps + 1e-6);
-	return Math.min(1, Math.max(0, Math.round(next * STEP * 100) / 100));
+	return Math.min(1, Math.max(0, Math.round(next * VOLUME_STEP * 100) / 100));
 }
 
-const ATTEMPTS = 3;
+const MAX_TENTHS = 3;
 
-function bytes(text: string): number {
+function utf8Bytes(text: string): number {
 	let length = 0;
 	for (const char of text) {
 		const code = char.codePointAt(0) ?? 0;
@@ -72,14 +73,14 @@ function bytes(text: string): number {
 
 function rowId(direction: Direction, id: string): string {
 	const plain = `${direction}:${id}`;
-	if (bytes(plain) <= 128) return plain;
-	const fnv = (seed: number) => {
+	if (utf8Bytes(plain) <= MAX_ID_BYTES) return plain;
+	const fnv1a = (seed: number) => {
 		let hash = seed;
 		for (let index = 0; index < id.length; index++)
 			hash = Math.imul(hash ^ id.charCodeAt(index), 0x01000193) >>> 0;
 		return hash.toString(16).padStart(8, '0');
 	};
-	return `${direction}#${fnv(0x811c9dc5)}${fnv(0x050c5d1f)}`;
+	return `${direction}#${fnv1a(0x811c9dc5)}${fnv1a(0x050c5d1f)}`;
 }
 
 function row(device: AudioDevice, direction: Direction): CatalogueItem {
@@ -141,12 +142,16 @@ function toast(text: string): ActionEffect {
 	return { type: 'toast', text };
 }
 
+function shownByDupin(error: DupinError): boolean {
+	return error.code === 'needs-consent';
+}
+
 async function changed(name: string, change: () => Promise<string>): Promise<ActionEffect | void> {
 	try {
 		return toast(await change());
 	} catch (error) {
 		if (!(error instanceof DupinError)) throw error;
-		if (error.code === 'needs-consent') return;
+		if (shownByDupin(error)) return;
 		if (error.code === 'not-found') return toast(`${name} is no longer connected`);
 		return toast(error.message);
 	} finally {
@@ -169,7 +174,7 @@ function volume(direction: 1 | -1): Actions[string] {
 			const from = device.volume;
 			let now = device;
 			let target = from;
-			for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+			for (let attempt = 0; attempt < MAX_TENTHS; attempt++) {
 				const next = stepped(target, direction);
 				if (next === target) break;
 				target = next;

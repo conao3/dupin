@@ -302,7 +302,8 @@ impl BatchStage for GuestFilter {
             }
             Err(dupin_js_runtime::RunError::Cancelled) => return None,
         };
-        if !permits.iter().all(|permit| bridge.validate(permit)) {
+        let still_permitted = permits.iter().all(|permit| bridge.validate(permit));
+        if !still_permitted {
             return None;
         }
         Some(

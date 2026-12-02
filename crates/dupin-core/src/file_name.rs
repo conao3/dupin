@@ -1,11 +1,12 @@
 const NAME_MAX: usize = 255;
+const FINDER_SLASH: char = ':';
 
 pub fn problem(name: &str) -> Option<&'static str> {
     if name.trim().is_empty() {
         Some("Enter a name.")
     } else if name == "." || name == ".." {
         Some("This name is reserved.")
-    } else if name.contains('/') || name.contains(':') {
+    } else if name.contains('/') || name.contains(FINDER_SLASH) {
         Some("A name can't contain “/” or “:”.")
     } else if name.contains('\0') {
         Some("A name can't contain a null character.")

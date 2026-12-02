@@ -9,6 +9,10 @@ function target(app: RunningApp): Target {
 	return app.path ? { path: app.path } : { pid: app.pid };
 }
 
+function stableId(app: RunningApp): string {
+	return app.bundleId ?? String(app.pid);
+}
+
 function row(app: RunningApp): CatalogueItem {
 	const data = target(app);
 	const actions: Action[] = [
@@ -26,7 +30,7 @@ function row(app: RunningApp): CatalogueItem {
 	if (app.active) accessories.push({ tag: 'Active' });
 	if (app.hidden) accessories.push({ tag: 'Hidden' });
 	return {
-		id: app.bundleId ?? String(app.pid),
+		id: stableId(app),
 		title: app.name,
 		subtitle: app.bundleId ?? `PID ${app.pid}`,
 		...(app.path ? { file: app.path } : {}),

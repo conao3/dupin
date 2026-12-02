@@ -64,6 +64,8 @@ impl Limits<'_> {
 
 const LS_TREE_RECORD_BYTES: u64 = MAX_PATH_BYTES as u64 + 128;
 
+const PUBLISHED_REFSPECS: [&str; 2] = ["+refs/heads/*:refs/heads/*", "+refs/tags/*:refs/tags/*"];
+
 #[derive(Debug)]
 pub(crate) struct Fetched {
     pub commit: String,
@@ -266,6 +268,20 @@ impl Git {
         }
     }
 
+    fn is_published(&self, repo: &Path, commit: &str) -> Result<bool, Error> {
+        let mut command = self.command(repo);
+        command.args([
+            "for-each-ref",
+            "--count=1",
+            "--format=%(refname)",
+            "--contains",
+            commit,
+            "refs/heads",
+            "refs/tags",
+        ]);
+        Ok(!self.text(command)?.trim().is_empty())
+    }
+
     pub(crate) fn resolve(
         &self,
         repo: &Path,
@@ -303,12 +319,7 @@ impl Git {
                         break;
                     }
                 }
-                self.fetch(
-                    repo,
-                    url,
-                    &["+refs/heads/*:refs/heads/*", "+refs/tags/*:refs/tags/*"],
-                    false,
-                )?;
+                self.fetch(repo, url, &PUBLISHED_REFSPECS, false)?;
                 let unpublished = || {
                     Error::new(
                         "unknown-ref",
@@ -317,17 +328,7 @@ impl Git {
                     .hint("Install the branch or tag the commit is on by name.")
                 };
                 let resolved = self.commit_of(repo, commit).map_err(|_| unpublished())?;
-                let mut command = self.command(repo);
-                command.args([
-                    "for-each-ref",
-                    "--count=1",
-                    "--format=%(refname)",
-                    "--contains",
-                    &resolved,
-                    "refs/heads",
-                    "refs/tags",
-                ]);
-                if self.text(command)?.trim().is_empty() {
+                if !self.is_published(repo, &resolved)? {
                     return Err(unpublished());
                 }
                 Ok(Fetched {

@@ -466,7 +466,7 @@ impl Calls {
         self.pending.remove(&call)
     }
 
-    pub(crate) fn clear(&mut self) {
+    pub(crate) fn drop_resolvers(&mut self) {
         self.outbox.clear();
         self.pending.clear();
     }

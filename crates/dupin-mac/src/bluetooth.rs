@@ -34,13 +34,13 @@ pub(crate) fn access() -> Access {
 
 pub(crate) fn status() -> PermissionStatus {
     match access() {
-        Access::NotDetermined if !askable() => PermissionStatus::Unavailable,
+        Access::NotDetermined if asking_crashes() => PermissionStatus::Unavailable,
         access => PermissionStatus::Access(access),
     }
 }
 
-fn askable() -> bool {
-    crate::bundle::info_string("NSBluetoothAlwaysUsageDescription").is_some()
+fn asking_crashes() -> bool {
+    crate::bundle::info_string("NSBluetoothAlwaysUsageDescription").is_none()
 }
 
 fn authorization(raw: CBManagerAuthorization) -> Access {
@@ -131,9 +131,11 @@ define_class!(
 );
 
 impl Opener {
-    fn new(attempt: Arc<Attempt>) -> Retained<Self> {
+    fn held(attempt: Arc<Attempt>) -> Retained<Self> {
         // SAFETY: NSObject's init takes nothing.
-        unsafe { msg_send![super(Self::alloc().set_ivars(attempt)), init] }
+        let opener: Retained<Self> = unsafe { msg_send![super(Self::alloc().set_ivars(attempt)), init] };
+        locked(&OPENING).push(Held(opener.clone()));
+        opener
     }
 
     fn forget(&self) -> Option<Held> {
@@ -297,8 +299,7 @@ fn start(address: &Address, connect: bool, proceed: impl FnOnce() -> bool) -> Op
         return Some(None);
     }
     let attempt = Arc::new(Attempt::default());
-    let opener = Opener::new(attempt.clone());
-    locked(&OPENING).push(Held(opener.clone()));
+    let opener = Opener::held(attempt.clone());
     // SAFETY: Opening with a target only issues the request and returns; the opener is kept
     // until IOBluetooth reports how it ended.
     if unsafe { device.openConnection_(Some(&opener)) } != K_IO_RETURN_SUCCESS {

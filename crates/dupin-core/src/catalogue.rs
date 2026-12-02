@@ -171,92 +171,120 @@ impl Catalogue {
 
     pub fn apply(&mut self, change: Change, limits: Limits) -> Result<(), ChangeError> {
         match change {
-            Change::Reset(entries) => {
-                let mut ids = HashSet::with_capacity(entries.len());
-                if let Some(entry) = entries.iter().find(|entry| !ids.insert(entry.item.id.as_str())) {
-                    return Err(ChangeError::DuplicateId(entry.item.id.clone()));
-                }
-                check_rows(entries.len(), limits)?;
-                let matching = self.matching;
-                let rows: Vec<Row> = entries
-                    .into_iter()
-                    .map(|entry| Row::new(entry, matching))
-                    .collect();
-                let bytes = rows.iter().map(|row| row.bytes).sum();
-                check_bytes(bytes, limits)?;
-                self.rows = rows;
-                self.bytes = bytes;
-            }
+            Change::Reset(entries) => self.reset(entries, limits),
             Change::Update {
                 prepend,
                 append,
                 replace,
                 remove,
-            } => {
-                let remove: HashSet<String> = remove.into_iter().filter(|id| self.contains(id)).collect();
-                let mut replaced = HashSet::with_capacity(replace.len());
-                for entry in &replace {
-                    let id = &entry.item.id;
-                    if !self.contains(id) || remove.contains(id) {
-                        return Err(ChangeError::UnknownId(id.clone()));
-                    }
-                    if !replaced.insert(id.as_str()) {
-                        return Err(ChangeError::DuplicateId(id.clone()));
-                    }
-                }
-                let mut appended = HashSet::with_capacity(prepend.len() + append.len());
-                for entry in prepend.iter().chain(&append) {
-                    let id = entry.item.id.as_str();
-                    let held = self.contains(id) && !remove.contains(id);
-                    if held || !appended.insert(id) {
-                        return Err(ChangeError::DuplicateId(id.to_owned()));
-                    }
-                }
-                check_rows(
-                    self.rows.len() - remove.len() + prepend.len() + append.len(),
-                    limits,
-                )?;
-                let matching = self.matching;
-                let row = |entry| Row::new(entry, matching);
-                let replace: Vec<Row> = replace.into_iter().map(row).collect();
-                let prepend: Vec<Row> = prepend.into_iter().map(row).collect();
-                let append: Vec<Row> = append.into_iter().map(row).collect();
-                let dropped: usize = remove.iter().map(|id| self.rows[self.index[id]].bytes).sum();
-                let swapped_out: usize = replace
-                    .iter()
-                    .map(|row| self.rows[self.index[&row.entry.item.id]].bytes)
-                    .sum();
-                let added: usize = replace
-                    .iter()
-                    .chain(&prepend)
-                    .chain(&append)
-                    .map(|row| row.bytes)
-                    .sum();
-                let bytes = self.bytes - dropped - swapped_out + added;
-                check_bytes(bytes, limits)?;
-                for row in replace {
-                    let at = self.index[&row.entry.item.id];
-                    self.rows[at] = row;
-                }
-                let moved = !remove.is_empty() || !prepend.is_empty();
-                if !remove.is_empty() {
-                    self.rows.retain(|row| !remove.contains(&row.entry.item.id));
-                }
-                if !prepend.is_empty() {
-                    self.rows.splice(0..0, prepend);
-                }
-                let appended_at = self.rows.len();
-                self.rows.extend(append);
-                self.bytes = bytes;
-                if !moved {
-                    self.index_from(appended_at);
-                    return Ok(());
-                }
+            } => self.update(prepend, append, replace, remove, limits),
+        }
+    }
+
+    fn reset(&mut self, entries: Vec<Entry>, limits: Limits) -> Result<(), ChangeError> {
+        let mut ids = HashSet::with_capacity(entries.len());
+        if let Some(entry) = entries.iter().find(|entry| !ids.insert(entry.item.id.as_str())) {
+            return Err(ChangeError::DuplicateId(entry.item.id.clone()));
+        }
+        check_rows(entries.len(), limits)?;
+        let matching = self.matching;
+        let rows: Vec<Row> = entries
+            .into_iter()
+            .map(|entry| Row::new(entry, matching))
+            .collect();
+        let bytes = rows.iter().map(|row| row.bytes).sum();
+        check_bytes(bytes, limits)?;
+        self.rows = rows;
+        self.bytes = bytes;
+        self.reindex();
+        Ok(())
+    }
+
+    fn update(
+        &mut self,
+        prepend: Vec<Entry>,
+        append: Vec<Entry>,
+        replace: Vec<Entry>,
+        remove: Vec<String>,
+        limits: Limits,
+    ) -> Result<(), ChangeError> {
+        let remove = self.checked_ids(&prepend, &append, &replace, remove)?;
+        check_rows(
+            self.rows.len() - remove.len() + prepend.len() + append.len(),
+            limits,
+        )?;
+        let matching = self.matching;
+        let row = |entry| Row::new(entry, matching);
+        let replace: Vec<Row> = replace.into_iter().map(row).collect();
+        let prepend: Vec<Row> = prepend.into_iter().map(row).collect();
+        let append: Vec<Row> = append.into_iter().map(row).collect();
+        let dropped: usize = remove.iter().map(|id| self.rows[self.index[id]].bytes).sum();
+        let swapped_out: usize = replace
+            .iter()
+            .map(|row| self.rows[self.index[&row.entry.item.id]].bytes)
+            .sum();
+        let added: usize = replace
+            .iter()
+            .chain(&prepend)
+            .chain(&append)
+            .map(|row| row.bytes)
+            .sum();
+        let bytes = self.bytes - dropped - swapped_out + added;
+        check_bytes(bytes, limits)?;
+        for row in replace {
+            let at = self.index[&row.entry.item.id];
+            self.rows[at] = row;
+        }
+        let moved = !remove.is_empty() || !prepend.is_empty();
+        if !remove.is_empty() {
+            self.rows.retain(|row| !remove.contains(&row.entry.item.id));
+        }
+        if !prepend.is_empty() {
+            self.rows.splice(0..0, prepend);
+        }
+        let appended_at = self.rows.len();
+        self.rows.extend(append);
+        self.bytes = bytes;
+        if moved {
+            self.reindex();
+        } else {
+            self.index_from(appended_at);
+        }
+        Ok(())
+    }
+
+    fn checked_ids(
+        &self,
+        prepend: &[Entry],
+        append: &[Entry],
+        replace: &[Entry],
+        remove: Vec<String>,
+    ) -> Result<HashSet<String>, ChangeError> {
+        let remove: HashSet<String> = remove.into_iter().filter(|id| self.contains(id)).collect();
+        let mut replaced = HashSet::with_capacity(replace.len());
+        for entry in replace {
+            let id = &entry.item.id;
+            if !self.contains(id) || remove.contains(id) {
+                return Err(ChangeError::UnknownId(id.clone()));
+            }
+            if !replaced.insert(id.as_str()) {
+                return Err(ChangeError::DuplicateId(id.clone()));
             }
         }
+        let mut appended = HashSet::with_capacity(prepend.len() + append.len());
+        for entry in prepend.iter().chain(append) {
+            let id = entry.item.id.as_str();
+            let held = self.contains(id) && !remove.contains(id);
+            if held || !appended.insert(id) {
+                return Err(ChangeError::DuplicateId(id.to_owned()));
+            }
+        }
+        Ok(remove)
+    }
+
+    fn reindex(&mut self) {
         self.index.clear();
         self.index_from(0);
-        Ok(())
     }
 
     fn index_from(&mut self, start: usize) {

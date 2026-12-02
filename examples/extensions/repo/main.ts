@@ -64,10 +64,11 @@ const ROOTS = [
 const STATE_KEY = 'state';
 const TTL_SECONDS = 300;
 const PAGE = 500;
-const MAX_REQUESTS = 240;
+const REQUEST_BUDGET = 240;
+const FIXED_REQUESTS = 8;
 const GIT_READS = 3;
-const PARALLEL = 4;
-const CHECK_BUDGET_MS = 1200;
+const CONCURRENT_COMMANDS = 4;
+const GIT_READ_DEADLINE_MS = 1200;
 const SKIPPED = new Set(['node_modules', 'Library', 'vendor']);
 
 export async function items(ctx: ItemsContext): Promise<ItemsResult> {
@@ -79,7 +80,7 @@ export async function items(ctx: ItemsContext): Promise<ItemsResult> {
 	const started = Date.now();
 	const known = await load();
 	const checks = Math.max(0, Math.min(32, Math.floor(preferences.checks)));
-	const repos = await discover(preferences, MAX_REQUESTS - 8 - GIT_READS * checks);
+	const repos = await discover(preferences, REQUEST_BUDGET - FIXED_REQUESTS - GIT_READS * checks);
 	const status: Record<string, Status> = {};
 	for (const path of repos) {
 		const kept = known.status[path];
@@ -168,9 +169,9 @@ async function check(
 	const due = [...repos]
 		.sort((a, b) => (status[a]?.at ?? 0) - (status[b]?.at ?? 0))
 		.slice(0, Math.max(0, count));
-	for (let index = 0; index < due.length; index += PARALLEL) {
-		if (Date.now() - started > CHECK_BUDGET_MS) return;
-		const batch = due.slice(index, index + PARALLEL);
+	for (let index = 0; index < due.length; index += CONCURRENT_COMMANDS) {
+		if (Date.now() - started > GIT_READ_DEADLINE_MS) return;
+		const batch = due.slice(index, index + CONCURRENT_COMMANDS);
 		const read = await Promise.all(batch.map((path) => readStatus(path, status[path])));
 		batch.forEach((path, at) => {
 			const fresh = read[at];
@@ -456,12 +457,12 @@ function fit(text: string, limit: number): string {
 }
 
 function hash(text: string): string {
-	const fnv = (seed: number) => {
+	const fnv1a = (seed: number) => {
 		let value = seed;
 		for (const byte of utf8(text)) value = Math.imul(value ^ byte, 0x01000193);
 		return (value >>> 0).toString(16).padStart(8, '0');
 	};
-	return fnv(0x811c9dc5) + fnv(0x050c5d1f);
+	return fnv1a(0x811c9dc5) + fnv1a(0x050c5d1f);
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

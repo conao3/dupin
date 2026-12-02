@@ -5,13 +5,15 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 
+let wallpaperLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+
 func wallpaper(_ path: String) -> Never {
     guard let image = NSImage(contentsOfFile: path) else { fail("cannot read \(path)") }
     let application = NSApplication.shared
     application.setActivationPolicy(.accessory)
     let windows = NSScreen.screens.map { screen in
         let window = NSWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
-        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+        window.level = wallpaperLevel
         window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         window.ignoresMouseEvents = true
         window.isOpaque = true
@@ -166,5 +168,5 @@ case ("panel", let pid?):
     guard let pid = Int32(pid) else { fail("not a process ID: \(pid)") }
     panel(pid)
 default:
-    fail("usage: stage preflight | displays | scale | hidpi | wallpaper <image> | panel <pid>")
+    fail("usage: stage preflight | displays | windows | scale | hidpi | wallpaper <image> | panel <pid>")
 }

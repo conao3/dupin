@@ -38,7 +38,7 @@ def main [
     ^chmod -R u+w $bundle
 
     unlink-store ($bundle | path join Contents/MacOS/dupin)
-    bundle-extensions ($bundle | path join Contents/Resources/extensions)
+    seal-extensions ($bundle | path join Contents/Resources/extensions)
 
     let plist = $bundle | path join Contents/Info.plist
     ^/usr/bin/plutil -replace CFBundleShortVersionString -string $release.version $plist
@@ -81,7 +81,7 @@ def main [
     $feed
 }
 
-def bundle-extensions [target: path]: nothing -> nothing {
+def seal-extensions [target: path]: nothing -> nothing {
     ^find $target -type f -exec chmod a-w '{}' +
 }
 

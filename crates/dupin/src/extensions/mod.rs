@@ -999,9 +999,8 @@ pub fn watch(
         bundled: origin == Origin::Bundled,
         ..Scanner::default()
     };
-    if fixtures::headless().is_some()
-        && let Some(catalog) = scanner.update(&directory, None)
-    {
+    let rendering = fixtures::headless().is_some();
+    if rendering && let Some(catalog) = scanner.update(&directory, None) {
         deliver(catalog);
     }
     watch_with(directory, scanner, crate::watch_source::launcher(), deliver)

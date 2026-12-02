@@ -121,6 +121,10 @@ impl Stage {
         Ok(Self { root })
     }
 
+    pub(crate) fn outside_extensions() -> Result<Self, Error> {
+        Self::new(&std::env::temp_dir(), "fetch")
+    }
+
     pub(crate) fn package(&self) -> PathBuf {
         self.root.join("package")
     }

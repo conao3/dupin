@@ -161,6 +161,11 @@ impl Installer {
                 error
             }
         })?;
+        self.unlist(name, &lock)?;
+        Ok(entry)
+    }
+
+    fn unlist(&self, name: &str, unlisted: &Lock) -> Result<(), Error> {
         let target = self.extensions.join(name);
         let stage = Stage::new(&self.extensions, "remove")?;
         let moved = target.symlink_metadata().is_ok();
@@ -168,13 +173,32 @@ impl Installer {
             std::fs::rename(&target, stage.package())
                 .map_err(|error| Error::io("io-error", format!("move {} aside", target.display()), error))?;
         }
-        if let Err(error) = self.lock.write(&lock) {
+        if let Err(error) = self.lock.write(unlisted) {
             if moved {
                 let _ = std::fs::rename(stage.package(), &target);
             }
             return Err(error);
         }
-        Ok(entry)
+        Ok(())
+    }
+
+    fn pin_and_place(
+        &self,
+        pinned: &Lock,
+        before: &Lock,
+        staged: &Path,
+        destination: &Path,
+    ) -> Result<(), Error> {
+        self.lock.write(pinned)?;
+        if let Err(error) = place::swap_into(staged, destination) {
+            let _ = self.lock.write(before);
+            return Err(Error::io(
+                "io-error",
+                format!("move the package to {}", destination.display()),
+                error,
+            ));
+        }
+        Ok(())
     }
 
     pub fn list(&self) -> Result<Vec<Listed>, Error> {
@@ -207,7 +231,7 @@ impl Installer {
                 None
             }
             Source::GitHub { owner, repo, rev } => {
-                let scratch = Stage::new(&std::env::temp_dir(), "fetch")?;
+                let scratch = Stage::outside_extensions()?;
                 let repo = github::Repo {
                     owner,
                     name: repo,
@@ -218,7 +242,7 @@ impl Installer {
                 Some(fetched)
             }
             Source::Git { url, rev } => {
-                let scratch = Stage::new(&std::env::temp_dir(), "fetch")?;
+                let scratch = Stage::outside_extensions()?;
                 let repo = scratch.root.join("repo.git");
                 let fetched = self.git.resolve(&repo, url, rev.as_deref(), on)?;
                 self.git.export(&repo, &fetched.commit, &stage)?;
@@ -329,15 +353,7 @@ impl Installer {
 
         let before = lock.clone();
         lock.packages.insert(package.name.clone(), change.entry.clone());
-        self.lock.write(&lock)?;
-        if let Err(error) = place::swap_into(&staged, &destination) {
-            let _ = self.lock.write(&before);
-            return Err(Error::io(
-                "io-error",
-                format!("move the package to {}", destination.display()),
-                error,
-            ));
-        }
+        self.pin_and_place(&lock, &before, &staged, &destination)?;
         Ok(change)
     }
 

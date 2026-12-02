@@ -47,14 +47,19 @@ pub fn install_example(name: &str) -> std::io::Result<Backdrop> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    let (staged, mut file) = staging_file(&path)?;
-    let linked = std::io::Write::write_all(&mut file, src.as_bytes())
-        .and_then(|()| std::fs::hard_link(&staged, &path));
+    create_new_atomic(&path, src.as_bytes())?;
+    Ok(Backdrop::File(pick))
+}
+
+fn create_new_atomic(path: &Path, contents: &[u8]) -> std::io::Result<()> {
+    let (staged, mut file) = staging_file(path)?;
+    let linked =
+        std::io::Write::write_all(&mut file, contents).and_then(|()| std::fs::hard_link(&staged, path));
     drop(file);
     _ = std::fs::remove_file(&staged);
     match linked {
         Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => Err(e),
-        _ => Ok(Backdrop::File(pick)),
+        _ => Ok(()),
     }
 }
 

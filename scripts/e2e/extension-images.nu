@@ -1,4 +1,5 @@
 use driver.nu [
+    summon
     DUPIN
     ad
     log-count
@@ -19,7 +20,7 @@ export def extension-images-stage [out: path] {
         let consent = ad $out extension-images-pending-consent find --app $DUPIN --name 'Allow E2E Image Output to' --first
         $consent.data?.match? == null
     }
-    press $out extension-images-summon alt+space | ignore
+    summon $out extension-images-summon | ignore
     (poll
 		$out
 		extension-images-field

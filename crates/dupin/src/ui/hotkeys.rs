@@ -358,6 +358,12 @@ impl Ui {
         Ok(())
     }
 
+    pub(super) fn refresh_hotkeys_unless_saving(&mut self) {
+        if self.control_save.is_none() {
+            self.refresh_hotkeys();
+        }
+    }
+
     pub(super) fn refresh_hotkeys(&mut self) {
         if self.bindings_applied {
             let config = self.configuration.values.borrow().clone();

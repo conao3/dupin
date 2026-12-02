@@ -1,4 +1,5 @@
 use driver.nu [
+    summon
     DUPIN
     ad
     assert-sealed
@@ -246,7 +247,7 @@ export def snapshot-stage [out: path] {
             --app
             $DUPIN
         ) | ignore
-        press $out snapshots-summon alt+space | ignore
+        summon $out snapshots-summon | ignore
         (poll
             $out
             snapshots-panel

@@ -27,9 +27,11 @@ jobs:
           cache-scope: autofix
       - run: nix profile install --inputs-from . nixpkgs#just nixpkgs#nushell .#rust-toolchain
 
-      - run: just formatter
+      - name: Build the formatter for Linux
+        run: just formatter
 
-      - run: just update-rune
+      - name: Follow Rune's pin
+        run: just update-rune
 
       - if: github.event_name == 'pull_request'
         run: just fmt

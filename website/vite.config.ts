@@ -4,15 +4,18 @@ import { svelte } from '@rsvelte/vite-plugin-svelte';
 import { cloudflareRedirect } from '@ryoppippi/vite-plugin-cloudflare-redirect';
 import path from 'node:path';
 import { defineConfig } from 'vite';
+import { staticAssetsDir } from './cloudflare-assets.ts';
 import { docsLinks } from './src/docs/links.ts';
 import { japaneseFont } from './src/fonts/index.ts';
 import { repo, siteName, siteUrl } from './src/site.ts';
 
+const repositoryRoot = path.resolve(import.meta.dirname, '..');
+
 const oxContentOptions = {
 	srcDir: '../docs',
-	transformers: [docsLinks(path.resolve(import.meta.dirname, '..'))],
+	transformers: [docsLinks(repositoryRoot)],
 	search: { limit: 40 },
-	outDir: '.cloudflare/output/v1/workers/default/assets',
+	outDir: staticAssetsDir,
 	docs: false,
 	icons: { include: ['src/**/*.{css,ts,svelte}'] },
 	siteMaps: { llms: false },
@@ -45,5 +48,5 @@ export default defineConfig({
 		}),
 	],
 	build: { rollupOptions: { input: 'index.html' } },
-	server: { fs: { allow: ['..'] } },
+	server: { fs: { allow: [repositoryRoot] } },
 });

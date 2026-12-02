@@ -40,9 +40,7 @@ impl Ui {
         );
         if self.bound_against.as_ref() != Some(&bound) {
             self.bound_against = Some(bound);
-            if self.control_save.is_none() {
-                self.refresh_hotkeys();
-            }
+            self.refresh_hotkeys_unless_saving();
         }
         if !effects.is_empty() {
             self.apply(effects, tx);

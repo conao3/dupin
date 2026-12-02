@@ -52,7 +52,7 @@ fn fbm(p: vec2f) -> f32 {
     return v;
 }
 
-fn glow(c: vec3f) -> vec4f {
+fn additive(c: vec3f) -> vec4f {
     let a = clamp(max(max(c.r, c.g), c.b), 0.0, 1.0);
     return vec4f(c / max(a, 1e-4), a);
 }
@@ -81,5 +81,5 @@ fn backdrop(p: vec2f, b: Backdrop) -> vec4f {
     let dot_ = smoothstep(0.12, 0.0, length(fract(uv * star_grid) - 0.5));
     col += vec3f(0.7, 0.8, 1.0) * dot_ * is_star * twinkle * 0.6;
 
-    return glow(col * smoothstep(0.0, 0.5, b.time));
+    return additive(col * smoothstep(0.0, 0.5, b.time));
 }

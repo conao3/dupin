@@ -40,14 +40,14 @@ fn wrap(user: &str) -> (String, u32) {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-const DEEP_STACK: usize = 1 << 30;
+const NAGA_STACK: usize = 1 << 30;
 
 #[cfg(not(target_arch = "wasm32"))]
-pub fn deep<T: Send>(f: impl FnOnce() -> T + Send) -> T {
+pub fn on_naga_stack<T: Send>(f: impl FnOnce() -> T + Send) -> T {
     std::thread::scope(|scope| {
         let worker = std::thread::Builder::new()
             .name("backdrop shader".into())
-            .stack_size(DEEP_STACK)
+            .stack_size(NAGA_STACK)
             .spawn_scoped(scope, f)
             .expect("a thread for the backdrop shader");
         worker
@@ -57,7 +57,7 @@ pub fn deep<T: Send>(f: impl FnOnce() -> T + Send) -> T {
 }
 
 #[cfg(target_arch = "wasm32")]
-pub fn deep<T>(f: impl FnOnce() -> T) -> T {
+pub fn on_naga_stack<T>(f: impl FnOnce() -> T) -> T {
     f()
 }
 
@@ -71,7 +71,7 @@ pub fn compile(user: &str, platform: PlatformCheck) -> Result<Arc<str>, String> 
             MAX_LEN / 1024
         ));
     }
-    deep(|| check(user, platform))
+    on_naga_stack(|| check(user, platform))
 }
 
 fn check(user: &str, platform: PlatformCheck) -> Result<Arc<str>, String> {
@@ -88,7 +88,8 @@ fn check(user: &str, platform: PlatformCheck) -> Result<Arc<str>, String> {
     };
     let module = naga::front::wgsl::parse_str(&full)
         .map_err(|e| format!("{}{}", at(e.location(&full)), e.message()))?;
-    let caps = naga::valid::Capabilities::default() | naga::valid::Capabilities::SHADER_FLOAT16_IN_FLOAT32;
+    let rune_clip_half_floats = naga::valid::Capabilities::SHADER_FLOAT16_IN_FLOAT32;
+    let caps = naga::valid::Capabilities::default() | rune_clip_half_floats;
     let info = naga::valid::Validator::new(naga::valid::ValidationFlags::all(), caps)
         .validate(&module)
         .map_err(|e| format!("{}{}", at(e.location(&full)), chain(e.as_inner())))?;

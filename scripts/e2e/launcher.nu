@@ -1,12 +1,14 @@
-use driver.nu [DUPIN ad poll press evidence]
+use driver.nu [DUPIN ad poll summon evidence]
 use ../e2e-state.nu is-focused-match
+
+const BACKDROP_FADE_IN = 500ms
 
 export def launcher-stage [out: path] {
     close-startup-welcome $out
-    press $out press-hotkey alt+space | ignore
+    summon $out press-hotkey | ignore
     let focused = {|r| is-focused-match $r }
     poll $out field $focused find --app $DUPIN --role textfield --first
-    sleep 500ms
+    sleep $BACKDROP_FADE_IN
     evidence $out summoned
 }
 

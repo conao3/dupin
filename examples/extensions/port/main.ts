@@ -2,7 +2,9 @@ import { exec, items as catalogue } from 'dupin';
 import type { Action, Actions, CatalogueItem, ItemsResult } from 'dupin';
 
 const TTL_SECONDS = 2;
-const MAX_ROWS = 500;
+const MAX_ROWS_PER_ANSWER = 500;
+const LSOF_NONE_FOUND = 1;
+const CONNECTED = '->';
 
 interface Listener {
 	protocol: 'TCP' | 'UDP';
@@ -18,7 +20,7 @@ interface Target {
 }
 
 function endpoint(name: string): { address: string; port: number } | null {
-	if (name.includes('->')) return null;
+	if (name.includes(CONNECTED)) return null;
 	const colon = name.lastIndexOf(':');
 	const port = Number(name.slice(colon + 1));
 	if (colon < 0 || !Number.isInteger(port) || port <= 0) return null;
@@ -86,10 +88,10 @@ function row(listener: Listener, read: number): CatalogueItem {
 export async function items(): Promise<ItemsResult> {
 	const listed = await exec.run('sockets');
 	const read = Date.now();
-	if (listed.code !== 0 && listed.code !== 1)
+	if (listed.code !== 0 && listed.code !== LSOF_NONE_FOUND)
 		throw new Error(`lsof exited ${listed.code ?? 'on a signal'}`);
 	const rows = parseListeners(listed.stdout ?? '')
-		.slice(0, MAX_ROWS)
+		.slice(0, MAX_ROWS_PER_ANSWER)
 		.map((listener) => row(listener, read));
 	return { items: rows, ttl: TTL_SECONDS };
 }

@@ -10,8 +10,10 @@ mod hotkeys;
 mod keys;
 mod lifecycle;
 mod notices;
+mod placement;
 mod query;
 mod reload;
+mod restart;
 mod scripts;
 mod search;
 mod selection;
@@ -32,12 +34,12 @@ use dupin_core::{
 use dupin_mac::{AppsProvider, AppsWatcher, quick_look::Previewer, window::DisplayNotice};
 use rune::{AppHandle, Image, ImageCache, TextEdit, Tx};
 
-pub use self::lifecycle::PanelScreen;
+pub use self::placement::PanelScreen;
 use crate::scripts::catalog::Catalog;
 
 pub use action_screen::{ActionStage, ApplicationState, Found, SEND_TO};
 pub use control::pick_indices;
-pub use lifecycle::Busy;
+pub use restart::Busy;
 pub use search::ICON_SIZE;
 pub use thumbnails::{PREVIEW_HEIGHT, Preview};
 
@@ -45,9 +47,9 @@ use action_screen::ActionScreen;
 use control::{CallerHold, Picker};
 pub(crate) use extensions::Extensions;
 pub(crate) use form::{Draft, Entry, field_key};
-use lifecycle::Restart;
 use notices::Notices;
 use reload::backdrop_source;
+use restart::Restart;
 use search::spawn_searcher;
 use selection::SelectionRequest;
 use snippets::{RowText, SnippetRun};
@@ -120,7 +122,7 @@ pub struct Ui {
     visible_rows: std::ops::Range<usize>,
     pub(crate) list_offset: Rc<Cell<f32>>,
     pub list_budget: f32,
-    screen: Option<lifecycle::PanelScreen>,
+    screen: Option<placement::PanelScreen>,
     rows: Rows,
     pub shown: bool,
     entered: dupin_core::CommandId,
@@ -260,19 +262,7 @@ impl Ui {
             .name("dupin-snippets".into())
             .spawn(|| crate::snippets::library().load())
             .expect("spawn the snippets reader");
-        let apps_watcher = apps_provider.watch({
-            let me = me.clone();
-            move || me.update(|s, tx| s.refresh_default(tx))
-        });
-        let apps_watcher = match apps_watcher {
-            Ok(watcher) => Some(watcher),
-            Err(error) => {
-                crate::log::warn(&format!("couldn't watch installed apps: {error}"));
-                None
-            }
-        };
-        let warm = apps_provider.clone();
-        std::thread::spawn(move || warm.warm());
+        let apps_watcher = watch_and_scan_apps(&apps_provider, &me);
 
         let backdrop = backdrop_source(&config.backdrop);
         let searchers = registration
@@ -402,4 +392,21 @@ impl Ui {
         let notice_expired = self.notices.expire(clock);
         self.poll_searches(clock, tx) || notice_expired
     }
+}
+
+fn watch_and_scan_apps(apps: &Arc<AppsProvider>, me: &AppHandle<Ui>) -> Option<AppsWatcher> {
+    let watcher = apps.watch({
+        let me = me.clone();
+        move || me.update(|s, tx| s.refresh_default(tx))
+    });
+    let watcher = match watcher {
+        Ok(watcher) => Some(watcher),
+        Err(error) => {
+            crate::log::warn(&format!("couldn't watch installed apps: {error}"));
+            None
+        }
+    };
+    let warm = apps.clone();
+    std::thread::spawn(move || warm.warm());
+    watcher
 }

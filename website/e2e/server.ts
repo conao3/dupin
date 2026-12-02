@@ -1,8 +1,9 @@
 import { access, readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
+import { staticAssetsDir } from '../cloudflare-assets.ts';
 
-const root = path.resolve('.cloudflare/output/v1/workers/default/assets');
+const root = path.resolve(staticAssetsDir);
 await access(path.join(root, 'docs/index.html'));
 
 const types: Record<string, string> = {

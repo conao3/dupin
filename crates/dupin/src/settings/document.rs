@@ -5,7 +5,7 @@ pub(super) fn edit(source: &str, before: &Config, after: &Config) -> Result<Stri
     const ENCODE: &str = "could not encode config.toml";
     let mut document: DocumentMut = source.parse().map_err(|_| "could not edit config.toml")?;
     let values = |config: &Config| toml::Table::try_from(config).map_err(|_| ENCODE);
-    let written: DocumentMut = toml::to_string(after)
+    let in_declaration_order: DocumentMut = toml::to_string(after)
         .ok()
         .and_then(|source| source.parse().ok())
         .ok_or(ENCODE)?;
@@ -14,7 +14,7 @@ pub(super) fn edit(source: &str, before: &Config, after: &Config) -> Result<Stri
         true,
         &values(before)?,
         &values(after)?,
-        written.as_table(),
+        in_declaration_order.as_table(),
     );
     let edited = document.to_string();
     if Config::parse(&edited).as_ref() != Ok(after) {

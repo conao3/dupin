@@ -5,7 +5,7 @@ use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-const VERSIONS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const VERSIONS_NEWEST_FIRST: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const MAX_MESSAGE: usize = control::MAX_FRAME;
 const MAX_CONFIG: usize = 64 * 1024;
 const INSTRUCTIONS: &str = "Dupin is a macOS launcher. These tools read and validate its config.toml and show its panel; \
@@ -304,10 +304,10 @@ fn respond(method: &str, params: &Map<String, Value>, host: &impl Host) -> Resul
     match method {
         "initialize" => {
             let requested = params.get("protocolVersion").and_then(Value::as_str);
-            let version = VERSIONS
+            let version = VERSIONS_NEWEST_FIRST
                 .into_iter()
                 .find(|version| Some(*version) == requested)
-                .unwrap_or(VERSIONS[0]);
+                .unwrap_or(VERSIONS_NEWEST_FIRST[0]);
             Ok(json!({
                 "protocolVersion": version,
                 "capabilities": {"tools": {"listChanged": false}},
@@ -838,7 +838,7 @@ mod tests {
                 "open_snapshot"
             ]
         );
-        assert_eq!(replies[3]["result"]["protocolVersion"], VERSIONS[0]);
+        assert_eq!(replies[3]["result"]["protocolVersion"], VERSIONS_NEWEST_FIRST[0]);
     }
 
     #[test]

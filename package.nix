@@ -14,20 +14,25 @@ let
   root = ./.;
   version = lib.fileContents (root + /VERSION);
 
-  cargoFiles = lib.fileset.unions [
-    (root + /Cargo.toml)
-    (root + /Cargo.lock)
-    (root + /VERSION)
-    (root + /rustfmt.toml)
-    (root + /clippy.toml)
-    (root + /crates)
-    (root + /sdk)
+  testFixtures = [
     (root + /examples/shaders)
     (root + /examples/extensions)
-    (root + /extensions)
     (root + /scripts/search-quality)
     (root + /telemetry/src/v1/ping-schema.gen.ts)
   ];
+  cargoFiles = lib.fileset.unions (
+    [
+      (root + /Cargo.toml)
+      (root + /Cargo.lock)
+      (root + /VERSION)
+      (root + /rustfmt.toml)
+      (root + /clippy.toml)
+      (root + /crates)
+      (root + /sdk)
+      (root + /extensions)
+    ]
+    ++ testFixtures
+  );
   bundleFiles = lib.fileset.unions [
     (root + /packaging)
     (root + /assets/logo/dupin.svg)
@@ -146,14 +151,16 @@ let
       export NIX_RUSTFLAGS="''${NIX_RUSTFLAGS-} --remap-path-prefix=$cargoDepsCopy=/vendor"
     '';
   };
-  packagingArgs = {
+  stripMachOBinary = {
+    stripAllList = [ "Applications/Dupin.app/Contents/MacOS" ];
+    stripAllFlags = [ "--strip-all" ];
+  };
+  packagingArgs = stripMachOBinary // {
     nativeBuildInputs = [
       resvg
       oxipng
       python3Packages.icnsutil
     ];
-    stripAllList = [ "Applications/Dupin.app/Contents/MacOS" ];
-    stripAllFlags = [ "--strip-all" ];
     postInstall = ''
       app=$out/Applications/Dupin.app/Contents
       mkdir -p $app/MacOS

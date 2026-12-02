@@ -6,15 +6,17 @@ export interface Process {
 	uid: number;
 	user: string;
 	cpu: number;
-	rss: number;
-	elapsed: number;
+	rssKib: number;
+	elapsedMs: number;
 	path: string;
 	name: string;
 }
 
+const LAUNCHD_PID = 1;
+
 const PROCESS = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+([\d.,]+)\s+(\d+)\s+(\S+)\s+(.+)$/u;
 
-export function elapsed(text: string): number {
+export function etimeMs(text: string): number {
 	const [days, clock] = text.includes('-') ? text.split('-') : ['0', text];
 	const parts = clock.split(':').map(Number);
 	while (parts.length < 3) parts.unshift(0);
@@ -39,8 +41,8 @@ export function parseProcesses(stdout: string): Process[] {
 			uid: Number(match[3]),
 			user: match[4],
 			cpu: Number(match[5].replace(',', '.')),
-			rss: Number(match[6]),
-			elapsed: elapsed(match[7]),
+			rssKib: Number(match[6]),
+			elapsedMs: etimeMs(match[7]),
 			path,
 			name: basename(path),
 		});
@@ -80,7 +82,7 @@ export function ownUid(processes: readonly Process[]): number | null {
 }
 
 export function stoppable(process: Process, uid: number | null): boolean {
-	return process.pid > 1 && uid !== null && process.uid === uid && !isDupin(process);
+	return process.pid > LAUNCHD_PID && uid !== null && process.uid === uid && !isDupin(process);
 }
 
 export async function run(profile: string, inputs: Record<string, string> = {}): Promise<string> {
@@ -104,7 +106,7 @@ export async function signal(
 	target: { pid: number; name: string; path: string },
 ): Promise<string> {
 	const { pid, name, path } = target;
-	if (!Number.isInteger(pid) || pid <= 1 || isDupin({ name, path })) {
+	if (!Number.isInteger(pid) || pid <= LAUNCHD_PID || isDupin({ name, path })) {
 		return `Dupin doesn't signal ${name}`;
 	}
 	const identified = await exec.run('identify', { pid: String(pid) });

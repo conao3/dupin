@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::manifest::Capabilities;
 use crate::request::{Request, Resolved};
@@ -24,6 +25,15 @@ pub enum OsAccess {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Generation(u64);
+
+impl Generation {
+    fn next() -> Self {
+        static LAST: AtomicU64 = AtomicU64::new(0);
+        LAST.try_update(Ordering::Relaxed, Ordering::Relaxed, |last| last.checked_add(1))
+            .map(|last| Self(last + 1))
+            .expect("generations exhausted")
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Permit {
@@ -228,34 +238,27 @@ enum Effective {
 
 pub struct Broker {
     base: Base,
-    ceiling: Base,
+    launch_ceiling: Base,
     local: Local,
     bundled: BTreeMap<PackageId, Bundled>,
     installed: BTreeMap<PackageId, Installed>,
     os: BTreeMap<OsPermission, OsAccess>,
-    sequence: u64,
 }
 
 impl Broker {
     pub fn new(base: Base, local: Local) -> Self {
         Self {
-            ceiling: base.clone(),
+            launch_ceiling: base.clone(),
             base,
             local,
             bundled: BTreeMap::new(),
             installed: BTreeMap::new(),
             os: BTreeMap::new(),
-            sequence: 0,
         }
     }
 
-    fn next(&mut self) -> Generation {
-        self.sequence = self.sequence.checked_add(1).expect("broker generation exhausted");
-        Generation(self.sequence)
-    }
-
     fn bump(&mut self, id: &PackageId) {
-        let generation = self.next();
+        let generation = Generation::next();
         if let Some(installed) = self.installed.get_mut(id) {
             installed.generation = generation;
         }
@@ -279,7 +282,7 @@ impl Broker {
             .map(|installed| installed.generation);
         let generation = match same {
             Some(generation) => generation,
-            None => self.next(),
+            None => Generation::next(),
         };
         self.installed.insert(
             id,
@@ -307,7 +310,8 @@ impl Broker {
         {
             package.scopes.retain(|key, record| {
                 let Some(declared) = capabilities.get(key) else {
-                    if matches!(record, Record::Revoked) {
+                    let outlives_declaration = matches!(record, Record::Revoked);
+                    if outlives_declaration {
                         return true;
                     }
                     report.dropped.push(key.clone());
@@ -338,7 +342,6 @@ impl Broker {
         if let Some(packages) = self.local.packages.as_mut() {
             packages.remove(id);
         }
-        self.next();
         removed
     }
 
@@ -735,13 +738,13 @@ impl Broker {
     }
 
     fn base_packages<'a>(&'a self, id: &'a PackageId) -> impl Iterator<Item = &'a BasePackage> + 'a {
-        [&self.base, &self.ceiling]
+        [&self.base, &self.launch_ceiling]
             .into_iter()
             .filter_map(move |base| base.package(id))
     }
 
     fn base_rejects(&self, id: &PackageId) -> bool {
-        self.base.rejects(id) || self.ceiling.rejects(id)
+        self.base.rejects(id) || self.launch_ceiling.rejects(id)
     }
 
     fn base_denies(&self, id: &PackageId, key: &ScopeKey) -> bool {
@@ -761,7 +764,7 @@ impl Broker {
                 package.enabled == Some(true) && package.revision.as_ref().is_none_or(|r| r == revision)
             })
         };
-        (enables(&self.base) && enables(&self.ceiling)).then_some(true)
+        (enables(&self.base) && enables(&self.launch_ceiling)).then_some(true)
     }
 
     fn base_grant(&self, id: &PackageId, revision: &Revision, key: &ScopeKey) -> Option<Option<PathBuf>> {
@@ -771,7 +774,7 @@ impl Broker {
                 .map(|package| package.bindings.get(key).cloned())
         };
         let current = grant(&self.base)?;
-        (grant(&self.ceiling)? == current).then_some(current)
+        (grant(&self.launch_ceiling)? == current).then_some(current)
     }
 
     fn effective(

@@ -18,14 +18,18 @@ export def trashed [out: path]: nothing -> list<string> {
     glob (documents $out | path join .Trashes (^id -u | str trim) 'trash-me*.dupine2e')
 }
 
+def create-and-mount-documents-volume [image: path, mountpoint: path] {
+    ^hdiutil create -quiet -size 16m -fs APFS -volname DupinE2E $image
+    ^hdiutil attach -quiet -nobrowse -mountpoint $mountpoint $image
+}
+
 export def prepare [out: path] {
     let root = $out | path join fixtures
     if ($root | path exists) { error make {msg: 'File-action fixtures already exist'} }
     let documents = documents $out
     mkdir $documents
     let image = $root | path join documents.dmg
-    ^hdiutil create -quiet -size 16m -fs APFS -volname DupinE2E $image
-    ^hdiutil attach -quiet -nobrowse -mountpoint $documents $image
+    create-and-mount-documents-volume $image $documents
     let bundle = $root | path join DupinE2EViewer.app
     mkdir ($bundle | path join Contents MacOS)
     cp ($fixtures | path join FileViewer.plist) ($bundle | path join Contents Info.plist)

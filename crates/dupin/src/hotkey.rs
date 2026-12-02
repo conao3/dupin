@@ -157,16 +157,18 @@ impl Binding {
                 problem: LaunchProblem::AssignedToPanel,
             });
         }
-        let owner = self.owner(&shortcut);
+        let unreported_owner = self.owner(&shortcut);
         let problem = match self.register(&shortcut) {
             Ok(id) => {
                 state.ids.insert(shortcut.clone(), id);
                 state.targets.insert(shortcut.clone(), Target::Launcher(kind));
                 crate::trace::registered(accelerator);
-                let Some(owner) = owner else { return Ok(()) };
+                let Some(owner) = unreported_owner else {
+                    return Ok(());
+                };
                 LaunchProblem::Occupied(owner)
             }
-            Err(ShortcutError::Conflict) => owner.or_else(|| self.owner(&shortcut)).map_or(
+            Err(ShortcutError::Conflict) => unreported_owner.or_else(|| self.owner(&shortcut)).map_or(
                 LaunchProblem::Registration(ShortcutError::Conflict),
                 LaunchProblem::Occupied,
             ),
@@ -197,7 +199,7 @@ impl Binding {
         scripts: Option<&Catalog>,
         commands: Commands,
     ) -> Result<Option<String>, String> {
-        self.configure(config, previous, (scripts, commands), false)
+        self.configure(config, previous, (scripts, commands), Change::Apply)
     }
 
     pub fn reserve_for_save(
@@ -207,7 +209,7 @@ impl Binding {
         scripts: Option<&Catalog>,
         commands: Commands,
     ) -> Result<(), String> {
-        self.configure(config, previous, (scripts, commands), true)
+        self.configure(config, previous, (scripts, commands), Change::ReserveForSave)
             .map(|_| ())
     }
 
@@ -224,7 +226,7 @@ impl Binding {
         config: &Config,
         previous: &Config,
         (scripts, commands): (Option<&Catalog>, Commands),
-        reserve: bool,
+        change: Change,
     ) -> Result<Option<String>, String> {
         let mut targets = configured_targets(config)?;
         let mut problems = filter_unavailable(&mut targets, scripts, commands);
@@ -257,7 +259,7 @@ impl Binding {
                 }
             }
         }
-        if reserve {
+        if change == Change::ReserveForSave {
             targets.extend(state.targets.clone());
         }
         let register = |shortcut: &Shortcut| self.claim(shortcut);
@@ -286,7 +288,7 @@ impl Binding {
                 )
             },
         )?;
-        if !reserve {
+        if change == Change::Apply {
             targets.retain(|shortcut, _| state.ids.contains_key(shortcut));
             state.targets = targets;
             for (failure, keep) in state.launch_failures.iter_mut().zip(keep_unavailable) {
@@ -588,11 +590,27 @@ fn filter_unavailable(
     problems
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Change {
+    Apply,
+    ReserveForSave,
+}
+
 fn sync<Id: Copy>(
     ids: &mut HashMap<Shortcut, Id>,
     targets: &HashMap<Shortcut, Target>,
     register: impl Fn(&Shortcut) -> Result<Id, ShortcutError>,
     unregister: impl Fn(Id) -> Result<(), ShortcutError>,
+    skip: impl FnMut(&Shortcut, &ShortcutError) -> bool,
+) -> Result<(), (Shortcut, ShortcutError)> {
+    acquire(ids, targets, register, skip)?;
+    release_removed(ids, targets, unregister)
+}
+
+fn acquire<Id: Copy>(
+    ids: &mut HashMap<Shortcut, Id>,
+    targets: &HashMap<Shortcut, Target>,
+    register: impl Fn(&Shortcut) -> Result<Id, ShortcutError>,
     mut skip: impl FnMut(&Shortcut, &ShortcutError) -> bool,
 ) -> Result<(), (Shortcut, ShortcutError)> {
     for shortcut in targets.keys() {
@@ -606,6 +624,14 @@ fn sync<Id: Copy>(
             }
         }
     }
+    Ok(())
+}
+
+fn release_removed<Id: Copy>(
+    ids: &mut HashMap<Shortcut, Id>,
+    targets: &HashMap<Shortcut, Target>,
+    unregister: impl Fn(Id) -> Result<(), ShortcutError>,
+) -> Result<(), (Shortcut, ShortcutError)> {
     let removed: Vec<_> = ids
         .keys()
         .filter(|shortcut| !targets.contains_key(*shortcut))

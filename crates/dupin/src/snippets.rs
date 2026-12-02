@@ -178,14 +178,7 @@ impl Library {
             if !problems.is_empty() {
                 return Ok(problems);
             }
-            store
-                .upsert_within_limits(&draft.keyword, record(&draft)?)
-                .map_err(|error| error.to_string())?;
-            if let Some(old) = replaces.filter(|old| *old != draft.keyword) {
-                store
-                    .delete(&store.key_id(old))
-                    .map_err(|error| error.to_string())?;
-            }
+            put(store, &draft, replaces)?;
             let mut next: Vec<Snippet> = stored
                 .iter()
                 .filter(|snippet| {
@@ -266,7 +259,7 @@ fn read_snippets(store: &Store) -> Result<Vec<Snippet>, String> {
             .map_err(|error| error.to_string())?;
         for record in page.records {
             match serde_json::from_value::<Snippet>(record.data) {
-                Ok(snippet) if store.key_id(&snippet.keyword) == record.id => {
+                Ok(snippet) if store.is_stored_under(record.id, &snippet.keyword) => {
                     snippets.insert(snippet.keyword.clone(), snippet);
                 }
                 _ => crate::log::warn("stored snippets: left out a record that isn't a snippet"),
@@ -289,6 +282,18 @@ impl Library {
             listener();
         }
     }
+}
+
+fn put(store: &Store, draft: &Snippet, replaces: Option<&str>) -> Result<(), String> {
+    store
+        .upsert_within_limits(&draft.keyword, record(draft)?)
+        .map_err(|error| error.to_string())?;
+    if let Some(old) = replaces.filter(|old| *old != draft.keyword) {
+        store
+            .delete(&store.key_id(old))
+            .map_err(|error| error.to_string())?;
+    }
+    Ok(())
 }
 
 fn record(snippet: &Snippet) -> Result<NewRecord, String> {

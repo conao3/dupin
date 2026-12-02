@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { OxContentCustomHostRoute } from '@ox-content/vite-plugin/custom-host';
 import { Renderer } from '@takumi-rs/core';
 import { siteUrl } from '../site.ts';
 
@@ -66,10 +67,21 @@ export function ogImage(pathname: string, card: OgCard): Promise<OgImage> {
 	if (!image) {
 		image = renderOgCard(card).then((png) => {
 			const imagePath = ogPath(pathname);
-			const hash = createHash('sha256').update(png).digest('hex').slice(0, 8);
-			return { path: imagePath, url: `${new URL(imagePath, siteUrl).href}?v=${hash}`, png };
+			const version = createHash('sha256').update(png).digest('hex').slice(0, 8);
+			return {
+				path: imagePath,
+				url: `${new URL(imagePath, siteUrl).href}?v=${version}`,
+				png,
+			};
 		});
 		images.set(key, image);
 	}
 	return image;
 }
+
+export const cardRoute = (pathname: string, card: OgCard): OxContentCustomHostRoute => ({
+	path: ogPath(pathname),
+	async render() {
+		return { body: (await ogImage(pathname, card)).png, contentType: 'image/png' };
+	},
+});

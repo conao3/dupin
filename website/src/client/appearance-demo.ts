@@ -32,18 +32,18 @@ export function startAppearanceDemo(stage: HTMLElement) {
 	if (!canvas) return;
 	let live: Demo | undefined;
 
-	let arriving: { back: boolean } | undefined;
+	let tabbingIn: { back: boolean } | undefined;
 	window.addEventListener(
 		'keydown',
 		(event) => {
 			if (event.key !== 'Tab' || inDemo(stage, document.activeElement)) return;
-			arriving = { back: event.shiftKey };
-			setTimeout(() => (arriving = undefined));
+			tabbingIn = { back: event.shiftKey };
+			setTimeout(() => (tabbingIn = undefined));
 		},
 		{ capture: true },
 	);
 	canvas.addEventListener('focus', () => {
-		if (arriving && live) live.enter(arriving.back);
+		if (tabbingIn && live) live.enter(tabbingIn.back);
 	});
 	canvas.addEventListener('dupinleave', (event) => {
 		const back = (event as CustomEvent<{ back?: boolean }>).detail?.back ?? false;
@@ -56,7 +56,7 @@ export function startAppearanceDemo(stage: HTMLElement) {
 	canvas.addEventListener('runegpufallback', (event) => {
 		fail(stage, (event as CustomEvent<{ reason?: string }>).detail?.reason ?? 'no GPU');
 	});
-	import(demo)
+	import(/* @vite-ignore */ demo)
 		.then(async (module: Demo) => {
 			canvas.addEventListener(
 				'runepresent',

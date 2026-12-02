@@ -204,7 +204,7 @@ fn entries(namespace: &Store) -> Result<Vec<(String, toml::Value)>, Error> {
         let page = namespace.list(before.as_ref(), 200)?;
         for record in page.records {
             match serde_json::from_value::<Entry>(record.data) {
-                Ok(entry) if namespace.key_id(&entry.key) == record.id => {
+                Ok(entry) if namespace.is_stored_under(record.id, &entry.key) => {
                     entries.push((entry.key, entry.value))
                 }
                 _ => crate::log::warn("stored settings: left out a record that isn't a setting"),

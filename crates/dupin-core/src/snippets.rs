@@ -137,16 +137,37 @@ pub struct Listing {
 }
 
 pub fn listing(declared: &BTreeMap<String, ConfigSnippet>, stored: &[Snippet]) -> Listing {
-    let mut merged: BTreeMap<String, (Snippet, Source)> = BTreeMap::new();
-    let (mut invalid_declared, mut invalid_stored) = (false, false);
+    let mut ignored = Ignored::default();
+    let merged = merge(declared, stored, &mut ignored);
+    let snippets = within_limits(merged, &mut ignored);
+    Listing {
+        snippets,
+        notices: ignored.notices(),
+    }
+}
+
+#[derive(Default)]
+struct Ignored {
+    invalid_declared: bool,
+    invalid_stored: bool,
+    too_many: bool,
+    over: bool,
+    shadowed: Vec<String>,
+}
+
+fn merge(
+    declared: &BTreeMap<String, ConfigSnippet>,
+    stored: &[Snippet],
+    ignored: &mut Ignored,
+) -> BTreeMap<String, (Snippet, Source)> {
+    let mut merged = BTreeMap::new();
     for snippet in stored {
         if snippet.valid() {
             merged.insert(snippet.keyword.clone(), (snippet.clone(), Source::Stored));
         } else {
-            invalid_stored = true;
+            ignored.invalid_stored = true;
         }
     }
-    let mut shadowed = Vec::new();
     for (keyword, snippet) in declared {
         let snippet = Snippet {
             keyword: keyword.clone(),
@@ -154,70 +175,83 @@ pub fn listing(declared: &BTreeMap<String, ConfigSnippet>, stored: &[Snippet]) -
             text: snippet.text.clone(),
         };
         if !snippet.valid() {
-            invalid_declared = true;
+            ignored.invalid_declared = true;
             continue;
         }
         if merged
             .insert(keyword.clone(), (snippet, Source::Config))
             .is_some()
         {
-            shadowed.push(format!("`{keyword}`"));
+            ignored.shadowed.push(format!("`{keyword}`"));
         }
     }
-    let mut listing = Listing::default();
-    let (mut too_many, mut over) = (false, false);
+    merged
+}
+
+fn within_limits(
+    merged: BTreeMap<String, (Snippet, Source)>,
+    ignored: &mut Ignored,
+) -> Vec<(Snippet, Source)> {
+    let mut snippets = Vec::new();
     let mut total = 0;
     for (snippet, source) in merged.into_values() {
-        if listing.snippets.len() == MAX_SNIPPETS {
-            too_many = true;
+        if snippets.len() == MAX_SNIPPETS {
+            ignored.too_many = true;
             continue;
         }
         let size = snippet.size();
         if total + size > MAX_TOTAL_TEXT_BYTES {
-            over = true;
+            ignored.over = true;
             continue;
         }
         total += size;
-        listing.snippets.push((snippet, source));
+        snippets.push((snippet, source));
     }
-    let ignored =
-        |reason: &str, review: &str| format!("Some snippets were ignored because {reason}. {review}");
-    if invalid_declared {
-        listing.notices.push(ignored(
-            "a keyword, name or text is invalid",
-            "Review snippets in config.toml.",
-        ));
-    }
-    if invalid_stored {
-        listing.notices.push(ignored(
-            "a stored keyword, name or text is invalid",
-            "Review them in Settings › Snippets.",
-        ));
-    }
-    if too_many {
-        listing.notices.push(ignored(
-            "there are more than 10,000",
-            "Delete some in Settings › Snippets.",
-        ));
-    }
-    if over {
-        listing.notices.push(ignored(
-            "together they hold more than 1 MiB of text",
-            "Delete some in Settings › Snippets.",
-        ));
-    }
-    if !shadowed.is_empty() {
-        let more = shadowed.len().saturating_sub(3);
-        shadowed.truncate(3);
-        let mut named = shadowed.join(", ");
-        if more > 0 {
-            named.push_str(&format!(" and {more} more"));
+    snippets
+}
+
+impl Ignored {
+    fn notices(mut self) -> Vec<String> {
+        let ignored =
+            |reason: &str, review: &str| format!("Some snippets were ignored because {reason}. {review}");
+        let mut notices = Vec::new();
+        if self.invalid_declared {
+            notices.push(ignored(
+                "a keyword, name or text is invalid",
+                "Review snippets in config.toml.",
+            ));
         }
-        listing.notices.push(format!(
-            "config.toml's snippets take the place of stored ones with the same keyword: {named}. Rename the stored ones in Settings › Snippets."
-        ));
+        if self.invalid_stored {
+            notices.push(ignored(
+                "a stored keyword, name or text is invalid",
+                "Review them in Settings › Snippets.",
+            ));
+        }
+        if self.too_many {
+            notices.push(ignored(
+                "there are more than 10,000",
+                "Delete some in Settings › Snippets.",
+            ));
+        }
+        if self.over {
+            notices.push(ignored(
+                "together they hold more than 1 MiB of text",
+                "Delete some in Settings › Snippets.",
+            ));
+        }
+        if !self.shadowed.is_empty() {
+            let more = self.shadowed.len().saturating_sub(3);
+            self.shadowed.truncate(3);
+            let mut named = self.shadowed.join(", ");
+            if more > 0 {
+                named.push_str(&format!(" and {more} more"));
+            }
+            notices.push(format!(
+                "config.toml's snippets take the place of stored ones with the same keyword: {named}. Rename the stored ones in Settings › Snippets."
+            ));
+        }
+        notices
     }
-    listing
 }
 
 pub fn preferences(

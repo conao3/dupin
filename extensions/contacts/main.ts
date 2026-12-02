@@ -15,13 +15,15 @@ import type {
 const TTL_SECONDS = 300;
 const PAGE = 500;
 const PART_TEXT_BYTES = 224 * 1024;
-const MAX_ROWS = 9_999;
+const DUPIN_MAX_ROWS = 10_000;
+const DUPIN_MAX_PARTS = 29;
+const MAX_ROWS = DUPIN_MAX_ROWS - 1;
 const MAX_TEXT_BYTES = 7 * 1024 * 1024;
-const MAX_PARTS = 28;
+const MAX_PARTS = DUPIN_MAX_PARTS - 1;
 
-const QUIET = new Set(['needs-consent', 'os-denied']);
+const SHOWN_BY_DUPIN = new Set(['needs-consent', 'os-denied']);
 
-const bytes = (text: string) => encodeURIComponent(text).replace(/%[0-9A-F]{2}/g, '.').length;
+const utf8Bytes = (text: string) => encodeURIComponent(text).replace(/%[0-9A-F]{2}/g, '.').length;
 
 function matchText(contact: Contact): string {
 	return [
@@ -100,7 +102,7 @@ export async function items(ctx: ItemsContext): Promise<CatalogueList | Catalogu
 			for (const contact of page.contacts) {
 				const item = row(contact);
 				rows.push(item);
-				text += bytes(JSON.stringify(item));
+				text += utf8Bytes(JSON.stringify(item));
 			}
 			next = page.next;
 		}
@@ -119,7 +121,7 @@ export async function items(ctx: ItemsContext): Promise<CatalogueList | Catalogu
 			? { items: rows, ttl: TTL_SECONDS, ...more }
 			: { type: 'update', append: rows, ttl: TTL_SECONDS, ...more };
 	} catch (error) {
-		if (error instanceof DupinError && QUIET.has(error.code)) return { items: [] };
+		if (error instanceof DupinError && SHOWN_BY_DUPIN.has(error.code)) return { items: [] };
 		throw error;
 	}
 }

@@ -15,11 +15,11 @@ export def calculator-stage [out: path] {
     let log = $out | path join dupin.log
     type-text $out type-calculator calculator | ignore
     evidence $out typed
-    let typed = {|r| $r.ok and $r.data?.match?.value? == 'calculator' }
-    poll --tries 5 $out typed-value $typed find --app $DUPIN --role textfield --first
-    let row = 'Calculator /System/Applications'
+    let fully_typed = {|r| $r.ok and $r.data?.match?.value? == 'calculator' }
+    poll --tries 5 $out typed-value $fully_typed find --app $DUPIN --role textfield --first
+    let title_and_subtitle = 'Calculator /System/Applications'
     let found = {|r| has-match $r }
-    poll $out result $found find --app $DUPIN --name $row --exact --first
+    poll $out result $found find --app $DUPIN --name $title_and_subtitle --exact --first
     evidence $out results
 
     press $out preview-shortcut cmd+y | ignore

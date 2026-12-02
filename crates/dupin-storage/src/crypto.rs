@@ -95,12 +95,18 @@ impl Sealer {
     fn seal_with(&self, nonce: [u8; NONCE_LEN], aad: &[u8], plaintext: &[u8]) -> Result<Vec<u8>, Error> {
         let mut buffer = Zeroizing::new(Vec::with_capacity(plaintext.len() + TAG_LEN));
         buffer.extend_from_slice(plaintext);
+        let plaintext_allocation = buffer.as_ptr();
         self.cipher
             .encrypt_in_place(&XNonce::from(nonce), aad, &mut *buffer)
             .map_err(|_| Error::TooLarge {
                 bytes: plaintext.len() as u64,
                 limit: u64::MAX,
             })?;
+        debug_assert_eq!(
+            buffer.as_ptr(),
+            plaintext_allocation,
+            "encrypting in place reallocated, freeing plaintext without zeroizing it"
+        );
         Ok(std::mem::take(&mut *buffer))
     }
 

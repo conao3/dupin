@@ -149,7 +149,8 @@ impl Store {
             for record in page.records {
                 match serde_json::from_value::<Snapshot>(record.data) {
                     Ok(snapshot)
-                        if snapshot.validate().is_ok() && namespace.key_id(&snapshot.id) == record.id =>
+                        if snapshot.validate().is_ok()
+                            && namespace.is_stored_under(record.id, &snapshot.id) =>
                     {
                         entries.push(snapshot);
                     }

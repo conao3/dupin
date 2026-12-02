@@ -1,4 +1,5 @@
 use driver.nu [
+    summon
     DUPIN
     ad
     mentions
@@ -20,7 +21,7 @@ export def system-pane [out: path] {
         }
     }
     press $out bluetooth-evidence-close-preferences cmd+w | ignore
-    press $out bluetooth-evidence-hotkey alt+space | ignore
+    summon $out bluetooth-evidence-hotkey | ignore
     (poll
         $out
         bluetooth-evidence-field

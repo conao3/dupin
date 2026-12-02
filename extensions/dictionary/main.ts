@@ -5,6 +5,7 @@ const MAX_ID_BYTES = 128;
 const MAX_TITLE_BYTES = 512;
 const MAX_METADATA_BYTES = 512;
 const MAX_URL_BYTES = 2048;
+const MAX_UTF8_BYTES_PER_UTF16_UNIT = 3;
 
 const QUIET = new Set(['invalid', 'needs-consent', 'disabled']);
 
@@ -22,7 +23,7 @@ export async function search(query: string, ctx: SearchContext): Promise<Item[]>
 
 function row(term: string, entry: DictionaryEntry, index: number): Item {
 	const id = `dictionary:${cut(term, MAX_ID_BYTES - 16)}`;
-	const url = `dict://${encode(term)}`;
+	const url = `dict://${dictLinkEncode(term)}`;
 	return {
 		id: index === 0 ? id : `${id}#${index}`,
 		title: oneLine(entry.headword, MAX_TITLE_BYTES) || term,
@@ -39,7 +40,7 @@ function row(term: string, entry: DictionaryEntry, index: number): Item {
 	};
 }
 
-function encode(term: string): string {
+function dictLinkEncode(term: string): string {
 	return encodeURIComponent(term).replace(
 		/[!'()*]/g,
 		(c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
@@ -51,7 +52,7 @@ function oneLine(text: string, maxBytes: number): string {
 }
 
 function cut(text: string, maxBytes: number): string {
-	if (text.length * 3 <= maxBytes) return text;
+	if (text.length * MAX_UTF8_BYTES_PER_UTF16_UNIT <= maxBytes) return text;
 	let total = 0;
 	let end = 0;
 	for (const char of text) {

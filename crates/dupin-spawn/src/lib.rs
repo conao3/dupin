@@ -224,20 +224,7 @@ impl Command {
                 .iter()
                 .map(|(target, source)| (source.as_raw_fd(), *target)),
         );
-        let above_targets = mapped
-            .iter()
-            .map(|&(_, target)| target)
-            .max()
-            .unwrap_or(libc::STDERR_FILENO)
-            .max(libc::STDERR_FILENO)
-            + 1;
-        let lifted = mapped
-            .iter()
-            .map(|&(source, _)| duplicate_above(source, above_targets))
-            .collect::<io::Result<Vec<_>>>()?;
-        for (fd, &(_, target)) in lifted.iter().zip(&mapped) {
-            actions.dup2(fd.as_raw_fd(), target)?;
-        }
+        let _lifted = actions.remap(&mapped)?;
         if let Some(dir) = &self.current_dir {
             actions.chdir(&CString::new(dir.as_os_str().as_bytes())?)?;
         }
@@ -535,6 +522,24 @@ impl FileActions {
     fn open(&mut self, fd: RawFd, path: &std::ffi::CStr, flags: c_int) -> io::Result<()> {
         // SAFETY: `self.0` was initialized by `new`, and the action copies `path`.
         check(unsafe { libc::posix_spawn_file_actions_addopen(&raw mut self.0, fd, path.as_ptr(), flags, 0) })
+    }
+
+    fn remap(&mut self, mapped: &[(RawFd, RawFd)]) -> io::Result<Vec<OwnedFd>> {
+        let above_targets = mapped
+            .iter()
+            .map(|&(_, target)| target)
+            .max()
+            .unwrap_or(libc::STDERR_FILENO)
+            .max(libc::STDERR_FILENO)
+            + 1;
+        let lifted = mapped
+            .iter()
+            .map(|&(source, _)| duplicate_above(source, above_targets))
+            .collect::<io::Result<Vec<_>>>()?;
+        for (fd, &(_, target)) in lifted.iter().zip(mapped) {
+            self.dup2(fd.as_raw_fd(), target)?;
+        }
+        Ok(lifted)
     }
 
     fn dup2(&mut self, source: RawFd, target: RawFd) -> io::Result<()> {

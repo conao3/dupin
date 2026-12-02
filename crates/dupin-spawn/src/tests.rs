@@ -137,8 +137,9 @@ fn the_environment_and_directory_are_the_commands() {
     let printed = String::from_utf8(output.stdout).unwrap();
     let mut lines = printed.lines();
     assert_eq!(lines.next().map(Path::new), Some(dir.as_path()));
+    let shell_own = ["PWD=", "SHLVL=", "_="];
     let variables: Vec<_> = lines
-        .filter(|line| !["PWD=", "SHLVL=", "_="].iter().any(|own| line.starts_with(own)))
+        .filter(|line| !shell_own.iter().any(|own| line.starts_with(own)))
         .collect();
     assert_eq!(variables, ["ONLY=this"]);
 

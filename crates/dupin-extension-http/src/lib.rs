@@ -440,9 +440,7 @@ impl HttpService {
             }
             redirects += 1;
             let next = url.join(location).map_err(HttpError::InvalidRedirect)?;
-            if (raw.status == 303 && method != Method::Head)
-                || (matches!(raw.status, 301 | 302) && method == Method::Post)
-            {
+            if fetch_redirects_as_get(raw.status, method) {
                 method = Method::Get;
                 body = None;
                 headers.retain(|(name, _)| !name.eq_ignore_ascii_case("content-type"));
@@ -552,4 +550,8 @@ impl HttpService {
             }
         }
     }
+}
+
+fn fetch_redirects_as_get(status: u16, method: Method) -> bool {
+    (status == 303 && method != Method::Head) || (matches!(status, 301 | 302) && method == Method::Post)
 }

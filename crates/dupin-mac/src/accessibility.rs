@@ -67,9 +67,26 @@ pub(crate) fn application(pid: i32) -> Option<CFRetained<CFType>> {
     Some(unsafe { CFRetained::from_raw(NonNull::new(AXUIElementCreateApplication(pid))?) })
 }
 
-pub(crate) fn system_wide() -> Option<CFRetained<CFType>> {
+pub(crate) struct SystemWide(CFRetained<CFType>);
+
+const PROCESS_DEFAULT_TIMEOUT: f32 = 0.0;
+
+pub(crate) fn system_wide() -> Option<SystemWide> {
     // SAFETY: Create returns an owned AXUIElement reference.
-    Some(unsafe { CFRetained::from_raw(NonNull::new(AXUIElementCreateSystemWide())?) })
+    Some(SystemWide(unsafe {
+        CFRetained::from_raw(NonNull::new(AXUIElementCreateSystemWide())?)
+    }))
+}
+
+impl SystemWide {
+    pub(crate) fn focused_element(&self, timeout_seconds: f32) -> Option<CFRetained<CFType>> {
+        if !set_timeout(&self.0, timeout_seconds) {
+            return None;
+        }
+        let focused = attribute(&self.0, "AXFocusedUIElement");
+        set_timeout(&self.0, PROCESS_DEFAULT_TIMEOUT);
+        focused.ok()
+    }
 }
 
 fn is_element(element: &CFType) -> bool {

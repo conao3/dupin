@@ -651,7 +651,7 @@ impl Storage {
             }
         }
 
-        let kept = match report.skipped_records {
+        let protected = match report.skipped_records {
             0 => {
                 stray_blobs.extend(
                     skipped_blobs
@@ -668,7 +668,7 @@ impl Storage {
             records: HashMap::new(),
             order: BTreeSet::new(),
             blobs,
-            kept,
+            protected,
             total: 0,
             dead,
             pending: HashMap::new(),
@@ -688,10 +688,10 @@ impl Storage {
             state.add_live(id, meta);
         }
 
-        let State { blobs, kept, .. } = &mut state;
+        let State { blobs, protected, .. } = &mut state;
         stray_blobs.extend(
             blobs
-                .extract_if(|handle, entry| entry.refs == 0 && !kept.contains(handle))
+                .extract_if(|handle, entry| entry.refs == 0 && !protected.contains(handle))
                 .map(|(handle, _)| paths.blobs.join(handle.file_name())),
         );
         report.orphan_blobs = stray_blobs.len();
@@ -755,7 +755,7 @@ impl Reseal<'_> {
         found: &mut Vec<(RecordId, Meta)>,
     ) -> Result<usize, Error> {
         let mut left = 0;
-        let mut finished: HashMap<KeySource, bool> = HashMap::new();
+        let mut every_record_moved: HashMap<KeySource, bool> = HashMap::new();
         for (id, path, source) in foreign {
             let from = others
                 .iter()
@@ -765,13 +765,13 @@ impl Reseal<'_> {
             if !moved {
                 left += 1;
             }
-            let all = finished.entry(source).or_insert(true);
+            let all = every_record_moved.entry(source).or_insert(true);
             *all &= moved;
         }
         for entry in fs::read_dir(&self.paths.blobs)? {
             let path = entry?.path();
             if let Some(source) = file_source(BLOB_MAGIC, &path)?
-                && finished.get(&source) == Some(&true)
+                && every_record_moved.get(&source) == Some(&true)
             {
                 remove_if_exists(&path)?;
             }
@@ -1105,7 +1105,7 @@ struct State {
     records: HashMap<RecordId, Meta>,
     order: BTreeSet<(Stamp, RecordId)>,
     blobs: HashMap<BlobHandle, BlobEntry>,
-    kept: HashSet<BlobHandle>,
+    protected: HashSet<BlobHandle>,
     total: u64,
     dead: HashMap<RecordId, Meta>,
     pending: HashMap<RecordId, Meta>,
@@ -1243,6 +1243,10 @@ impl Store {
 
     pub fn key_id(&self, key: &str) -> RecordId {
         RecordId(self.keys.key_id(key))
+    }
+
+    pub fn is_stored_under(&self, id: RecordId, key: &str) -> bool {
+        self.key_id(key) == id
     }
 
     pub fn host_tag(&self, purpose: &str, value: &str) -> String {
@@ -1435,7 +1439,7 @@ impl Store {
             .len;
         match self.decode_blob(handle, len) {
             Err(Error::Corrupt(what)) => {
-                state.kept.remove(handle);
+                state.protected.remove(handle);
                 let dependents: Vec<RecordId> = state
                     .records
                     .iter()
@@ -1633,7 +1637,7 @@ impl Store {
                 continue;
             };
             entry.refs = entry.refs.saturating_sub(1);
-            if entry.refs == 0 && !state.kept.contains(&blob.handle) {
+            if entry.refs == 0 && !state.protected.contains(&blob.handle) {
                 state.total -= entry.len;
                 state.blobs.remove(&blob.handle);
                 remove_if_exists(&self.paths.blobs.join(blob.handle.file_name()))?;

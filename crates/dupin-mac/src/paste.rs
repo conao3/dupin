@@ -45,6 +45,11 @@ pub fn key_code() -> u16 {
 }
 
 pub fn paste(key: u16, text: &str) -> Result<(), String> {
+    copy_synchronously(text)?;
+    press(key)
+}
+
+fn copy_synchronously(text: &str) -> Result<(), String> {
     autoreleasepool(|_| {
         let board = NSPasteboard::generalPasteboard();
         board.clearContents();
@@ -54,8 +59,7 @@ pub fn paste(key: u16, text: &str) -> Result<(), String> {
         } else {
             Err("Couldn't copy the snippet to the clipboard.".to_owned())
         }
-    })?;
-    press(key)
+    })
 }
 
 pub fn press(key: u16) -> Result<(), String> {

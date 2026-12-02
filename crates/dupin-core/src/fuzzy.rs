@@ -14,6 +14,7 @@ const LENGTH: i32 = 1;
 const SKIPPED_WORD: i32 = WORD_START;
 const TRAILING_WORD: i32 = 4;
 const CLASS: i32 = 2048;
+const _: () = assert!(CLASS > crate::history::MAX_BOOST);
 const INITIALS: i32 = CLASS;
 const RUN_FROM_WORD_START: i32 = 2 * CLASS;
 pub(crate) const EXACT: i32 = 3 * CLASS;

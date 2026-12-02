@@ -1,13 +1,11 @@
-use dupin_core::script::{LineDecoder, OutputBuffer, ScriptRun, Stream};
+use dupin_core::script::{OutputBuffer, ScriptRun, Stream};
 use dupin_host_services::exec;
 use dupin_spawn::{Command, Stdio};
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::VecDeque,
     io::{self, Read},
     mem::DropGuard,
-    os::fd::{AsRawFd, RawFd},
     path::PathBuf,
-    process::ChildStderr,
     sync::{
         Arc, Mutex, MutexGuard,
         atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
@@ -15,6 +13,12 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+
+mod capture;
+mod group;
+
+use capture::{BoundedOutput, Capture, Pipe, ShellOutput};
+use group::{Lifecycle, leader_exited, signal_group};
 
 pub type RunId = u64;
 pub struct Start {
@@ -29,8 +33,7 @@ const EXIT_DRAIN: Duration = Duration::from_millis(100);
 const CANCEL_GRACE: Duration = Duration::from_secs(2);
 const POLL_INTERVAL_MS: i32 = 20;
 const SHELL_LIMIT: usize = 4;
-const SHELL_TAIL_BYTES: usize = 512;
-const SHELL_TAIL_LINES: usize = 4;
+const FAILURE_STDERR_LIMIT: u64 = 256 * 1024;
 const EXTENSION_LIMIT: usize = 4;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -84,112 +87,8 @@ struct Run {
     snapshot: Mutex<Arc<Snapshot>>,
 }
 
-#[derive(Default)]
-struct LifecycleState {
-    shutting_down: bool,
-    groups: HashMap<RunId, Group>,
-}
-
-struct Group {
-    pgid: i32,
-    terminated: bool,
-    killed: bool,
-    contained: bool,
-}
-
-struct Lifecycle {
-    state: Mutex<LifecycleState>,
-    signal: Signal,
-    clock: Clock,
-}
-
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
-impl Lifecycle {
-    fn spawn<T>(
-        &self,
-        id: RunId,
-        cancelled: &AtomicBool,
-        spawn: impl FnOnce() -> io::Result<(T, i32)>,
-    ) -> io::Result<Option<T>> {
-        let mut state = lock(&self.state);
-        if state.shutting_down || cancelled.load(Ordering::Acquire) {
-            return Ok(None);
-        }
-        let (child, pgid) = spawn()?;
-        state.groups.insert(
-            id,
-            Group {
-                pgid,
-                terminated: false,
-                killed: false,
-                contained: false,
-            },
-        );
-        Ok(Some(child))
-    }
-
-    fn contain(&self, id: RunId) {
-        if let Some(group) = lock(&self.state).groups.get_mut(&id) {
-            group.contained = true;
-        }
-    }
-
-    fn cancel(&self, id: RunId, force: bool) {
-        let mut state = lock(&self.state);
-        if let Some(group) = state.groups.get_mut(&id) {
-            if force && !group.killed {
-                (self.signal)(group.pgid, libc::SIGKILL);
-                group.killed = true;
-            } else if !force && !group.terminated && !group.killed {
-                (self.signal)(group.pgid, libc::SIGTERM);
-                group.terminated = true;
-            }
-        }
-    }
-
-    fn kill_all_now(&self) {
-        let mut state = lock(&self.state);
-        state.shutting_down = true;
-        for group in state.groups.values_mut() {
-            group.terminated = true;
-            if !group.killed {
-                (self.signal)(group.pgid, libc::SIGKILL);
-                group.killed = true;
-            }
-        }
-    }
-
-    fn reaped(&self, id: RunId) {
-        lock(&self.state).groups.remove(&id);
-    }
-
-    fn reap<T>(
-        &self,
-        id: RunId,
-        leader_exited: impl FnOnce(i32) -> io::Result<bool>,
-        poll: impl FnOnce() -> io::Result<Option<T>>,
-    ) -> io::Result<Option<(T, bool)>> {
-        let mut state = lock(&self.state);
-        let mut cancelled = false;
-        if let Some(group) = state.groups.get_mut(&id) {
-            if (group.terminated || group.contained) && !group.killed {
-                if !leader_exited(group.pgid)? {
-                    return Ok(None);
-                }
-                (self.signal)(group.pgid, libc::SIGKILL);
-                group.killed = true;
-            }
-            cancelled = group.terminated;
-        }
-        let result = poll()?;
-        if result.is_some() {
-            state.groups.remove(&id);
-        }
-        Ok(result.map(|status| (status, cancelled)))
-    }
 }
 
 struct Inner {
@@ -369,10 +268,8 @@ impl Runner {
                 let closing = lock(&slot.lifecycle.state).shutting_down;
                 drop(slot);
                 complete(if closing { Ok(()) } else { output.result(status) });
-                if let Some(mut stderr) = output.inherited_stderr
-                    && set_nonblocking(stderr.as_raw_fd(), false).is_ok()
-                {
-                    let _ = io::copy(&mut stderr, &mut io::sink());
+                if let Some(stderr) = output.inherited_stderr {
+                    capture::drain(stderr);
                 }
             })
             .map(|_| ())
@@ -471,35 +368,6 @@ impl Drop for Runner {
     }
 }
 
-fn signal_group(pgid: i32, signal: i32) {
-    if unsafe { libc::killpg(pgid, signal) } != 0 {
-        let error = io::Error::last_os_error();
-        if error.raw_os_error() != Some(libc::ESRCH) {
-            eprintln!("script process group: {error}");
-        }
-    }
-}
-
-fn leader_exited(pid: i32) -> io::Result<bool> {
-    let mut info: libc::siginfo_t = unsafe { std::mem::zeroed() };
-    let result = unsafe {
-        libc::waitid(
-            libc::P_PID,
-            pid as libc::id_t,
-            &mut info,
-            libc::WEXITED | libc::WNOHANG | libc::WNOWAIT,
-        )
-    };
-    if result == 0 {
-        return Ok(unsafe { info.si_pid() } == pid);
-    }
-    let error = io::Error::last_os_error();
-    if error.kind() == io::ErrorKind::Interrupted {
-        return Ok(false);
-    }
-    Err(error)
-}
-
 fn publish(inner: &Inner, run: &Run, status: Status, output: OutputBuffer) {
     let finished = status != Status::Running;
     let snapshot = Arc::new(Snapshot {
@@ -519,146 +387,10 @@ fn publish(inner: &Inner, run: &Run, status: Status, output: OutputBuffer) {
     (inner.notify)(run.id, finished);
 }
 
-#[derive(Default)]
-struct ShellOutput {
-    tail: VecDeque<u8>,
-    inherited_stderr: Option<ChildStderr>,
-}
-
-impl ShellOutput {
-    fn feed(&mut self, bytes: &[u8]) {
-        let bytes = &bytes[bytes.len().saturating_sub(SHELL_TAIL_BYTES)..];
-        self.tail.extend(bytes);
-        self.tail.retain_back(SHELL_TAIL_BYTES);
-    }
-
-    fn result(&mut self, status: Status) -> Result<(), String> {
-        if !status.failed() {
-            return Ok(());
-        }
-        let text = String::from_utf8_lossy(self.tail.make_contiguous());
-        let text = text.trim_end();
-        let tail = text
-            .rmatch_indices('\n')
-            .nth(SHELL_TAIL_LINES - 1)
-            .map_or(text, |(index, _)| &text[index + 1..]);
-        if tail.is_empty() {
-            Err(status.to_string())
-        } else {
-            Err(format!("{status}\n{tail}"))
-        }
-    }
-}
-
-#[derive(Default)]
-struct BoundedOutput {
-    limit: usize,
-    stdout: Vec<u8>,
-    stderr: Vec<u8>,
-    truncated: bool,
-}
-
-impl BoundedOutput {
-    fn feed(&mut self, stream: Stream, bytes: &[u8]) {
-        let kept = match stream {
-            Stream::Stdout => &mut self.stdout,
-            Stream::Stderr => &mut self.stderr,
-        };
-        let room = self.limit - kept.len();
-        self.truncated |= bytes.len() > room;
-        kept.extend_from_slice(&bytes[..bytes.len().min(room)]);
-    }
-}
-
-enum Capture<'a> {
-    Script(&'a mut OutputBuffer),
-    Shell(&'a mut ShellOutput),
-    Bounded(&'a mut BoundedOutput),
-}
-
 #[derive(Clone, Copy, Default)]
 struct Bounds {
     deadline: Option<Instant>,
     contained: bool,
-}
-
-fn set_nonblocking(fd: RawFd, enabled: bool) -> io::Result<()> {
-    let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
-    if flags == -1 {
-        return Err(io::Error::last_os_error());
-    }
-    let flags = if enabled {
-        flags | libc::O_NONBLOCK
-    } else {
-        flags & !libc::O_NONBLOCK
-    };
-    if unsafe { libc::fcntl(fd, libc::F_SETFL, flags) } == -1 {
-        return Err(io::Error::last_os_error());
-    }
-    Ok(())
-}
-
-struct Pipe<R> {
-    reader: Option<R>,
-    stream: Stream,
-    decoder: LineDecoder,
-}
-
-impl<R: Read + AsRawFd> Pipe<R> {
-    fn new(reader: Option<R>, stream: Stream) -> io::Result<Self> {
-        if let Some(reader) = &reader {
-            set_nonblocking(reader.as_raw_fd(), true)?;
-        }
-        Ok(Self {
-            reader,
-            stream,
-            decoder: LineDecoder::default(),
-        })
-    }
-
-    fn fd(&self) -> RawFd {
-        self.reader.as_ref().map_or(-1, AsRawFd::as_raw_fd)
-    }
-
-    fn read(&mut self, bytes: &mut [u8], capture: &mut Capture<'_>) -> io::Result<bool> {
-        let Some(reader) = &mut self.reader else {
-            return Ok(false);
-        };
-        match reader.read(bytes) {
-            Ok(0) => Ok(self.close(capture)),
-            Ok(count) => {
-                match capture {
-                    Capture::Script(output) => self.decoder.feed(&bytes[..count], self.stream, output),
-                    Capture::Shell(output) => output.feed(&bytes[..count]),
-                    Capture::Bounded(output) => output.feed(self.stream, &bytes[..count]),
-                }
-                Ok(true)
-            }
-            Err(error)
-                if matches!(
-                    error.kind(),
-                    io::ErrorKind::Interrupted | io::ErrorKind::WouldBlock
-                ) =>
-            {
-                Ok(false)
-            }
-            Err(error) => {
-                self.close(capture);
-                Err(error)
-            }
-        }
-    }
-
-    fn close(&mut self, capture: &mut Capture<'_>) -> bool {
-        self.reader = None;
-        if let Capture::Script(output) = capture
-            && self.decoder.has_pending()
-        {
-            self.decoder.finish(self.stream, output);
-            return true;
-        }
-        false
-    }
 }
 
 fn execute(
@@ -723,7 +455,7 @@ fn execute(
                         if !status.success()
                             && let Some(stderr) = &mut stderr.reader
                         {
-                            let mut pending = stderr.take(256 * 1024);
+                            let mut pending = stderr.take(FAILURE_STDERR_LIMIT);
                             while let Ok(count @ 1..) = pending.read(&mut bytes) {
                                 output.feed(&bytes[..count]);
                             }
@@ -794,6 +526,7 @@ fn execute(
 
 #[cfg(test)]
 mod tests {
+    use super::capture::SHELL_TAIL_BYTES;
     use super::*;
     use dupin_core::script::OutputMode;
     use std::{

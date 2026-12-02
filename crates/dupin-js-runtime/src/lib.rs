@@ -577,7 +577,7 @@ fn syntax(ctx: &Ctx<'_>, error: rquickjs::Error, file: &str) -> Diagnostic {
     }
     let value = ctx.catch();
     let thrown = describe_thrown(&value);
-    if value.is_null() || thrown.message.contains("out of memory") {
+    if ran_out_of_memory(&value, &thrown) {
         return Diagnostic::new(
             "memory-limit",
             format!(
@@ -786,7 +786,7 @@ impl<'a> Sandbox<'a> {
         }
         let result = self.context.with(|ctx| {
             let result = call(&ctx).map_err(|failure| self.conclude(&ctx, failure));
-            self.calls.borrow_mut().clear();
+            self.calls.borrow_mut().drop_resolvers();
             result
         });
         if self.watchdog.stop.get().is_some() {
@@ -1008,7 +1008,7 @@ impl<'a> Sandbox<'a> {
         let value = ctx.catch();
         let thrown = describe_thrown(&value);
         let entry = &self.package.entry;
-        if value.is_null() || thrown.message.contains("out of memory") {
+        if ran_out_of_memory(&value, &thrown) {
             return Failure::Report(memory_limit().file(entry));
         }
         if thrown.message.contains("stack overflow") || thrown.message.contains("call stack size exceeded") {
@@ -1104,6 +1104,10 @@ struct Thrown {
     message: String,
     location: Option<(String, u32, u32)>,
     code: Option<String>,
+}
+
+fn ran_out_of_memory(value: &Value<'_>, thrown: &Thrown) -> bool {
+    value.is_null() || thrown.message.contains("out of memory")
 }
 
 fn describe_thrown(value: &Value<'_>) -> Thrown {

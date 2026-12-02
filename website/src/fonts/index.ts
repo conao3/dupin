@@ -6,14 +6,14 @@ import ja from './ja.json' with { type: 'json' };
 
 const file = path.join(import.meta.dirname, 'shippori-mincho-b1-bold-ja.woff2');
 
-const hash = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 10);
+const contentHash = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 10);
 
 export const japaneseFont = {
 	family: 'Shippori Mincho B1',
 	path: file,
 	selfHost: true,
 	weights: [700],
-	subsets: [hash],
+	subsets: [contentHash],
 	display: 'swap',
 	unicodeRange: ja.unicodeRange,
 	preload: true,

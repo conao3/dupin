@@ -50,6 +50,15 @@ copyright = ["Copyright (c) 2018 Daniel Miessler"]
 text = "packaging/licences/MIT.txt"
 files = ["crates/dupin-sync/data/common_passwords.txt"]
 
+[[material]]
+name = "ShortcutRecorder from rune-kit"
+use = "How the Settings shortcut keycap captures a new chord"
+source = "https://github.com/anomalyco/rune"
+licence = "MIT"
+copyright = ["Copyright (c) 2026 Anomaly"]
+text = "packaging/licences/MIT.txt"
+files = ["crates/dupin/src/prefs/shortcut.rs"]
+
 [[crate]]
 names = [
 	"rune",

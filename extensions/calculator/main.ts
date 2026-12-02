@@ -62,12 +62,13 @@ export async function search(query: string): Promise<Item[]> {
 }
 
 async function calculate(source: string): Promise<Answer | null> {
-	if (!isExpression(source, true, couldBeCurrencyAmount(source))) return null;
-	const input = euroInput(temperatureInput(source));
+	if (!isExpression(source, { currency: true, bareAmount: couldBeCurrencyAmount(source) }))
+		return null;
+	const input = euroSignAsUnit(uppercaseTemperatureUnits(source));
 	const result = await calculator.evaluate(input);
 	if (!result) return null;
 	if (!result.exchange) {
-		return isExpression(source, false, false)
+		return isExpression(source, { currency: false, bareAmount: false })
 			? { display: result.result, number: result.number }
 			: null;
 	}
@@ -84,7 +85,7 @@ async function calculate(source: string): Promise<Answer | null> {
 		if (!converted) return null;
 		exchange = converted.exchange ?? exchange;
 		if (exchange.status !== 'ok') return withoutRate(exchange);
-		number = padded(converted.number, precision);
+		number = padToCurrencyDecimals(converted.number, precision);
 		const grouped = groupDigits(number);
 		const sign = SIGNS[target];
 		amount = sign ? `≈ ${sign}${grouped}` : `≈ ${grouped} ${target}`;
@@ -101,7 +102,10 @@ function withoutRate(
 		: { display: `No ECB rate for ${exchange.currency}` };
 }
 
-function isExpression(source: string, currency: boolean, bareAmount: boolean): boolean {
+function isExpression(
+	source: string,
+	{ currency, bareAmount }: { currency: boolean; bareAmount: boolean },
+): boolean {
 	if (bytes(source) > MAX_QUERY_BYTES || !/[0-9]/.test(source) || PLAIN_NUMBER.test(source)) {
 		return false;
 	}
@@ -129,7 +133,7 @@ function couldBeCurrencyAmount(source: string): boolean {
 	);
 }
 
-function temperatureInput(source: string): string {
+function uppercaseTemperatureUnits(source: string): string {
 	const parts = words(source);
 	if (parts.length < 3) return source;
 	const [from, connector, to] = parts.slice(-3);
@@ -138,7 +142,7 @@ function temperatureInput(source: string): string {
 	return `${value} ${asciiUpper(from)} ${connector} ${asciiUpper(to)}`;
 }
 
-function euroInput(input: string): string {
+function euroSignAsUnit(input: string): string {
 	if (!input.includes('€')) return input;
 	let formatted = '';
 	for (let index = 0; index < input.length; index += 1) {
@@ -163,7 +167,7 @@ function unitOf(first: CalculationPart, second: CalculationPart): string | null 
 	return null;
 }
 
-function padded(number: string, precision: number): string {
+function padToCurrencyDecimals(number: string, precision: number): string {
 	const point = number.indexOf('.');
 	const whole = point < 0 ? number : number.slice(0, point);
 	const fraction = point < 0 ? '' : number.slice(point + 1);

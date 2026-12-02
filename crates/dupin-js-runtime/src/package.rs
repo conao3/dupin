@@ -242,7 +242,8 @@ pub(crate) fn resolve(
     if specifier == crate::HOST_MODULE {
         return Ok(specifier.into());
     }
-    if base.is_empty() && exists(specifier) {
+    let from_host = base.is_empty();
+    if from_host && exists(specifier) {
         return Ok(specifier.into());
     }
     let located = |diagnostic: Diagnostic| diagnostic.file(base).field(format!("import \"{specifier}\""));

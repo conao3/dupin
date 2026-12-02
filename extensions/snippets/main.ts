@@ -21,10 +21,10 @@ interface Snippet {
 const PREVIEW_CHARS = 80;
 const PART_ROWS = 500;
 const PART_BYTES = 1024 * 1024;
-const FORM_TEXT_BYTES = 16 * 1024;
+const FORM_MULTILINE_FIELD_BYTES = 16 * 1024;
 const ADD_ID = 'add-snippet';
 const MAX_SNIPPETS = 10_000;
-const WHITESPACE = new Set([
+const UNICODE_WHITE_SPACE = new Set([
 	0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x20, 0x85, 0xa0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004,
 	0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000,
 ]);
@@ -38,7 +38,7 @@ function preview(text: string): string {
 	const chars: string[] = [];
 	let space = false;
 	for (const char of text) {
-		if (WHITESPACE.has(char.codePointAt(0) ?? 0)) {
+		if (UNICODE_WHITE_SPACE.has(char.codePointAt(0) ?? 0)) {
 			space = chars.length > 0;
 			continue;
 		}
@@ -70,7 +70,7 @@ function item(snippet: Snippet, paste: boolean, full: boolean): CatalogueItem {
 		? [{ title: 'Paste into Front App', paste: snippet.text, template: true }, copy]
 		: [copy];
 	if (snippet.source === 'stored') {
-		if (utf8Bytes(snippet.text) <= FORM_TEXT_BYTES) {
+		if (utf8Bytes(snippet.text) <= FORM_MULTILINE_FIELD_BYTES) {
 			actions.push({
 				title: 'Edit Snippet',
 				push: { view: 'edit', state: { keyword: snippet.keyword } },
@@ -94,7 +94,7 @@ function item(snippet: Snippet, paste: boolean, full: boolean): CatalogueItem {
 	};
 }
 
-function weight(row: CatalogueItem): number {
+function answerBytes(row: CatalogueItem): number {
 	const fields = [row.id, row.title, row.subtitle ?? '', ...(row.aliases ?? [])];
 	for (const accessory of row.accessories ?? []) {
 		if ('tag' in accessory) fields.push(accessory.tag);
@@ -130,7 +130,7 @@ export function items(ctx: ItemsContext): ItemsResult {
 	let next = start;
 	while (next < listed.length && part.length < PART_ROWS) {
 		const row = item(listed[next], paste, full);
-		const size = weight(row);
+		const size = answerBytes(row);
 		if (part.length > 0 && bytes + size > PART_BYTES) break;
 		part.push(row);
 		bytes += size;

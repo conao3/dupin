@@ -60,6 +60,18 @@ impl Config {
         self.0.push('\n');
     }
 
+    fn header(&mut self, name: &str, value: &str) {
+        if value.is_empty() {
+            self.option("header", &format!("{name};"));
+        } else {
+            self.option("header", &format!("{name}: {value}"));
+        }
+    }
+
+    fn drop_header(&mut self, name: &str) {
+        self.option("header", &format!("{name}:"));
+    }
+
     fn option(&mut self, name: &str, value: &str) {
         self.0.push_str(name);
         self.0.push_str(" = \"");
@@ -108,16 +120,9 @@ impl Exchange<'_> {
                 }
             }
         }
-        config.option("header", "Expect:");
+        config.drop_header("Expect");
         for (name, value) in self.headers {
-            config.option(
-                "header",
-                &if value.is_empty() {
-                    format!("{name};")
-                } else {
-                    format!("{name}: {value}")
-                },
-            );
+            config.header(name, value);
         }
         if self.body.is_some() {
             if !self
@@ -125,7 +130,7 @@ impl Exchange<'_> {
                 .iter()
                 .any(|(name, _)| name.eq_ignore_ascii_case("content-type"))
             {
-                config.option("header", "Content-Type:");
+                config.drop_header("Content-Type");
             }
             config.option("data-binary", "@-");
         }

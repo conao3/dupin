@@ -12,6 +12,11 @@ use std::sync::{
     mpsc,
 };
 use std::time::{Duration, Instant};
+
+mod lock;
+use lock::DirectoryLock;
+#[cfg(test)]
+use lock::LOCK_FILE;
 pub const MAX_FRAME: usize = 512 * 1024;
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -315,82 +320,9 @@ pub struct Server {
     thread: Option<std::thread::JoinHandle<()>>,
     path: PathBuf,
     inode: u64,
-    _directory_lock: DirectoryLock,
+    _lock: DirectoryLock,
 }
 
-const LOCK_FILE: &str = "control.lock";
-
-struct DirectoryLock {
-    file: Option<std::fs::File>,
-    directory: PathBuf,
-}
-
-fn held_here() -> &'static std::sync::Mutex<std::collections::HashSet<PathBuf>> {
-    static HELD: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<PathBuf>>> =
-        std::sync::OnceLock::new();
-    HELD.get_or_init(Default::default)
-}
-
-impl DirectoryLock {
-    fn take(directory: &std::path::Path) -> io::Result<Self> {
-        use std::os::fd::AsRawFd;
-        use std::os::unix::fs::OpenOptionsExt;
-        let owned_already = || {
-            io::Error::new(
-                io::ErrorKind::AddrInUse,
-                "control server already owns the directory",
-            )
-        };
-        let mut held = held_here()
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if held.contains(directory) {
-            return Err(owned_already());
-        }
-        let file = std::fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .mode(0o600)
-            .custom_flags(libc::O_NOFOLLOW)
-            .open(directory.join(LOCK_FILE))?;
-        let meta = file.metadata()?;
-        // SAFETY: geteuid has no preconditions.
-        if !meta.is_file() || meta.uid() != unsafe { libc::geteuid() } || meta.mode() & 0o077 != 0 {
-            return Err(io::Error::other("unsafe control path ownership or permissions"));
-        }
-        let whole = libc::flock {
-            l_start: 0,
-            l_len: 0,
-            l_pid: 0,
-            l_type: libc::F_WRLCK as libc::c_short,
-            l_whence: libc::SEEK_SET as libc::c_short,
-        };
-        // SAFETY: file owns a valid descriptor, and `whole` is the struct F_SETLK reads.
-        if unsafe { libc::fcntl(file.as_raw_fd(), libc::F_SETLK, &raw const whole) } != 0 {
-            let error = io::Error::last_os_error();
-            return Err(match error.raw_os_error() {
-                Some(libc::EAGAIN | libc::EACCES) => owned_already(),
-                _ => error,
-            });
-        }
-        held.insert(directory.to_owned());
-        Ok(Self {
-            file: Some(file),
-            directory: directory.to_owned(),
-        })
-    }
-}
-
-impl Drop for DirectoryLock {
-    fn drop(&mut self) {
-        drop(self.file.take());
-        held_here()
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(&self.directory);
-    }
-}
 impl Server {
     pub fn start(dispatch: impl Fn(Call) + Send + Sync + 'static) -> io::Result<Self> {
         Self::bind(socket_path(true)?, dispatch)
@@ -460,7 +392,7 @@ impl Server {
             thread: Some(thread),
             path,
             inode,
-            _directory_lock: directory,
+            _lock: directory,
         })
     }
 }

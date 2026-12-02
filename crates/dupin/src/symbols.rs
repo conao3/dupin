@@ -35,6 +35,14 @@ struct Kept {
     images: HashMap<(PathBuf, u32), Image>,
 }
 
+impl Kept {
+    fn forget_missing(&mut self) {
+        for name in self.missing.drain() {
+            self.count -= self.symbols.remove(&name).map_or(0, |drawings| drawings.len());
+        }
+    }
+}
+
 static KEPT: LazyLock<Mutex<Kept>> = LazyLock::new(Mutex::default);
 
 static WORKER: LazyLock<mpsc::Sender<Job>> = LazyLock::new(|| {
@@ -48,15 +56,7 @@ static WORKER: LazyLock<mpsc::Sender<Job>> = LazyLock::new(|| {
                 } else if !dupin_mac::symbol::exists(&job.name) {
                     let mut kept = KEPT.lock().unwrap_or_else(PoisonError::into_inner);
                     if kept.missing.len() >= MAX_KEPT {
-                        let Kept {
-                            symbols,
-                            count,
-                            missing,
-                            ..
-                        } = &mut *kept;
-                        for name in missing.drain() {
-                            *count -= symbols.remove(&name).map_or(0, |drawings| drawings.len());
-                        }
+                        kept.forget_missing();
                     }
                     kept.missing.insert(job.name);
                     drop(kept);

@@ -62,7 +62,7 @@ impl Drop for Program {
     fn drop(&mut self) {
         let module = self.module.take();
         let pipes = std::mem::take(&mut self.pipes);
-        dupin_shader::deep(move || drop((pipes, module)));
+        dupin_shader::on_naga_stack(move || drop((pipes, module)));
     }
 }
 
@@ -117,7 +117,7 @@ impl Gpu {
         {
             return;
         }
-        let module = dupin_shader::deep(|| {
+        let module = dupin_shader::on_naga_stack(|| {
             device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("backdrop"),
                 source: wgpu::ShaderSource::Wgsl(source.as_ref().into()),
@@ -137,7 +137,7 @@ impl Gpu {
             None => {
                 let module = program.module.as_ref()?;
                 let layout = &self.layout;
-                let pipe = dupin_shader::deep(|| {
+                let pipe = dupin_shader::on_naga_stack(|| {
                     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                         label: Some("backdrop"),
                         layout: Some(layout),

@@ -5,6 +5,10 @@ const TREES = ["crates" "extensions" "examples/shaders" "sdk"]
 const MARKERS = '(?i)copyright\s+(\(c\)|©|[0-9]{4})|\(c\)\s+[0-9]{4}|SPDX-License-Identifier'
 const PLACEHOLDER = '^\s*Copyright.*<[a-z ]+>'
 
+def is-templated []: record -> bool {
+    $in.source_path == null and ($in.text | lines | any {|line| $line =~ $PLACEHOLDER })
+}
+
 # Third-party notices for Dupin.app. See "Third-party code and data" in docs/development.md.
 def main []: nothing -> nothing {
     print (help main)
@@ -37,8 +41,7 @@ def "main generate" [output: path]: nothing -> nothing {
     | each {|entry| $entry.names | each {|name| {name: $name, copyright: $entry.copyright} } }
     | flatten
     let templated = $about.licenses
-    | where source_path == null
-    | where {|licence| $licence.text | lines | any {|line| $line =~ $PLACEHOLDER } }
+    | where {|licence| $licence | is-templated }
     | get used_by
     | flatten
     | get crate.name
@@ -56,7 +59,7 @@ def "main generate" [output: path]: nothing -> nothing {
     let crates = $about.licenses
     | each {|licence|
         let users = $licence.used_by | get crate | uniq-by name version
-        let templated = $licence.source_path == null and ($licence.text | lines | any {|line| $line =~ $PLACEHOLDER })
+        let templated = $licence | is-templated
         let text = if $templated {
             let notices = $users | each {|user|
                 let lines = $holders | where name == $user.name | first | get copyright

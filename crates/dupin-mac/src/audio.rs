@@ -221,7 +221,14 @@ const VIRTUAL_MAIN_VOLUME: AudioObjectPropertySelector = u32::from_be_bytes(*b"v
 fn volume(device: AudioObjectID) -> Option<f64> {
     let volume =
         get::<f32>(device, &control(device, VIRTUAL_MAIN_VOLUME)?).filter(|volume| volume.is_finite())?;
-    Some((f64::from(volume) * 10_000.0).round() / 10_000.0)
+    Some(without_f32_widening(volume))
+}
+
+const VOLUME_STEPS: f64 = 10_000.0;
+const VOLUME_RESOLUTION: f64 = 1.0 / VOLUME_STEPS;
+
+fn without_f32_widening(volume: f32) -> f64 {
+    (f64::from(volume) * VOLUME_STEPS).round() / VOLUME_STEPS
 }
 
 fn control(
@@ -363,8 +370,8 @@ impl Audio for SoundDevices {
         authority.check()?;
         #[allow(clippy::cast_possible_truncation)]
         set(device, &control, volume as f32).map_err(refused(Direction::Output, "change the volume"))?;
-        if let Some(before) = before.filter(|before| (before - volume).abs() >= 0.0001) {
-            settled(|| self::volume(device).is_some_and(|now| (now - before).abs() >= 0.0001));
+        if let Some(before) = before.filter(|before| (before - volume).abs() >= VOLUME_RESOLUTION) {
+            settled(|| self::volume(device).is_some_and(|now| (now - before).abs() >= VOLUME_RESOLUTION));
         }
         Ok(())
     }

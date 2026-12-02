@@ -1,4 +1,5 @@
 use driver.nu [
+    summon
     DUPIN
     ad
     log-count
@@ -186,7 +187,7 @@ def file-search [out: path, query: string, found: closure] {
         {|r| $r.ok and not (mentions $r 'System Settings') }
         list-apps
     ) | ignore
-    press $out $'file-actions-($query)-summon' alt+space | ignore
+    summon $out $'file-actions-($query)-summon' | ignore
     (poll
         $out
         $'file-actions-($query)-panel'

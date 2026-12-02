@@ -181,7 +181,7 @@ pub(super) fn permission_uses() -> impl Iterator<Item = &'static PermissionUse> 
 }
 
 pub(super) fn reload(ui: &mut Ui, config: &Config, commands: &mut ConfiguredCommands) -> bool {
-    let mut refresh = false;
+    let mut refresh = extensions::register(ui, config, commands);
     for feature in MANIFEST {
         refresh |= (feature.reload)(ui, config, commands);
     }

@@ -9,6 +9,9 @@ function focusField(deadline: number, wanted: () => boolean) {
 	else if (performance.now() < deadline) requestAnimationFrame(() => focusField(deadline, wanted));
 }
 
+const isShown = (el: HTMLElement) =>
+	el.getClientRects().length > 0 && getComputedStyle(el).visibility === 'visible';
+
 export function tabStops(): HTMLElement[] {
 	return [
 		...document.querySelectorAll<HTMLElement>(
@@ -19,19 +22,18 @@ export function tabStops(): HTMLElement[] {
 			el.tabIndex >= 0 &&
 			!(el as HTMLButtonElement).disabled &&
 			!el.closest('[inert]') &&
-			el.getClientRects().length > 0 &&
-			getComputedStyle(el).visibility === 'visible',
+			isShown(el),
 	);
 }
 
 function leaveOnTab(event: KeyboardEvent, panel: HTMLElement) {
 	if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
 	const active = document.activeElement;
-	const proxy =
+	const runeProxy =
 		(active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) &&
 		(active.parentElement === document.body ||
 			active.parentElement?.parentElement === document.body);
-	if (!panel.contains(active) && !proxy) return;
+	if (!panel.contains(active) && !runeProxy) return;
 	const after = (el: HTMLElement) =>
 		panel.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING;
 	const outside = tabStops().filter((el) => !panel.contains(el));
@@ -78,7 +80,7 @@ export function startLauncherDemo(stage: HTMLElement) {
 	canvas.addEventListener('runegpufallback', (event) => {
 		fail(stage, (event as CustomEvent<{ reason?: string }>).detail?.reason ?? 'no GPU');
 	});
-	import(demo)
+	import(/* @vite-ignore */ demo)
 		.then(
 			async (module: {
 				default: () => Promise<unknown>;

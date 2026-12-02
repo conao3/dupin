@@ -1,14 +1,18 @@
 import { expect, test, type Page } from 'playwright/test';
 import { docPaths, docRoute } from '../src/docs/pages.ts';
 
-async function resize(page: Page, width: number) {
-	await page.setViewportSize({ width, height: 900 });
+async function nextFrames(page: Page) {
 	await page.evaluate(
 		() =>
 			new Promise<void>((resolve) => {
 				requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
 			}),
 	);
+}
+
+async function resize(page: Page, width: number) {
+	await page.setViewportSize({ width, height: 900 });
+	await nextFrames(page);
 }
 
 async function expectContained(page: Page) {
@@ -35,7 +39,7 @@ async function expectContained(page: Page) {
 	).toBeLessThanOrEqual(1);
 }
 
-async function translate(page: Page, lang: string) {
+async function fakeTranslation(page: Page, lang: string) {
 	await page.evaluate((language) => {
 		document.documentElement.lang = language;
 		const walker = document.createTreeWalker(
@@ -105,7 +109,7 @@ for (const route of [
 			);
 		const original = await typography();
 		for (const lang of ['ja', 'ja-JP', 'de']) {
-			await translate(page, lang);
+			await fakeTranslation(page, lang);
 			expect(await typography()).toEqual(original);
 			const paragraph = page.locator('.docs-content > p').first();
 			if (await paragraph.count()) {

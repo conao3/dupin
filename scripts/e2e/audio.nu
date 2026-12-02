@@ -1,4 +1,5 @@
 use driver.nu [
+    summon
     DUPIN
     ad
     log-count
@@ -16,7 +17,7 @@ export def audio-stage [out: path] {
     let closed = log-count $log 'dupin-trace: panel closed '
     press $out audio-close-before escape | ignore
     wait-for-log --after $closed $log 'dupin-trace: panel closed '
-    press $out audio-summon alt+space | ignore
+    summon $out audio-summon | ignore
     (poll
 		$out
 		audio-field

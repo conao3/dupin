@@ -153,6 +153,12 @@ pub(crate) struct Asker<'a> {
     ended: &'a AtomicBool,
 }
 
+impl Asker<'_> {
+    fn has_ended(&self, _locked: &State) -> bool {
+        self.ended.load(Ordering::Relaxed)
+    }
+}
+
 impl Asker<'static> {
     fn dupin() -> Self {
         static NEVER: AtomicBool = AtomicBool::new(false);
@@ -252,6 +258,11 @@ fn stamp(path: &Path) -> Option<Stamp> {
     })
 }
 
+fn stamped_read(path: &Path) -> (Option<Stamp>, Base) {
+    let stamp = stamp(path);
+    (stamp, Base::read(path))
+}
+
 impl Bridge {
     pub fn new(broker: Broker, local: Option<Box<dyn LocalStore>>, services: Services) -> Self {
         Self::over(broker, None, local, true, services)
@@ -294,8 +305,7 @@ impl Bridge {
     }
 
     pub fn open(base: &Path, local: Box<dyn LocalStore>, services: Services) -> Self {
-        let seen = stamp(base);
-        let base_grants = Base::read(base);
+        let (seen, base_grants) = stamped_read(base);
         let problems: Vec<_> = base_grants
             .problems()
             .into_iter()
@@ -318,6 +328,10 @@ impl Bridge {
     pub fn open_grants(&self) {
         let changed = self.inner.read_grants();
         self.inner.announce(changed);
+    }
+
+    fn grants_if_read(&self) -> Option<MutexGuard<'_, Option<Box<dyn LocalStore>>>> {
+        self.grants_read().then(|| self.inner.grants())
     }
 
     pub fn grants_read(&self) -> bool {
@@ -360,7 +374,7 @@ impl Bridge {
         capabilities: Capabilities,
         origin: Origin,
     ) -> Reconciliation {
-        let mut grants = self.grants_read().then(|| self.inner.grants());
+        let mut grants = self.grants_if_read();
         let mut state = self.inner.lock();
         let synced = self.inner.sync_locked(&mut state);
         state.origins.insert(id.clone(), origin);
@@ -783,14 +797,14 @@ impl Inner {
 
     fn sync_locked(&self, state: &mut State) -> Vec<PackageId> {
         let mut changed = Vec::new();
-        if let Some(path) = &self.base {
-            let now = stamp(path);
-            if now != state.seen {
-                state.seen = now;
-                let base = Base::read(path);
-                note_problem(state, &path.display().to_string(), &base.problems());
-                changed.extend(state.broker.replace_base(base));
-            }
+        if let Some(path) = &self.base
+            && let now = stamp(path)
+            && now != state.seen
+        {
+            state.seen = now;
+            let base = Base::read(path);
+            note_problem(state, &path.display().to_string(), &base.problems());
+            changed.extend(state.broker.replace_base(base));
         }
         changed.sort();
         changed.dedup();

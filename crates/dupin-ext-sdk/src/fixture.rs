@@ -515,14 +515,18 @@ pub fn parse_time(text: &str) -> Option<i64> {
     {
         return None;
     }
+    let days = hinnant_days_from_civil(year, month, day);
+    Some(((days * 24 + time[0]) * 60 + time[1]) * 60_000 + time[2] * 1000 + millis)
+}
+
+fn hinnant_days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     let y = if month <= 2 { year - 1 } else { year };
     let era = y.div_euclid(400);
     let yoe = y - era * 400;
     let mp = (month + 9) % 12;
     let doy = (153 * mp + 2) / 5 + day - 1;
     let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    let days = era * 146_097 + doe - 719_468;
-    Some(((days * 24 + time[0]) * 60 + time[1]) * 60_000 + time[2] * 1000 + millis)
+    era * 146_097 + doe - 719_468
 }
 
 fn is_locale(tag: &str) -> bool {

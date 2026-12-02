@@ -2,6 +2,7 @@
 
 const RUNE = "https://github.com/anomalyco/rune"
 const VENDOR = "nix/cargo-vendor.nix"
+const RELEASE_AGE_EXEMPT = {CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE: allow}
 
 def main []: nothing -> nothing {
     cd ($env.FILE_PWD | path dirname)
@@ -16,7 +17,9 @@ def main []: nothing -> nothing {
             "rune"
             ...($lock | unlock-specs $patched)
         ]
-        CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow ^cargo update ...($specs | each {|spec| [--package $spec] } | flatten)
+        with-env $RELEASE_AGE_EXEMPT {
+            ^cargo update ...($specs | each {|spec| [--package $spec] } | flatten)
+        }
 
         let lock = open --raw Cargo.lock | from toml
         let unapplied = $lock | unapplied-patches $patched

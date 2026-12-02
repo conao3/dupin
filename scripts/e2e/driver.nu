@@ -6,6 +6,7 @@ use audio-extension-fixture.nu prepare-audio-extension
 use keys.nu key-script
 
 export const DUPIN = 'app.dupin.Dupin'
+const HOTKEY = 'alt+space'
 
 export def run-suite [
     app: path
@@ -25,7 +26,7 @@ export def run-suite [
     for command in [version status] {
         ad $out $command $command | to json | print
     }
-    ^open -gj -b com.apple.systemevents
+    wake-system-events
     let denied = ad $out permissions permissions
     | get data
     | transpose permission grant
@@ -53,7 +54,7 @@ export def run-suite [
     prepare-image-extension $out
     prepare-audio-extension $out
     let calendar = if $recording { "\n[calendar]\nenabled = true\n" } else { '' }
-    $"hotkey = \"alt+space\"\nbackdrop = \"flow\"\nup_key = \"ctrl+p\"\ndown_key = \"ctrl+n\"\nextensions = true\n($calendar)" | save --force ($config | path join dupin config.toml)
+    $"hotkey = \"($HOTKEY)\"\nbackdrop = \"flow\"\nup_key = \"ctrl+p\"\ndown_key = \"ctrl+n\"\nextensions = true\n($calendar)" | save --force ($config | path join dupin config.toml)
     try { prepare-scripts $out } catch {|failure|
         try { cleanup-scripts $out }
         try { cleanup $out }
@@ -91,7 +92,7 @@ export def run-suite [
     }
 
     let failure = try {
-        wait-for-log $log 'dupin-trace: hotkey alt+space registered'
+        wait-for-log $log $'dupin-trace: hotkey ($HOTKEY) registered'
         evidence $out launched
         let run = {
             (do
@@ -130,9 +131,17 @@ export def run-suite [
     if $stop_failure != null { error make $stop_failure }
     if $script_cleanup_failure != null { error make $script_cleanup_failure }
     if $cleanup_failure != null { error make $cleanup_failure }
-    if (open --raw $log | lines | any {|line| $line =~ '^dupin: backdrop (shader|pipeline)' }) {
+    if (backdrop-fell-back $log) {
         error make {msg: $"the backdrop shader failed; see ($log)"}
     }
+}
+
+def wake-system-events [] {
+    ^open -gj -b com.apple.systemevents
+}
+
+def backdrop-fell-back [log: path]: nothing -> bool {
+    open --raw $log | lines | any {|line| $line =~ '^dupin: backdrop (shader|pipeline)' }
 }
 
 export def wait-condition [name: string, ready: closure] {
@@ -182,6 +191,10 @@ export def --wrapped ad [out: path, name: string, ...args: string]: nothing -> r
     } catch {
         {ok: false}
     }
+}
+
+export def summon [out: path, name: string]: nothing -> record {
+    press $out $name $HOTKEY
 }
 
 export def press [out: path, name: string, ...chords: string]: nothing -> record {

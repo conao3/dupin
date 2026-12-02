@@ -1,9 +1,11 @@
+const FILES_ALREADY_OPEN: libc::rlim_t = 8;
+
 pub fn limit_resources() {
     let limits = [
         (libc::RLIMIT_CORE, 0),
         (libc::RLIMIT_FSIZE, 0),
         (libc::RLIMIT_NPROC, 0),
-        (libc::RLIMIT_NOFILE, 8),
+        (libc::RLIMIT_NOFILE, FILES_ALREADY_OPEN),
         #[cfg(target_os = "linux")]
         (libc::RLIMIT_AS, 512 * 1024 * 1024),
     ];

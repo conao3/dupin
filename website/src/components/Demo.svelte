@@ -7,7 +7,7 @@
 
 	const tabs = features;
 
-	const captured: Record<string, unknown> = glass.clips;
+	const glassClips: Record<string, unknown> = glass.clips;
 
 	let tab = $state('apps');
 	let shown = $state('apps');
@@ -28,7 +28,7 @@
 		if (ready[tab]) shown = tab;
 	});
 
-	const standIn = $derived(shown !== 'live' && !(`home/${shown}` in captured));
+	const standIn = $derived(shown !== 'live' && !(`home/${shown}` in glassClips));
 
 	const ids = ['live', ...tabs.map((choice) => choice.id)];
 	let live = $state<HTMLElement>();

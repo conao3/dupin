@@ -778,7 +778,9 @@ fn a_full_clipboard_history_gives_up_its_oldest_copies_for_new_text() {
         serde_json::from_str(&std::fs::read_to_string(source.join("package.json")).unwrap()).unwrap();
     manifest["dupin"]["capabilities"]["storage"]["quotaBytes"] = serde_json::json!(16 * 1024);
     std::fs::write(folder.path().join("package.json"), manifest.to_string()).unwrap();
-    std::fs::copy(source.join("main.ts"), folder.path().join("main.ts")).unwrap();
+    for (name, path) in dupin_js_runtime::source_files(&source, "main.ts").unwrap() {
+        std::fs::copy(path, folder.path().join(name)).unwrap();
+    }
     let history = History::new(folder.path(), Vec::new());
     for index in 0..20 {
         history.copy(&format!("copy{index} {}", "lorem ipsum ".repeat(250)));

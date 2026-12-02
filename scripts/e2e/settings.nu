@@ -1,4 +1,5 @@
 use driver.nu [
+    summon
     DUPIN
     ad
     log-count
@@ -15,7 +16,7 @@ export def settings-stage [out: path] {
     let focused = {|r| is-focused-match $r }
     let found = {|r| has-match $r }
     wait-frontmost Calculator
-    press $out press-hotkey-again alt+space | ignore
+    summon $out press-hotkey-again | ignore
     poll $out field-again $focused find --app $DUPIN --role textfield --first
     press $out open-settings 'cmd+,' | ignore
     let page = {|r| $r.ok and $r.data?.match?.ref_id? != null }
@@ -184,7 +185,7 @@ export def settings-stage [out: path] {
     evidence $out settings-find-revealed
 
     press $out close-settings cmd+w | ignore
-    press $out settings-search-hotkey alt+space | ignore
+    summon $out settings-search-hotkey | ignore
     (poll
         $out
         settings-search-field
@@ -230,7 +231,7 @@ export def settings-stage [out: path] {
     evidence $out settings-from-result
 
     press $out navigation-close-settings cmd+w | ignore
-    press $out navigation-summon-panel alt+space | ignore
+    summon $out navigation-summon-panel | ignore
     (poll
         $out
         navigation-query-field

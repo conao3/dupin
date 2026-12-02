@@ -32,9 +32,12 @@ impl Currency {
 }
 
 const MAX_EXPRESSION_BYTES: usize = 512;
-const MAX_PARENTHESIS_DEPTH: usize = 17;
+const PACKAGE_PARENTHESIS_DEPTH: usize = 16;
+const PACKAGE_CONVERSION_NESTING: usize = 1;
+const MAX_PARENTHESIS_DEPTH: usize = PACKAGE_PARENTHESIS_DEPTH + PACKAGE_CONVERSION_NESTING;
 const MAX_ANSWER_BYTES: usize = 256;
-const EVALUATION_BUDGET: Duration = Duration::from_millis(50);
+const PLACEHOLDER_RATE: f64 = 1.0;
+const EVALUATION_CPU_TIME: Duration = Duration::from_millis(50);
 
 #[derive(Clone, Default)]
 pub(crate) struct Calculator {
@@ -45,7 +48,7 @@ impl services::Calculator for Calculator {
     fn evaluate(&self, expression: &str, cancelled: &AtomicBool) -> Result<Value, Failure> {
         let budget = Budget {
             cancelled,
-            until: thread_processor_time().saturating_add(EVALUATION_BUDGET),
+            until: thread_processor_time().saturating_add(EVALUATION_CPU_TIME),
         };
         let currency = self.currency.enabled();
         let snapshot = currency.then(|| self.currency.snapshot()).flatten();
@@ -175,7 +178,7 @@ impl ExchangeRateFnV2 for RateLookup {
             return Ok(*rate);
         }
         self.missing.get_or_init(|| currency.to_owned());
-        Ok(1.0)
+        Ok(PLACEHOLDER_RATE)
     }
 }
 

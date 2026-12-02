@@ -1,4 +1,5 @@
 use driver.nu [
+    summon
     DUPIN
     ad
     log-count
@@ -31,7 +32,7 @@ export def extension-hide-stage [out: path] {
     press $out extension-hide-run return | ignore
     wait-for-log --after $closed $log 'dupin-trace: panel closed '
 
-    press $out extension-hide-summon alt+space | ignore
+    summon $out extension-hide-summon | ignore
     (poll
 		$out
 		extension-hide-field

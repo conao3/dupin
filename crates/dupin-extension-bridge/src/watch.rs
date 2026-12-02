@@ -187,13 +187,12 @@ fn changed(
                         .take();
                     let Some(event) = next else {
                         slot.busy.store(false, Ordering::Release);
-                        if slot
+                        let landed_meanwhile = slot
                             .latest
                             .lock()
                             .unwrap_or_else(|poisoned| poisoned.into_inner())
-                            .is_none()
-                            || slot.busy.swap(true, Ordering::AcqRel)
-                        {
+                            .is_some();
+                        if !landed_meanwhile || slot.busy.swap(true, Ordering::AcqRel) {
                             return;
                         }
                         continue;

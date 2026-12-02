@@ -63,21 +63,26 @@ fn classify_v6(ip: Ipv6Addr) -> Class {
     if let Some(v4) = ip.to_ipv4_mapped() {
         return classify_v4(v4);
     }
-    if s[..6] == [0x64, 0xff9b, 0, 0, 0, 0] {
+    if s[..6] == NAT64_PREFIX {
         return classify_v4(embedded_v4(s[6], s[7]));
     }
-    if s[0] == 0x2002 {
+    if s[0] == SIX_TO_FOUR_PREFIX {
         return classify_v4(embedded_v4(s[1], s[2]));
     }
     match s[0] {
         0xfc00..=0xfdff => Class::Private,
         0xfe80..=0xfebf => Class::LinkLocal,
         0xff00..=0xffff => Class::Multicast,
-        0x2001 if s[1] < 0x200 || s[1] == 0xdb8 => Class::Reserved,
+        0x2001 if s[1] < IETF_2001_23_END || s[1] == DOCUMENTATION => Class::Reserved,
         0x2000..=0x3fff => Class::Public,
         _ => Class::Reserved,
     }
 }
+
+const NAT64_PREFIX: [u16; 6] = [0x64, 0xff9b, 0, 0, 0, 0];
+const SIX_TO_FOUR_PREFIX: u16 = 0x2002;
+const IETF_2001_23_END: u16 = 0x200;
+const DOCUMENTATION: u16 = 0xdb8;
 
 fn embedded_v4(high: u16, low: u16) -> Ipv4Addr {
     Ipv4Addr::from((u32::from(high) << 16) | u32::from(low))

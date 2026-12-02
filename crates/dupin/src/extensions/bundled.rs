@@ -117,9 +117,12 @@ pub fn eject(bundled: &Path, user: &Path, name: &str) -> Result<PathBuf, Diagnos
     Ok(target)
 }
 
+const EDITABLE_FOLDER_MODE: u32 = 0o755;
+const EDITABLE_FILE_MODE: u32 = 0o644;
+
 fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::create_dir(to)?;
-    std::fs::set_permissions(to, std::fs::Permissions::from_mode(0o755))?;
+    std::fs::set_permissions(to, std::fs::Permissions::from_mode(EDITABLE_FOLDER_MODE))?;
     for entry in std::fs::read_dir(from)? {
         let entry = entry?;
         let kind = entry.file_type()?;
@@ -128,7 +131,7 @@ fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
             copy(&entry.path(), &target)?;
         } else if kind.is_file() {
             std::fs::copy(entry.path(), &target)?;
-            std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o644))?;
+            std::fs::set_permissions(&target, std::fs::Permissions::from_mode(EDITABLE_FILE_MODE))?;
         } else {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidData,

@@ -31,8 +31,12 @@ thread_local! {
     static PROBE: RefCell<Option<Probe>> = RefCell::new(open());
 }
 
+fn may_log_queries() -> bool {
+    rune::tooling::is_headless()
+}
+
 fn open() -> Option<Probe> {
-    if !rune::tooling::is_headless() {
+    if !may_log_queries() {
         return None;
     }
     let path = std::env::var_os("DUPIN_LATENCY")?;

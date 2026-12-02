@@ -10,12 +10,18 @@ pub fn compositor() -> Backdrop<Ui> {
     Backdrop::new(scene)
 }
 
+const SETTLED_TIME: f32 = 10.0;
+
 fn scene(rt: &Runtime<Ui>, still: bool) -> Option<Scene> {
     let s = &rt.state;
     let module = s.backdrop.module()?.clone();
     let clock = rt.clock;
     let inputs = Inputs {
-        time: if still { 10.0 } else { (clock - s.shown_at) as f32 },
+        time: if still {
+            SETTLED_TIME
+        } else {
+            (clock - s.shown_at) as f32
+        },
         keystroke: if still {
             NO_KEYSTROKE
         } else {

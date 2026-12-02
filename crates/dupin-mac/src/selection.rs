@@ -31,13 +31,7 @@ fn read_with(
 }
 
 fn selected_text() -> Option<String> {
-    let system = accessibility::system_wide()?;
-    if !accessibility::set_timeout(&system, 0.12) {
-        return None;
-    }
-    let focused = accessibility::attribute(&system, "AXFocusedUIElement");
-    accessibility::set_timeout(&system, 0.0);
-    let focused = focused.ok()?;
+    let focused = accessibility::system_wide()?.focused_element(0.12)?;
     if !accessibility::set_timeout(&focused, 0.12) {
         return None;
     }

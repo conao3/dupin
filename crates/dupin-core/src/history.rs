@@ -23,7 +23,7 @@ fn weight(age_secs: u64) -> f64 {
 const FRECENCY_SCALE: f64 = 12.0;
 const SAME_QUERY: i32 = 1000;
 const LONGER_QUERY: i32 = 200;
-const MAX_BOOST: i32 = SAME_QUERY + 300;
+pub(crate) const MAX_BOOST: i32 = SAME_QUERY + 300;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct History {

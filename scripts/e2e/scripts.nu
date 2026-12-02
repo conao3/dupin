@@ -1,4 +1,5 @@
 use driver.nu [
+    summon
     DUPIN
     ad
     log-count
@@ -13,7 +14,7 @@ use ../e2e-script-fixtures.nu script-processes-stopped
 use ../e2e-state.nu [has-match is-focused-query]
 
 def script-query [out: path, title: string] {
-    press $out $'($title)-summon' alt+space | ignore
+    summon $out $'($title)-summon' | ignore
     (poll
         $out
         $'($title)-empty'

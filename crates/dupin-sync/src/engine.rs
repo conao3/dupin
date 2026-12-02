@@ -3,15 +3,16 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use dupin_storage::{
-    BlobHandle, Clock, DeviceId, Error as StorageError, Imported, RecordId, Stamp, Storage, Store, VaultKey,
-    Version,
+    BlobHandle, Clock, DeviceId, Error as StorageError, RecordId, Stamp, Storage, Store, VaultKey, Version,
 };
 
-use crate::descriptor::{self, Ack, Descriptor, MAX_DESCRIPTOR_BYTES};
+use crate::descriptor::{self, Descriptor, MAX_DESCRIPTOR_BYTES};
 use crate::error::Error;
 use crate::folder::{BLOBS, DEVICES, Folder, NAMESPACES};
 use crate::fsx::{Contents, Dir, Kind, id_name};
 use crate::vault::{HEADER_NAME, VaultHeader};
+
+mod pass;
 
 pub const MAX_DRIFT: Duration = Duration::from_mins(5);
 pub const TOMBSTONE_MIN_AGE: Duration = Duration::from_hours(30 * 24);
@@ -367,13 +368,15 @@ impl Engine {
         let due = match &self.descriptor_written {
             None => true,
             Some((at, written)) => {
-                let routine = |descriptor: &Descriptor| Descriptor {
+                let acted_on_by_others = |descriptor: &Descriptor| Descriptor {
                     seen_at: 0,
                     acks: BTreeMap::new(),
                     ..descriptor.clone()
                 };
-                routine(written) != routine(&self.own)
-                    || (*written != self.own && now.saturating_sub(*at) >= duration_ms(DESCRIPTOR_INTERVAL))
+                let others_must_see_now = acted_on_by_others(written) != acted_on_by_others(&self.own);
+                let routine_update_due =
+                    *written != self.own && now.saturating_sub(*at) >= duration_ms(DESCRIPTOR_INTERVAL);
+                others_must_see_now || routine_update_due
             }
         };
         if !due {
@@ -527,365 +530,6 @@ impl Engine {
         Ok(scan)
     }
 
-    fn sync_namespace(
-        &mut self,
-        namespace: &Namespace<'_>,
-        nsid: &str,
-        me: DeviceId,
-        others: &BTreeMap<DeviceId, Descriptor>,
-        retired: &BTreeMap<DeviceId, u64>,
-        report: &mut Report,
-    ) -> Result<(), Error> {
-        let store = namespace.store;
-        let ns_root = self.folder.root().create_dir(NAMESPACES)?;
-        let ns_dir = ns_root.create_dir(nsid)?;
-        let own_dir = ns_dir.create_dir(&me.to_string())?;
-        let blobs_dir = ns_dir.create_dir(BLOBS)?;
-        let staging = self.folder.staging(me)?;
-        let previous = self.storage.previous_device_id()?;
-
-        let scan = self.scan(nsid, &ns_dir, me, store, report)?;
-        let participants: BTreeSet<DeviceId> = others
-            .iter()
-            .filter(|(id, descriptor)| descriptor.takes_part(nsid) && !retired.contains_key(id))
-            .map(|(id, _)| *id)
-            .collect();
-        let leavers: BTreeSet<DeviceId> = others
-            .iter()
-            .filter(|(_, descriptor)| descriptor.leaving.contains(nsid))
-            .map(|(id, _)| *id)
-            .chain(retired.keys().copied())
-            .filter(|id| *id != me)
-            .collect();
-        let adopted_by_all = |device: &DeviceId, own: &Descriptor| {
-            let mine = own.adopted.get(nsid).is_some_and(|set| set.contains(device));
-            mine && participants.iter().all(|participant| {
-                others[participant]
-                    .adopted
-                    .get(nsid)
-                    .is_some_and(|set| set.contains(device))
-            })
-        };
-        let ignored: BTreeSet<DeviceId> = leavers
-            .iter()
-            .filter(|device| adopted_by_all(device, &self.own))
-            .copied()
-            .collect();
-        let files: Vec<&Found> = scan
-            .files
-            .iter()
-            .filter(|found| !ignored.contains(&found.dir))
-            .collect();
-
-        let local: HashMap<RecordId, Stamp> = store.versions().into_iter().map(|v| (v.id, v.stamp)).collect();
-        let cloned = scan.own_conflict
-            || files.iter().any(|found| {
-                found.dir == me
-                    && found.version.stamp.device == me
-                    && local
-                        .get(&found.version.id)
-                        .is_some_and(|held| *held < found.version.stamp)
-            });
-        if cloned {
-            let old = me;
-            self.storage.remint_device_id()?;
-            self.storage
-                .set_left_at(namespace.name, Some(Stamp { hlc: 0, device: old }))?;
-            self.own = Descriptor::default();
-            self.descriptor_written = None;
-            report.reminted = true;
-            return Ok(());
-        }
-
-        let mut acks = BTreeSet::new();
-        for found in &files {
-            if found.dir == me {
-                continue;
-            }
-            let version = &found.version;
-            if version.deleted && !version.is_clear_marker() {
-                acks.insert(Ack {
-                    id: version.id,
-                    stamp: version.stamp,
-                });
-            }
-            if local.get(&version.id).is_some_and(|held| *held >= version.stamp) {
-                continue;
-            }
-            let dir = ns_dir.open_dir(&found.dir.to_string())?;
-            let Some(Contents::Bytes(bytes)) = dir
-                .map(|dir| dir.read(&found.name, MAX_RECORD_FILE))
-                .transpose()?
-            else {
-                continue;
-            };
-            match store.import_record(&version.id, &bytes, MAX_DRIFT) {
-                Ok(Imported::Applied | Imported::Pending) => {
-                    report.imported += 1;
-                    report.changed.insert(namespace.name.to_owned());
-                }
-                Ok(Imported::Held) => {
-                    report.clock_ahead.insert(version.stamp.device);
-                }
-                Ok(Imported::Stale | Imported::Expired) => {}
-                Err(_) => report
-                    .unreadable
-                    .push(format!("{NAMESPACES}/{nsid}/{}/{}", found.dir, found.name)),
-            }
-        }
-        self.own.acks.insert(nsid.to_owned(), acks);
-        for blob in store.wanted_blobs() {
-            if !scan.blobs.contains(&blob.handle) {
-                continue;
-            }
-            let name = format!("{}.blob", blob.handle);
-            match blobs_dir.read(&name, MAX_BLOB_FILE)? {
-                Contents::Bytes(bytes) => {
-                    if store.import_blob(&blob.handle, &bytes).is_err() {
-                        report
-                            .unreadable
-                            .push(format!("{NAMESPACES}/{nsid}/{BLOBS}/{name}"));
-                    }
-                }
-                Contents::Unavailable => {
-                    report.not_arrived += 1;
-                    self.request_download(&format!("{NAMESPACES}/{nsid}/{BLOBS}/{name}"));
-                }
-                Contents::Missing => {}
-            }
-        }
-
-        let mut newest_in_folder: HashMap<RecordId, Stamp> = HashMap::new();
-        for found in &files {
-            let entry = newest_in_folder
-                .entry(found.version.id)
-                .or_insert(found.version.stamp);
-            *entry = (*entry).max(found.version.stamp);
-        }
-
-        if let Some(left) = self.storage.left_at(namespace.name)? {
-            for version in store.versions() {
-                let held = newest_in_folder
-                    .get(&version.id)
-                    .is_some_and(|newest| *newest >= version.stamp);
-                let own_since = (version.stamp.device == me || version.stamp.device == left.device)
-                    && version.stamp.hlc > left.hlc;
-                if !held && !own_since {
-                    store.forget_version(&version.id, version.stamp)?;
-                }
-            }
-            self.storage.set_left_at(namespace.name, None)?;
-        }
-
-        if report.newer_format {
-            return Ok(());
-        }
-
-        let own_files: HashMap<RecordId, &Found> = files
-            .iter()
-            .filter(|found| found.dir == me)
-            .map(|found| (found.version.id, *found))
-            .collect();
-        let local_versions = store.versions();
-        let mut carried: HashSet<RecordId> = HashSet::new();
-        for version in &local_versions {
-            let ours = version.stamp.device == me;
-            let adopted = own_files
-                .get(&version.id)
-                .is_some_and(|found| found.version.stamp == version.stamp);
-            let orphaned_previous = previous == Some(version.stamp.device)
-                && newest_in_folder
-                    .get(&version.id)
-                    .is_none_or(|newest| *newest < version.stamp);
-            if !(ours || adopted || orphaned_previous) {
-                continue;
-            }
-            carried.insert(version.id);
-            if adopted {
-                continue;
-            }
-            let bytes = store.raw_record(&version.id)?;
-            if bytes.len() as u64 > MAX_RECORD_FILE {
-                continue;
-            }
-            own_dir.write_atomic(&rec_name(&version.id), &bytes, &staging)?;
-            report.exported += 1;
-        }
-        for found in own_files.values() {
-            if !carried.contains(&found.version.id) {
-                own_dir.remove(&found.name)?;
-                report.removed += 1;
-            }
-        }
-        let damaged_own: Vec<String> = report
-            .unreadable
-            .iter()
-            .filter_map(|path| path.strip_prefix(&format!("{NAMESPACES}/{nsid}/{me}/")))
-            .map(str::to_owned)
-            .collect();
-        for name in damaged_own {
-            if id_name::<16>(&name, ".rec")
-                .map(record_id)
-                .is_none_or(|id| !carried.contains(&id))
-            {
-                own_dir.remove(&name)?;
-            }
-        }
-
-        let mut referenced: HashSet<BlobHandle> = HashSet::new();
-        for version in &local_versions {
-            for blob in &version.blobs {
-                referenced.insert(blob.handle);
-                if !scan.blobs.contains(&blob.handle) && store.has_blob(&blob.handle) {
-                    let name = format!("{}.blob", blob.handle);
-                    match blobs_dir.create_new(&name, &store.raw_blob(&blob.handle)?, &staging) {
-                        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
-                        other => other?,
-                    }
-                }
-            }
-        }
-        for found in &files {
-            referenced.extend(found.version.blobs.iter().map(|blob| blob.handle));
-        }
-        let now = self.now();
-        for handle in &scan.blobs {
-            let key = (nsid.to_owned(), *handle);
-            if referenced.contains(handle) {
-                self.unreferenced_since.remove(&key);
-                continue;
-            }
-            let since = *self.unreferenced_since.entry(key.clone()).or_insert(now);
-            if now.saturating_sub(since) >= duration_ms(BLOB_UNREFERENCED_FOR) {
-                blobs_dir.remove(&format!("{handle}.blob"))?;
-                self.unreferenced_since.remove(&key);
-            }
-        }
-        for junk in &scan.blob_junk {
-            if scan
-                .blobs
-                .iter()
-                .any(|handle| junk.starts_with(&handle.to_string()))
-            {
-                blobs_dir.remove(junk)?;
-            }
-        }
-
-        for found in own_files.values() {
-            let version = &found.version;
-            if !version.deleted || version.is_clear_marker() || !carried.contains(&version.id) {
-                continue;
-            }
-            let old_enough =
-                now.saturating_sub(version.stamp.hlc >> COUNTER_BITS) >= duration_ms(TOMBSTONE_MIN_AGE);
-            let ack = Ack {
-                id: version.id,
-                stamp: version.stamp,
-            };
-            let acknowledged = participants.iter().all(|participant| {
-                others[participant]
-                    .acks
-                    .get(nsid)
-                    .is_some_and(|acks| acks.contains(&ack))
-            });
-            let no_older = files
-                .iter()
-                .filter(|other| other.version.id == version.id)
-                .all(|other| other.version.stamp >= version.stamp);
-            if old_enough && acknowledged && no_older {
-                own_dir.remove(&found.name)?;
-                store.forget_version(&version.id, version.stamp)?;
-                report.removed += 1;
-            }
-        }
-
-        let remaining_lowest = participants.iter().copied().chain([me]).min();
-        for leaver in &leavers {
-            if self.own.adopted.get(nsid).is_some_and(|set| set.contains(leaver)) {
-                continue;
-            }
-            if scan.damaged.contains(leaver) {
-                report.blocked_adoption.insert(*leaver);
-                continue;
-            }
-            let theirs: Vec<&Found> = scan.files.iter().filter(|found| found.dir == *leaver).collect();
-            let current: HashMap<RecordId, Stamp> =
-                store.versions().into_iter().map(|v| (v.id, v.stamp)).collect();
-            let mut complete = true;
-            match namespace.mode {
-                Mode::PerDevice => {
-                    if remaining_lowest == Some(me)
-                        && let Some(fold) = namespace.fold
-                    {
-                        fold.fold(store, me, *leaver)?;
-                    }
-                }
-                Mode::Lww => {
-                    for found in theirs {
-                        let version = &found.version;
-                        match current.get(&version.id) {
-                            Some(held) if *held == version.stamp => {}
-                            Some(held) if *held > version.stamp => continue,
-                            _ if version.is_clear_marker() => continue,
-                            _ => {
-                                complete = false;
-                                continue;
-                            }
-                        }
-                        let elsewhere = files.iter().any(|other| {
-                            other.dir != *leaver
-                                && !leavers.contains(&other.dir)
-                                && other.version.id == version.id
-                                && other.version.stamp >= version.stamp
-                        });
-                        if elsewhere {
-                            continue;
-                        }
-                        let Some(dir) = ns_dir.open_dir(&leaver.to_string())? else {
-                            complete = false;
-                            continue;
-                        };
-                        match dir.read(&found.name, MAX_RECORD_FILE)? {
-                            Contents::Bytes(bytes) => {
-                                own_dir.write_atomic(&found.name, &bytes, &staging)?;
-                                report.exported += 1;
-                            }
-                            _ => complete = false,
-                        }
-                    }
-                }
-            }
-            if complete {
-                self.own
-                    .adopted
-                    .entry(nsid.to_owned())
-                    .or_default()
-                    .insert(*leaver);
-            } else {
-                report.blocked_adoption.insert(*leaver);
-            }
-        }
-
-        if namespace.mode == Mode::PerDevice {
-            for version in store.versions() {
-                if ignored.contains(&version.stamp.device) {
-                    store.forget_version(&version.id, version.stamp)?;
-                }
-            }
-        }
-
-        for device in &ignored {
-            let ours_to_delete = match retired.contains_key(device) {
-                true => remaining_lowest == Some(me),
-                false => false,
-            };
-            if ours_to_delete {
-                ns_dir.remove_tree(&device.to_string())?;
-            }
-        }
-        Ok(())
-    }
-
     fn leave(
         &mut self,
         name: &str,
@@ -923,11 +567,12 @@ impl Engine {
             .filter(|(id, descriptor)| descriptor.takes_part(&nsid) && !self.own.retired.contains_key(id))
             .map(|(_, descriptor)| descriptor)
             .collect();
+        let alone = remaining.is_empty();
         let taken_over = remaining
             .iter()
             .all(|descriptor| descriptor.adopted.get(&nsid).is_some_and(|set| set.contains(&me)));
         if taken_over {
-            if !remaining.is_empty() {
+            if !alone {
                 ns_dir.remove_tree(&me.to_string())?;
                 report.removed += 1;
             }

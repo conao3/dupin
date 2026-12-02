@@ -188,8 +188,7 @@ fn run_query(
     }
 
     let run_loop = NSRunLoop::currentRunLoop();
-    let mut seen_index = 0;
-    let mut seen_paths = HashSet::new();
+    let mut seen = Seen::new(job.target);
     loop {
         let until = NSDate::dateWithTimeIntervalSinceNow(SLICE.as_secs_f64());
         // SAFETY: The default mode constant is a valid run loop mode.
@@ -199,62 +198,18 @@ fn run_query(
         if request.is_cancelled() {
             break;
         }
-        query.disableUpdates();
-        let gathering = query.isGathering();
-        let count = query.resultCount().min(request.limit);
-        let batch: Vec<Item> = match job.target {
-            Target::Names => {
-                let mut batch = Vec::new();
-                for i in 0..count {
-                    if seen_paths.len() >= request.limit || request.is_cancelled() {
-                        break;
-                    }
-                    let result = query.resultAtIndex(i);
-                    let Some(path) = result_path(&result).filter(|path| within_scope(path, job.folder))
-                    else {
-                        continue;
-                    };
-                    if !seen_paths.insert(path.clone()) {
-                        continue;
-                    }
-                    if let Some(item) = item(job, &result, path) {
-                        batch.push(item);
-                    }
-                }
-                batch
-            }
-            Target::Contents => {
-                let mut batch = Vec::new();
-                for i in seen_index..count {
-                    if request.is_cancelled() {
-                        break;
-                    }
-                    let result = query.resultAtIndex(i);
-                    let Some(path) = result_path(&result).filter(|path| within_scope(path, job.folder))
-                    else {
-                        continue;
-                    };
-                    if let Some(item) = item(job, &result, path) {
-                        batch.push(item);
-                    }
-                }
-                batch
-            }
-        };
-        query.enableUpdates();
+        let (gathering, batch) = with_results_frozen(&query, || {
+            let gathering = query.isGathering();
+            let count = query.resultCount().min(request.limit);
+            (gathering, seen.read(&query, count, job, request))
+        });
         if request.is_cancelled() {
             break;
         }
-        seen_index = count;
         if !batch.is_empty() {
             emit(batch);
         }
-        if !gathering
-            || match job.target {
-                Target::Names => seen_paths.len() >= request.limit,
-                Target::Contents => seen_index >= request.limit,
-            }
-        {
+        if !gathering || seen.reached(request.limit) {
             break;
         }
     }
@@ -313,6 +268,78 @@ fn item_for_path(
     let mut item = kinds.file(path, title, matched, folder);
     item.score = score;
     Some(item)
+}
+
+enum Seen {
+    Paths(HashSet<PathBuf>),
+    Upto(usize),
+}
+
+impl Seen {
+    fn new(target: Target) -> Self {
+        match target {
+            Target::Names => Self::Paths(HashSet::new()),
+            Target::Contents => Self::Upto(0),
+        }
+    }
+
+    fn read(
+        &mut self,
+        query: &NSMetadataQuery,
+        count: usize,
+        job: &SearchJob<'_>,
+        request: &Request,
+    ) -> Vec<Item> {
+        let scoped = |i: usize| {
+            let result = query.resultAtIndex(i);
+            let path = result_path(&result).filter(|path| within_scope(path, job.folder))?;
+            Some((result, path))
+        };
+        let mut batch = Vec::new();
+        match self {
+            Self::Paths(paths) => {
+                for i in 0..count {
+                    if paths.len() >= request.limit || request.is_cancelled() {
+                        break;
+                    }
+                    let Some((result, path)) = scoped(i) else {
+                        continue;
+                    };
+                    if !paths.insert(path.clone()) {
+                        continue;
+                    }
+                    batch.extend(item(job, &result, path));
+                }
+            }
+            Self::Upto(index) => {
+                for i in *index..count {
+                    if request.is_cancelled() {
+                        break;
+                    }
+                    let Some((result, path)) = scoped(i) else {
+                        continue;
+                    };
+                    batch.extend(item(job, &result, path));
+                }
+                *index = count;
+            }
+        }
+        batch
+    }
+
+    fn reached(&self, limit: usize) -> bool {
+        match self {
+            Self::Paths(paths) => paths.len() >= limit,
+            Self::Upto(index) => *index >= limit,
+        }
+    }
+}
+
+fn with_results_frozen<T>(query: &NSMetadataQuery, read: impl FnOnce() -> T) -> T {
+    query.disableUpdates();
+    let read = read();
+    query.enableUpdates();
+    read
 }
 
 fn result_path(result: &AnyObject) -> Option<PathBuf> {

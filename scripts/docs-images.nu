@@ -12,12 +12,14 @@ export const CLIP_FPS = 10
 const CLIP_HEIGHT = 720
 const MEASURE_HEIGHT = 4000
 export const CAPTION_SPACE = 60
-const HOME_FRAME_HEIGHT = 578
+export const DEMO_FRAME = {width: 680, height: 578}
 const CLIP_START = 0.6
 const CLIP_TYPING = 0.12
 const CLIP_PAUSE = 0.8
 const CLIP_HOLD = 1.6
 const CAPTION_JOIN = 0.4
+const WEBP_ENCODER_DRIFT = {fuzz: "10%", differing_share: 0.001}
+const KEEP_GRADIENT_DITHER = [-tune grain]
 
 const KEYS = {
     space: {name: " ", caption: "␣ Space"}
@@ -345,9 +347,9 @@ def stale-composites [manifest: record]: nothing -> list<string> {
     let stale = manifest-entries $manifest [composites] | each {|composite|
         draw-composite $composite $manifest --into $tmp | each {|drawn|
             let committed = $drawn | path relative-to $tmp
-            let result = ^magick compare -metric AE -fuzz 10% $committed $drawn null: | complete
+            let result = ^magick compare -metric AE -fuzz $WEBP_ENCODER_DRIFT.fuzz $committed $drawn null: | complete
             let matches = $result.exit_code <= 1 and (
-                ($result.stderr | split row " " | first | into float) <= (^magick identify -format "%[fx:w*h]" $drawn | into float) * 0.001
+                ($result.stderr | split row " " | first | into float) <= (^magick identify -format "%[fx:w*h]" $drawn | into float) * $WEBP_ENCODER_DRIFT.differing_share
             )
             if not $matches {
                 [$"($committed) does not match its sources; run `just docs-composites`"]
@@ -470,7 +472,7 @@ def render-clip [
         let video = if ($clip.video? | default false) {
             {poster: (poster-path $clip $theme), background: ($clip.background? | default "#000000")}
         }
-        let min_height = if $clip.page == home { $HOME_FRAME_HEIGHT * $scale | math round }
+        let min_height = if $clip.page == home { $DEMO_FRAME.height * $scale | math round }
         finish-clip $pngs $captions $out ($tmp | path join $"($name)-captions") $scale $video $min_height
         [$out] | append ($video | get --optional poster | default [])
     } | flatten
@@ -492,10 +494,10 @@ def finish-clip [
     } else {
         $CAPTION_SPACE * $scale | math round
     }
-    let height = ([
+    let height = [
         ($bottom + $space + 1)
         ($min_height | default 0)
-    ] | math max) // 2 * 2
+    ] | math max | even-for-h264
     ^magick mogrify -gravity north -background none -crop $"($width)x($bottom)+0+0" +repage -extent $"($width)x($height)" ...$pngs
     if $captions != null {
         caption $pngs $captions $folder $scale
@@ -510,12 +512,16 @@ def finish-clip [
     }
 }
 
+export def even-for-h264 []: number -> number {
+    $in // 2 * 2
+}
+
 export def encode-video [pngs: list<string>, out: path, video: record]: nothing -> nothing {
     ^magick mogrify -background $video.background -flatten ...$pngs
     let frames = $pngs | first | path dirname | path join "frame_*.png"
     let result = (
         ^ffmpeg -loglevel error -y -framerate ($CLIP_FPS | into string) -pattern_type glob -i $frames
-        -c:v libx264 -crf 22 -preset veryslow -tune grain -pix_fmt yuv420p -movflags +faststart -an $out
+        -c:v libx264 -crf 22 -preset veryslow ...$KEEP_GRADIENT_DITHER -pix_fmt yuv420p -movflags +faststart -an $out
         | complete
     )
     if $result.exit_code != 0 {

@@ -20,8 +20,8 @@ impl Ui {
             changed
         };
         let first = !std::mem::replace(&mut self.scripts_catalog_ready, true);
-        if (first || changed) && self.control_save.is_none() {
-            self.refresh_hotkeys();
+        if first || changed {
+            self.refresh_hotkeys_unless_saving();
         }
         if changed {
             self.refresh_default(tx);

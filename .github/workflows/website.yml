@@ -73,7 +73,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-nix-cache
-      - run: >-
+      - name: Install the wasm toolchain and the wasm-bindgen CLI Cargo.lock pins
+        run: >-
           nix profile install --inputs-from .
           nixpkgs#nodejs nixpkgs#pnpm_12 nixpkgs#just nixpkgs#nushell
           .#rust-toolchain nixpkgs#lld nixpkgs#wasm-bindgen-cli_0_2_130

@@ -438,16 +438,16 @@ impl Prefs {
     fn save(&mut self, base: &Config) {
         self.refresh_keywords(base);
         *self.current.borrow_mut() = self.config.clone();
-        self.publish();
-        if let Err(error) = self.settings.save(base, &self.config) {
+        if let Err(error) = self.publish_and_write(base) {
             self.set_problem(Some(error));
         }
         permissions::settings_changed(self, base);
     }
 
-    fn publish(&self) {
+    fn publish_and_write(&self, base: &Config) -> Result<u64, String> {
         let config = self.config.clone();
         self.panel.update(move |ui, tx| ui.apply_config(&config, tx));
+        self.settings.save(base, &self.config)
     }
 }
 

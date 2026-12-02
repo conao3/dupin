@@ -51,6 +51,8 @@ pub fn shared_storage() -> Option<Arc<dupin_storage::Storage>> {
         .clone()
 }
 
+const MAX_GUEST_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
+
 pub const DEBUG_KEY_FILE_ENV: &str = "DUPIN_DEBUG_STORAGE_KEY_FILE";
 
 pub struct Platform {
@@ -97,7 +99,7 @@ pub fn open(platform: Platform) -> Bridge {
     let services = Services {
         http: Box::new(HttpService::new(HttpConfig {
             limits: Limits {
-                max_response_bytes: 2 * 1024 * 1024,
+                max_response_bytes: MAX_GUEST_RESPONSE_BYTES,
                 ..Limits::default()
             },
             ..HttpConfig::default()

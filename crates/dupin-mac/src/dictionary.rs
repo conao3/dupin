@@ -73,7 +73,7 @@ impl Dictionaries for SystemDictionary {
 
 fn definition(term: &str) -> Option<String> {
     let text = CFString::from_str(term);
-    let range = full_range(&text);
+    let range = utf16_full_range(&text);
     // SAFETY: `text` remains alive for the call, and Dictionary Services documents a null
     // dictionary parameter as the supported way to use active Dictionary.app dictionaries.
     let definition = unsafe { DCSCopyTextDefinition(None, &text, range) }?;
@@ -83,7 +83,7 @@ fn definition(term: &str) -> Option<String> {
     (!definition.trim().is_empty()).then_some(definition)
 }
 
-fn full_range(text: &CFString) -> CFRange {
+fn utf16_full_range(text: &CFString) -> CFRange {
     CFRange {
         location: 0,
         length: text.length(),
@@ -133,7 +133,7 @@ mod tests {
         let term = CFString::from_str("😀");
         assert_eq!(term.length(), 2);
         assert_eq!(
-            full_range(&term),
+            utf16_full_range(&term),
             CFRange {
                 location: 0,
                 length: 2

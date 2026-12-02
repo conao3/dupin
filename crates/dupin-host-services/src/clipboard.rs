@@ -9,13 +9,18 @@ use serde::{Serialize, Serializer};
 use crate::files::{FileError, Files, Handle};
 use crate::service::ServiceError;
 
+pub use fixture::Fixture;
+pub use image::ImageFormat;
+
+mod fixture;
+mod image;
+
 pub const MAX_TEXT_BYTES: usize = 1024 * 1024;
 pub const MAX_URL_BYTES: usize = 8192;
 pub const MAX_FILES: usize = 64;
 pub const MAX_PATH_BYTES: usize = 4096;
 pub const MAX_IMAGE_BYTES: usize = 2 * 1024 * 1024;
 pub const MAX_WATCHED_IMAGE_BYTES: usize = 32 * 1024 * 1024;
-const PNG_MAGIC: &[u8] = b"\x89PNG\r\n\x1a\n";
 pub const MAX_WATCHES: usize = 16;
 const WATCH_BACKLOG: usize = 4;
 
@@ -109,101 +114,6 @@ pub enum Write {
 pub struct Image {
     pub format: ImageFormat,
     pub bytes: Vec<u8>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ImageFormat {
-    Png,
-    Jpeg,
-    Tiff,
-    Heic,
-    Heif,
-    Gif,
-    WebP,
-    Svg,
-}
-
-impl ImageFormat {
-    pub const fn media_type(self) -> &'static str {
-        match self {
-            Self::Png => "image/png",
-            Self::Jpeg => "image/jpeg",
-            Self::Tiff => "image/tiff",
-            Self::Heic => "image/heic",
-            Self::Heif => "image/heif",
-            Self::Gif => "image/gif",
-            Self::WebP => "image/webp",
-            Self::Svg => "image/svg+xml",
-        }
-    }
-
-    pub const fn pasteboard_type(self) -> &'static str {
-        match self {
-            Self::Png => "public.png",
-            Self::Jpeg => "public.jpeg",
-            Self::Tiff => "public.tiff",
-            Self::Heic => "public.heic",
-            Self::Heif => "public.heif",
-            Self::Gif => "com.compuserve.gif",
-            Self::WebP => "org.webmproject.webp",
-            Self::Svg => "public.svg",
-        }
-    }
-
-    pub fn detect(bytes: &[u8]) -> Option<Self> {
-        if bytes.starts_with(PNG_MAGIC) {
-            Some(Self::Png)
-        } else if bytes.starts_with(b"\xff\xd8\xff") {
-            Some(Self::Jpeg)
-        } else if bytes.starts_with(b"II*\0") || bytes.starts_with(b"MM\0*") {
-            Some(Self::Tiff)
-        } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
-            Some(Self::Gif)
-        } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
-            Some(Self::WebP)
-        } else if bytes.get(4..8) == Some(b"ftyp") {
-            match bytes.get(8..12)? {
-                b"heic" | b"heix" | b"heim" | b"heis" | b"hevc" | b"hevx" | b"hevm" | b"hevs" => {
-                    Some(Self::Heic)
-                }
-                b"mif1" | b"msf1" => Some(Self::Heif),
-                _ => None,
-            }
-        } else if is_svg(bytes) {
-            Some(Self::Svg)
-        } else {
-            None
-        }
-    }
-}
-
-fn is_svg(bytes: &[u8]) -> bool {
-    let Ok(text) = std::str::from_utf8(bytes) else {
-        return false;
-    };
-    let mut rest = text.strip_prefix('\u{feff}').unwrap_or(text).trim_start();
-    if let Some(xml) = rest.strip_prefix("<?xml") {
-        let Some(end) = xml.find("?>") else {
-            return false;
-        };
-        rest = xml[end + 2..].trim_start();
-    }
-    loop {
-        if rest.starts_with("<!DOCTYPE") {
-            return false;
-        }
-        if let Some(comment) = rest.strip_prefix("<!--") {
-            let Some(end) = comment.find("-->") else {
-                return false;
-            };
-            rest = comment[end + 3..].trim_start();
-            continue;
-        }
-        break;
-    }
-    rest.strip_prefix("<svg")
-        .and_then(|rest| rest.chars().next())
-        .is_some_and(|next| next.is_ascii_whitespace() || matches!(next, '>' | '/'))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -468,11 +378,15 @@ impl<P: Pasteboard + 'static> Clipboard<P> {
             .map_err(|error| ServiceError::Failed(format!("Couldn't watch the clipboard: {error}")))?;
         let inner = Arc::downgrade(&self.inner);
         self.inner.board.watch(Box::new(move |peek| {
-            if inner.upgrade().is_some_and(|inner| inner.allowed().is_ok()) {
+            if allowed_on_arrival(&inner) {
                 let _ = copied.try_send(peek);
             }
         }))
     }
+}
+
+fn allowed_on_arrival<P: Pasteboard>(inner: &Weak<Inner<P>>) -> bool {
+    inner.upgrade().is_some_and(|inner| inner.allowed().is_ok())
 }
 
 fn dispatch<P: Pasteboard>(inner: &Weak<Inner<P>>, copies: Receiver<Peek>) {
@@ -534,161 +448,6 @@ impl<P: Pasteboard> Inner<P> {
             content,
             source,
         })
-    }
-}
-
-type Watcher = Arc<dyn Fn(Peek) + Send + Sync>;
-
-#[derive(Default)]
-struct FixtureState {
-    access: Option<OsAccess>,
-    peek: Peek,
-    source: Option<String>,
-    content: Option<Content>,
-    reads: usize,
-    written: Vec<Write>,
-}
-
-#[derive(Default)]
-pub struct Fixture {
-    state: Mutex<FixtureState>,
-    watchers: Arc<Mutex<Vec<(u64, Watcher)>>>,
-    next: Mutex<u64>,
-}
-
-impl Fixture {
-    pub fn new(access: OsAccess) -> Self {
-        let fixture = Self::default();
-        fixture.set_access(access);
-        fixture
-    }
-
-    pub fn set_access(&self, access: OsAccess) {
-        self.state.lock().unwrap().access = Some(access);
-    }
-
-    pub fn copy(&self, content: Content, types: &[&str], app: Option<&str>, source: Option<&str>) {
-        let peek = {
-            let mut state = self.state.lock().unwrap();
-            let change = state.peek.change + 1;
-            let mut all: Vec<String> = types.iter().map(|kind| (*kind).to_owned()).collect();
-            if source.is_some() {
-                all.push(SOURCE_TYPE.into());
-            }
-            state.peek = Peek {
-                change,
-                types: all,
-                apps: Some(app.into_iter().map(str::to_owned).collect()),
-            };
-            state.source = source.map(str::to_owned);
-            state.content = Some(content);
-            state.peek.clone()
-        };
-        let watchers: Vec<Watcher> = self
-            .watchers
-            .lock()
-            .unwrap()
-            .iter()
-            .map(|(_, watcher)| watcher.clone())
-            .collect();
-        for watcher in watchers {
-            watcher(peek.clone());
-        }
-    }
-
-    pub fn forget_apps(&self) {
-        self.state.lock().unwrap().peek.apps = None;
-    }
-
-    pub fn reads(&self) -> usize {
-        self.state.lock().unwrap().reads
-    }
-
-    pub fn written(&self) -> Vec<Write> {
-        self.state.lock().unwrap().written.clone()
-    }
-
-    pub fn watches(&self) -> usize {
-        self.watchers.lock().unwrap().len()
-    }
-}
-
-impl Pasteboard for Fixture {
-    fn access(&self) -> OsAccess {
-        self.state
-            .lock()
-            .unwrap()
-            .access
-            .unwrap_or(OsAccess::NotDetermined)
-    }
-
-    fn peek(&self) -> Peek {
-        self.state.lock().unwrap().peek.clone()
-    }
-
-    fn source(&self) -> Option<String> {
-        self.state.lock().unwrap().source.clone()
-    }
-
-    fn read(&self, change: i64, limits: &Limits) -> Option<Content> {
-        let mut state = self.state.lock().unwrap();
-        state.reads += 1;
-        if state.peek.change != change {
-            return None;
-        }
-        let content = state.content.clone()?;
-        let fits = match &content {
-            Content::Text { text } => text.len() <= limits.text_bytes,
-            Content::Url { url } => url.len() <= MAX_URL_BYTES,
-            Content::Files { files } => files.len() <= limits.files,
-            Content::Image { data, .. } => data.len() <= limits.image_bytes,
-        };
-        fits.then_some(content)
-    }
-
-    fn write(&self, content: &Write) -> Result<(), ServiceError> {
-        let mut state = self.state.lock().unwrap();
-        state.written.push(content.clone());
-        state.peek = Peek {
-            change: state.peek.change + 1,
-            types: Vec::new(),
-            apps: Some(Vec::new()),
-        };
-        state.source = None;
-        state.content = Some(match content {
-            Write::Text(text) => Content::Text { text: text.clone() },
-            Write::Url(url) => Content::Url { url: url.clone() },
-            Write::Image(image) => Content::Image {
-                media_type: image.format.media_type().into(),
-                width: 0,
-                height: 0,
-                data: image.bytes.clone(),
-            },
-            Write::Files(files) => Content::Files {
-                files: files.paths().iter().map(|path| FileRef::new(path)).collect(),
-            },
-            Write::CopiedFiles(paths) => Content::Files {
-                files: paths.iter().map(|path| FileRef::new(path)).collect(),
-            },
-        });
-        Ok(())
-    }
-
-    fn watch(&self, changed: Box<dyn Fn(Peek) + Send + Sync>) -> Result<Watch, ServiceError> {
-        let id = {
-            let mut next = self.next.lock().unwrap();
-            *next += 1;
-            *next
-        };
-        self.watchers.lock().unwrap().push((id, Arc::from(changed)));
-        Ok(Watch::new(DropGuard::new(
-            Arc::downgrade(&self.watchers),
-            move |watchers| {
-                if let Some(watchers) = watchers.upgrade() {
-                    watchers.lock().unwrap().retain(|(w, _)| *w != id);
-                }
-            },
-        )))
     }
 }
 

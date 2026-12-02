@@ -38,6 +38,53 @@ def verdict [baseline, candidate: record]: nothing -> string {
 }
 
 def main [] {
+    test-verdicts
+    test-parity-pairs
+    test-fingerprint
+    test-control-scaling
+    test-baseline-command
+    test-answered
+    test-typing
+    test-resolve
+    test-native-at
+    test-catalogue
+    pull-request-report
+}
+
+def recorded-native []: nothing -> list<record> {
+    [
+        (
+            {
+                id: b
+                feature: b
+                commit: "b11a968d0"
+                p95_ms: 1.5
+            }
+            | insert implementation native
+        )
+    ]
+}
+
+def fingerprint-settings []: nothing -> record {
+    {
+        samples: 210
+        warmup: 10
+        runs: 3
+        gap_ms: 25.0
+        fps: 1000
+    }
+}
+
+def fingerprinted-scenario []: nothing -> record {
+    {
+        id: b
+        feature: b
+        prefix: "define "
+        typed: "run"
+    }
+}
+
+def test-verdicts [] {
     assert equal (verdict (result a native 5.0) (result a native 5.9)) ok
     assert equal (verdict (result a native 5.0) (result a native 6.1)) regressed
     assert equal (verdict (result a native 20.0) (result a native 21.9)) ok
@@ -59,18 +106,10 @@ def main [] {
     }
     assert equal (verdict null (do $budgeted 4.9)) ok
     assert equal (verdict null (do $budgeted 5.1)) regressed
+}
 
-    let recorded = [
-        (
-            {
-                id: b
-                feature: b
-                commit: "b11a968d0"
-                p95_ms: 1.5
-            }
-            | insert implementation native
-        )
-    ]
+def test-parity-pairs [] {
+    let recorded = recorded-native
     let run = [
         (result a native 2.0)
         (result a extension 2.5)
@@ -99,20 +138,12 @@ def main [] {
         | get 0.baseline.p95_ms
     ) 1.0
     assert equal (unmeasured $run $recorded) []
+}
 
-    let settings = {
-        samples: 210
-        warmup: 10
-        runs: 3
-        gap_ms: 25.0
-        fps: 1000
-    }
-    let scenario = {
-        id: b
-        feature: b
-        prefix: "define "
-        typed: "run"
-    }
+def test-fingerprint [] {
+    let recorded = recorded-native
+    let settings = fingerprint-settings
+    let scenario = fingerprinted-scenario
     let current = fingerprint $scenario $settings
     let held = {|recorded_benchmark, candidate_benchmark|
         let entry = $recorded | first | if $recorded_benchmark == null { $in } else { insert benchmark $recorded_benchmark }
@@ -139,7 +170,11 @@ def main [] {
     assert equal (unmeasured [
         (result a extension 2.5)
     ] $recorded) [b]
+}
 
+def test-control-scaling [] {
+    let recorded = recorded-native
+    let current = fingerprint (fingerprinted-scenario) (fingerprint-settings)
     let control = {
         scenarios: [
             {id: s1, benchmark: s1, p95_ms: 2.0}
@@ -211,7 +246,9 @@ def main [] {
         (result s2 native 2.0 | insert benchmark s2)
     ]
     assert equal (stale (parity-pairs $other_control $controlled)) ["b [extension]"]
+}
 
+def test-baseline-command [] {
     let tmp = mktemp --directory
     let report = {|results: list<record>|
         {schema: 1, commit: "abc1234", results: $results}
@@ -262,7 +299,9 @@ def main [] {
     } | complete
     assert not equal $partial.exit_code 0
     rm --recursive $tmp
+}
 
+def test-answered [] {
     let pass = [
         {
             searched: [apps.search web.keywords]
@@ -330,7 +369,9 @@ def main [] {
         version: 1
         packages: {"bundled:running-apps": {enabled: true}}
     }
+}
 
+def test-typing [] {
     let ms = 1..100 | each { into float }
     assert equal ($ms | percentiles) {p50: 50.0, p95: 95.0, p99: 99.0}
     assert equal ([7.0] | percentiles) {p50: 7.0, p95: 7.0, p99: 7.0}
@@ -349,7 +390,9 @@ def main [] {
         0.65
     ]
     assert equal ($script.events | last | get name) end
+}
 
+def test-resolve [] {
     let implementations = {
         native: {
             config: "native.toml"
@@ -407,7 +450,9 @@ def main [] {
         [tall]
     ]
     assert equal (display-groups $features absent) []
+}
 
+def test-native-at [] {
     let checkout = mktemp --directory
     mkdir ($checkout | path join scripts/latency)
     {
@@ -471,7 +516,9 @@ def main [] {
     let empty = mktemp --directory
     assert error { native-at {features: {}, scenarios: []} $empty }
     rm --recursive $empty
+}
 
+def test-catalogue [] {
     let catalogue = open ($env.FILE_PWD | path dirname | path join latency scenarios.toml)
     for feature in ($catalogue.features | transpose name implementations) {
         for label in ($feature.implementations | columns) {
@@ -513,8 +560,6 @@ def main [] {
             assert ($has_native or $recorded or $setup.budget_ms? != null) $"($feature.name).($label) has no native implementation, recorded native baseline or budget_ms"
         }
     }
-
-    pull-request-report
 }
 
 def timed [

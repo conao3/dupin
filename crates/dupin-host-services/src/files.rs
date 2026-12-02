@@ -131,7 +131,8 @@ fn owned(fd: libc::c_int) -> io::Result<OwnedFd> {
     Ok(unsafe { OwnedFd::from_raw_fd(fd) })
 }
 
-const OPEN_FLAGS: libc::c_int = libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK;
+const FIFO_SAFE: libc::c_int = libc::O_NONBLOCK;
+const OPEN_FLAGS: libc::c_int = libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC | FIFO_SAFE;
 
 fn open_directory(path: &Path) -> Result<OwnedFd, FileError> {
     let path =

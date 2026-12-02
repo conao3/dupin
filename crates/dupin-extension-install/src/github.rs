@@ -18,6 +18,8 @@ const MAX_API_BYTES: u64 = 8 * 1024 * 1024;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_TAG_DEPTH: usize = 8;
 const TAGS_PER_PAGE: usize = 100;
+const CURLE_FILESIZE_EXCEEDED: i32 = 63;
+const CURLE_OPERATION_TIMEDOUT: i32 = 28;
 
 #[derive(Clone)]
 pub struct GitHub {
@@ -464,8 +466,8 @@ impl GitHub {
         };
         match output.status.code() {
             Some(0) => {}
-            Some(63) => return Err(too_large()),
-            Some(28) if started.elapsed() < max_time => {
+            Some(CURLE_FILESIZE_EXCEEDED) => return Err(too_large()),
+            Some(CURLE_OPERATION_TIMEDOUT) if started.elapsed() < max_time => {
                 return Err(Error::new(
                     "download-failed",
                     format!(
@@ -475,7 +477,7 @@ impl GitHub {
                 )
                 .hint("Check the network: a firewall, VPN or captive portal may be blocking GitHub."));
             }
-            Some(28) => {
+            Some(CURLE_OPERATION_TIMEDOUT) => {
                 return Err(Error::new(
                     "download-failed",
                     format!("GitHub took longer than {} seconds", max_time.as_secs()),

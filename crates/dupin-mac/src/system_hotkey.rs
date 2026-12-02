@@ -4,7 +4,9 @@ use objc2::MainThreadMarker;
 use objc2_core_foundation::{
     CFArray, CFBoolean, CFDictionary, CFNumber, CFPreferencesCopyAppValue, CFRetained, CFString, CFType,
 };
-use rune::{PhysicalKeyCode, Shortcut};
+use rune::Shortcut;
+
+mod carbon;
 
 #[link(name = "Carbon", kind = "framework")]
 unsafe extern "C" {
@@ -44,7 +46,7 @@ pub fn owner(shortcut: &Shortcut) -> Option<&'static str> {
     let _main = MainThreadMarker::new()?;
     let mods = shortcut.modifiers();
     let chord = (
-        keycode(shortcut.physical_key())?,
+        carbon::keycode(shortcut.physical_key())?,
         carbon_modifiers([
             (mods.cmd, COMMAND),
             (mods.shift, SHIFT),
@@ -141,95 +143,5 @@ fn is_enabled((code, modifiers): (u32, u32)) -> bool {
         matches(&key) == Some(i64::from(code))
             && matches(&flags).is_some_and(|value| value as u32 & MODIFIERS == modifiers)
             && enabled(&binding, &is_enabled) == Some(true)
-    })
-}
-
-fn keycode(key: PhysicalKeyCode) -> Option<u32> {
-    use PhysicalKeyCode::*;
-
-    Some(match key {
-        KeyA => 0,
-        KeyS => 1,
-        KeyD => 2,
-        KeyF => 3,
-        KeyH => 4,
-        KeyG => 5,
-        KeyZ => 6,
-        KeyX => 7,
-        KeyC => 8,
-        KeyV => 9,
-        KeyB => 11,
-        KeyQ => 12,
-        KeyW => 13,
-        KeyE => 14,
-        KeyR => 15,
-        KeyY => 16,
-        KeyT => 17,
-        Digit1 => 18,
-        Digit2 => 19,
-        Digit3 => 20,
-        Digit4 => 21,
-        Digit6 => 22,
-        Digit5 => 23,
-        Equal => 24,
-        Digit9 => 25,
-        Digit7 => 26,
-        Minus => 27,
-        Digit8 => 28,
-        Digit0 => 29,
-        BracketRight => 30,
-        KeyO => 31,
-        KeyU => 32,
-        BracketLeft => 33,
-        KeyI => 34,
-        KeyP => 35,
-        Enter => 36,
-        KeyL => 37,
-        KeyJ => 38,
-        Quote => 39,
-        KeyK => 40,
-        Semicolon => 41,
-        Backslash => 42,
-        Comma => 43,
-        Slash => 44,
-        KeyN => 45,
-        KeyM => 46,
-        Period => 47,
-        Tab => 48,
-        Space => 49,
-        Backquote => 50,
-        Backspace => 51,
-        Escape => 53,
-        F17 => 64,
-        F18 => 79,
-        F19 => 80,
-        F20 => 90,
-        F5 => 96,
-        F6 => 97,
-        F7 => 98,
-        F3 => 99,
-        F8 => 100,
-        F9 => 101,
-        F11 => 103,
-        F13 => 105,
-        F16 => 106,
-        F14 => 107,
-        F10 => 109,
-        F12 => 111,
-        F15 => 113,
-        Insert => 114,
-        Home => 115,
-        PageUp => 116,
-        Delete => 117,
-        F4 => 118,
-        End => 119,
-        F2 => 120,
-        PageDown => 121,
-        F1 => 122,
-        ArrowLeft => 123,
-        ArrowRight => 124,
-        ArrowDown => 125,
-        ArrowUp => 126,
-        _ => return None,
     })
 }

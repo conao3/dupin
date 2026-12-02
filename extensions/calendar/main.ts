@@ -27,6 +27,14 @@ interface Placed {
 	end: number;
 }
 
+function dayListedUnder(placed: Placed, now: Date): number {
+	return dayOf(Math.max(placed.start, now.getTime()));
+}
+
+function shownByDupin(error: DupinError): boolean {
+	return error.code === 'needs-consent';
+}
+
 async function read(range: Parameters<typeof calendar.events>[0]): Promise<Placed[]> {
 	try {
 		return (await calendar.events(range)).map((event) => ({
@@ -35,7 +43,7 @@ async function read(range: Parameters<typeof calendar.events>[0]): Promise<Place
 			end: Date.parse(event.end),
 		}));
 	} catch (error) {
-		if (error instanceof DupinError && error.code === 'needs-consent') return [];
+		if (error instanceof DupinError && shownByDupin(error)) return [];
 		throw error;
 	}
 }
@@ -76,6 +84,16 @@ function joinable(events: Placed[], now: number): Placed | undefined {
 	return best;
 }
 
+function readImminentMeeting(now: Date, words: string): Promise<Placed[]> {
+	return read({
+		from: now,
+		to: new Date(now.getTime() + JOIN_AHEAD_MS + 1),
+		query: words,
+		limit: 1,
+		joinable: true,
+	});
+}
+
 export async function search(query: string, ctx: SearchContext): Promise<List> {
 	const now = new Date();
 	const typed = query.trim() !== '';
@@ -92,16 +110,7 @@ export async function search(query: string, ctx: SearchContext): Promise<List> {
 			? read({ from: daysAfter(now, -PAST_DAYS), to: now, query: words, limit, order: 'latest' })
 			: [],
 	]);
-	const soon =
-		upcoming.length < limit
-			? upcoming
-			: await read({
-					from: now,
-					to: new Date(now.getTime() + JOIN_AHEAD_MS + 1),
-					query: words,
-					limit: 1,
-					joinable: true,
-				});
+	const soon = upcoming.length < limit ? upcoming : await readImminentMeeting(now, words);
 	const next = joinable(soon, now.getTime());
 	const listed = upcoming
 		.filter((each) => each.event.id !== next?.event.id)
@@ -121,13 +130,10 @@ export async function search(query: string, ctx: SearchContext): Promise<List> {
 		else sections.push({ title, items: [item] });
 	};
 	if (next !== undefined) {
-		add(
-			next.start <= now.getTime() ? 'Now' : 'Next',
-			row(next, false, dayOf(Math.max(next.start, now.getTime()))),
-		);
+		add(next.start <= now.getTime() ? 'Now' : 'Next', row(next, false, dayListedUnder(next, now)));
 	}
 	for (const each of listed) {
-		const heading = dayOf(Math.max(each.start, now.getTime()));
+		const heading = dayListedUnder(each, now);
 		const title =
 			heading === today ? 'Today' : heading === today + 1 ? 'Tomorrow' : each.event.labels.day;
 		add(title, row(each, false, heading));

@@ -9,6 +9,8 @@ def main [out: string = "website/public/demo"] {
     demo dupin-web-appearance ($out | path join appearance)
 }
 
+const RUNE_FONTS = [Inter-Regular.ttf Inter-Medium.ttf Inter-SemiBold.ttf]
+
 def demo [package: string, out: string] {
     cargo build -p $package --target wasm32-unknown-unknown --profile web
     let wasm = $"target/wasm32-unknown-unknown/web/($package | str replace --all '-' '_').wasm"
@@ -20,7 +22,7 @@ def demo [package: string, out: string] {
         | where name == "rune"
         | first)
     let faces = $rune.manifest_path | path dirname | path join assets web
-    for face in [Inter-Regular.ttf Inter-Medium.ttf Inter-SemiBold.ttf] {
+    for face in $RUNE_FONTS {
         cp ($faces | path join $face) $out
     }
     let wasm = $out | path join app_bg.wasm

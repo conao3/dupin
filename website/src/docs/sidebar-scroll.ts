@@ -29,12 +29,18 @@ export function keepSidebarScroll() {
 	resize();
 	narrow.addEventListener('change', resize);
 
-	if (sidebar.scrollHeight > sidebar.clientHeight) {
-		let saved: number | undefined;
+	const tryStorage = <T>(use: () => T): T | undefined => {
 		try {
-			const value = sessionStorage.getItem(key);
-			if (value !== null) saved = Number(value);
-		} catch {}
+			return use();
+		} catch {
+			return undefined;
+		}
+	};
+
+	const sidebarScrolls = sidebar.scrollHeight > sidebar.clientHeight;
+	if (sidebarScrolls) {
+		const value = tryStorage(() => sessionStorage.getItem(key)) ?? null;
+		const saved = value === null ? undefined : Number(value);
 		const current = sidebar.querySelector<HTMLElement>('[aria-current="page"]');
 		if (saved !== undefined && Number.isFinite(saved)) {
 			sidebar.scrollTop = saved;
@@ -45,11 +51,7 @@ export function keepSidebarScroll() {
 		}
 	}
 
-	const save = () => {
-		try {
-			sessionStorage.setItem(key, String(sidebar.scrollTop));
-		} catch {}
-	};
+	const save = () => tryStorage(() => sessionStorage.setItem(key, String(sidebar.scrollTop)));
 	sidebar.addEventListener('click', save);
 	addEventListener('pagehide', save);
 }
