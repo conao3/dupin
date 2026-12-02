@@ -18,6 +18,7 @@ impl Clipboard {
         }
     }
 
+    #[cfg(target_os = "macos")]
     pub fn settings(&self) -> Arc<RwLock<config::Clipboard>> {
         self.settings.clone()
     }

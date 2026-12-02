@@ -126,10 +126,11 @@ mod tests {
     #[test]
     fn short_queries_stay_quiet_and_every_icon_is_a_symbol_the_system_draws() {
         assert!(found(true, "u").is_empty());
+        #[cfg(target_os = "macos")]
         for command in [AppCommand::Relaunch, AppCommand::Update] {
             let (_, _, symbol) = labels(command);
             assert!(
-                dupin_mac::symbol::rgba(symbol, 32, 20, [0, 0, 0, 255]).is_some(),
+                crate::platform::symbol::rgba(symbol, 32, 20, [0, 0, 0, 255]).is_some(),
                 "{symbol}"
             );
         }

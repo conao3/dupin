@@ -51,9 +51,9 @@ static WORKER: LazyLock<mpsc::Sender<Job>> = LazyLock::new(|| {
         .name("dupin-symbols".into())
         .spawn(move || {
             for job in receive {
-                if let Some(rgba) = dupin_mac::symbol::rgba(&job.name, job.canvas, job.glyph, job.ink) {
+                if let Some(rgba) = crate::platform::symbol::rgba(&job.name, job.canvas, job.glyph, job.ink) {
                     job.pixels.set(job.canvas, job.canvas, rgba);
-                } else if !dupin_mac::symbol::exists(&job.name) {
+                } else if !crate::platform::symbol::exists(&job.name) {
                     let mut kept = KEPT.lock().unwrap_or_else(PoisonError::into_inner);
                     if kept.missing.len() >= MAX_KEPT {
                         kept.forget_missing();
@@ -150,6 +150,7 @@ pub fn icon(icon: &Icon, size: Size, ink: Color) -> Option<Pixels> {
 mod tests {
     use super::*;
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn a_drawing_is_kept_by_name_size_and_colour() {
         let ink = Color {

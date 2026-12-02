@@ -36,7 +36,7 @@ impl Default for GitHub {
         Self {
             api: "https://api.github.com".to_owned(),
             raw: "https://raw.githubusercontent.com".to_owned(),
-            curl: PathBuf::from("/usr/bin/curl"),
+            curl: dupin_spawn::system_curl(),
             timeout: Duration::from_secs(120),
             max_download_bytes: 4 * MAX_TOTAL_BYTES,
             token: ["GITHUB_TOKEN", "GH_TOKEN"]

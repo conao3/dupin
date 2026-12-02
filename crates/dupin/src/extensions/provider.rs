@@ -902,7 +902,7 @@ fn os_refused_rows(extension: &Extension, bridge: &Bridge, id: &PackageId) -> Ve
                 OsAccess::Restricted => true,
                 OsAccess::Allowed | OsAccess::NotDetermined => return None,
             };
-            let row = dupin_mac::privacy::Permission::of(permission);
+            let row = crate::platform::privacy::Permission::of(permission);
             Some(notice_row(
                 format!("os-refused-{}", permission.name()),
                 format!("macOS doesn't allow Dupin {} access", permission.name()),
@@ -1118,7 +1118,7 @@ mod tests {
     fn configured_kind_actions_take_a_guest_rows_text_and_url_but_never_its_file() {
         use dupin_js_runtime::row::RowAction;
 
-        let kinds = dupin_mac::kinds::native();
+        let kinds = crate::platform::kinds::native();
         kinds.configure(
             &dupin_core::Config::parse(
                 r#"
@@ -1200,7 +1200,7 @@ script = "app"
         }
 
         let unconfigured = row_item_with(
-            &dupin_mac::kinds::native(),
+            &crate::platform::kinds::native(),
             &extension,
             serde_json::from_value(serde_json::json!({"id": "plain", "title": "Plain"})).unwrap(),
             false,
@@ -1212,7 +1212,7 @@ script = "app"
     fn a_held_link_opens_through_the_host_and_reaches_no_configured_action() {
         use dupin_js_runtime::row::RowAction;
 
-        let kinds = dupin_mac::kinds::native();
+        let kinds = crate::platform::kinds::native();
         kinds.configure(
             &dupin_core::Config::parse(
                 r#"

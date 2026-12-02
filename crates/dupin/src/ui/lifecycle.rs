@@ -1,9 +1,13 @@
+use crate::platform::{accessibility, quick_look::Previewer, window::DisplayNotice};
 use dupin_core::InputSource;
-use dupin_mac::{accessibility, quick_look::Previewer, window::DisplayNotice};
 use rune::Tx;
+#[cfg(target_os = "macos")]
 use rune::raw_window_handle::RawWindowHandle;
 
 use super::{PendingPaste, Ui, selection::SelectionRequest};
+
+#[cfg(target_os = "linux")]
+const FOCUS_SETTLE: f64 = 0.15;
 
 impl Ui {
     pub(super) fn on_screen(&self) -> bool {
@@ -42,6 +46,13 @@ impl Ui {
             self.selection_request = SelectionRequest::Superseded;
         }
         crate::trace::summoned();
+        #[cfg(target_os = "linux")]
+        if !self.shown && !rune::tooling::is_headless() {
+            self.focus_lost_until = None;
+            let deadline = tx.clock() + FOCUS_SETTLE;
+            self.focus_wanted_until = Some(deadline);
+            tx.wake_at(deadline);
+        }
         if !self.shown && !rune::tooling::is_headless() {
             self.front.capture();
             crate::extensions::access::refresh_os_access(&self.extensions.bridge, &self.prompts);
@@ -80,7 +91,7 @@ impl Ui {
     }
 
     fn force_input_source(&mut self) {
-        use dupin_mac::input_source::{Target, select};
+        use crate::platform::input_source::{Target, select};
         if self.restore_input.is_some() {
             return;
         }
@@ -135,8 +146,9 @@ impl Ui {
                 if !accessibility::is_trusted() && accessibility::request_once() {
                     return;
                 }
-                let settings = dupin_mac::workspace::Action::OpenUrl(accessibility::SETTINGS_URL.into());
-                if let Err(error) = dupin_mac::workspace::run(&settings) {
+                let settings =
+                    crate::platform::workspace::Action::OpenUrl(accessibility::SETTINGS_URL.into());
+                if let Err(error) = crate::platform::workspace::run(&settings) {
                     me.update(move |ui, tx| ui.show_notice(error, tx));
                 }
             });
@@ -210,9 +222,48 @@ impl Ui {
         self.panel_window = Some(window);
     }
 
+    #[cfg(target_os = "macos")]
     pub fn focus_changed(&mut self, focused: bool, tx: &mut Tx) {
         if !focused {
             self.dismiss_if_unfocused(tx);
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn focus_changed(&mut self, focused: bool, tx: &mut Tx) {
+        if !self.shown {
+            return;
+        }
+        if focused {
+            self.focus_wanted_until = None;
+            self.focus_lost_until = None;
+        } else if self.focus_wanted_until.is_none() {
+            let deadline = tx.clock() + FOCUS_SETTLE;
+            self.focus_lost_until = Some(deadline);
+            tx.wake_at(deadline);
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(super) fn poll_focus(&mut self, clock: f64, tx: &mut Tx) {
+        if !self.shown {
+            return;
+        }
+        if let Some(deadline) = self.focus_wanted_until {
+            if clock >= deadline {
+                self.focus_wanted_until = None;
+                self.me.focus();
+            } else {
+                tx.wake_at(deadline);
+            }
+        }
+        if let Some(deadline) = self.focus_lost_until {
+            if clock >= deadline {
+                self.focus_lost_until = None;
+                self.dismiss_if_unfocused(tx);
+            } else {
+                tx.wake_at(deadline);
+            }
         }
     }
 
@@ -228,13 +279,14 @@ impl Ui {
         }
     }
 
+    #[cfg(target_os = "macos")]
     fn panel_is_key(&self) -> bool {
         self.panel_window.as_ref().is_some_and(|window| {
             window
                 .with_raw_handle(|handle| match handle.as_raw() {
                     // SAFETY: Rune lends this live view only for this main-thread callback.
                     RawWindowHandle::AppKit(appkit) => unsafe {
-                        dupin_mac::window::is_key_window(appkit.ns_view)
+                        crate::platform::window::is_key_window(appkit.ns_view)
                     },
                     _ => false,
                 })
@@ -242,6 +294,12 @@ impl Ui {
         })
     }
 
+    #[cfg(target_os = "linux")]
+    fn panel_is_key(&self) -> bool {
+        false
+    }
+
+    #[cfg(target_os = "macos")]
     pub fn preview_panel_resigned(&mut self, tx: &mut Tx) {
         if !self.shown {
             return;

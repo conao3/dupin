@@ -204,7 +204,7 @@ impl Default for HttpConfig {
             user_agent: "Dupin (+https://dupin.app)".to_owned(),
             limits: Limits::default(),
             private_networks: PrivateNetworks::Block,
-            curl: PathBuf::from("/usr/bin/curl"),
+            curl: dupin_spawn::system_curl(),
         }
     }
 }

@@ -821,7 +821,10 @@ impl Prefs {
         self.access = Some(bridge);
     }
 
-    pub(super) fn extension_consumers(&self, permission: dupin_mac::privacy::Permission) -> Vec<String> {
+    pub(super) fn extension_consumers(
+        &self,
+        permission: crate::platform::privacy::Permission,
+    ) -> Vec<String> {
         let mut names: Vec<String> = self
             .consumers(permission)
             .into_iter()
@@ -839,7 +842,7 @@ impl Prefs {
         names
     }
 
-    pub(super) fn extension_use(&self, permission: dupin_mac::privacy::Permission) -> ExtensionUse {
+    pub(super) fn extension_use(&self, permission: crate::platform::privacy::Permission) -> ExtensionUse {
         let consumers = self.consumers(permission);
         if consumers
             .iter()
@@ -855,7 +858,7 @@ impl Prefs {
 
     fn consumers(
         &self,
-        permission: dupin_mac::privacy::Permission,
+        permission: crate::platform::privacy::Permission,
     ) -> Vec<dupin_extension_bridge::OsConsumer> {
         let Some(bridge) = &self.access else {
             return Vec::new();
@@ -863,7 +866,7 @@ impl Prefs {
         bridge
             .os_consumers()
             .into_iter()
-            .filter(|consumer| dupin_mac::privacy::Permission::of(consumer.permission) == permission)
+            .filter(|consumer| crate::platform::privacy::Permission::of(consumer.permission) == permission)
             .filter(|consumer| {
                 self.extensions
                     .0
@@ -904,8 +907,8 @@ impl Prefs {
             _ if !scope.needs_pick() => None,
             Scope::Files { name, kind, .. } => {
                 let kind = match kind {
-                    dupin_extension_bridge::FilesKind::File => dupin_mac::pick::Kind::File,
-                    dupin_extension_bridge::FilesKind::Directory => dupin_mac::pick::Kind::Folder,
+                    dupin_extension_bridge::FilesKind::File => crate::platform::pick::Kind::File,
+                    dupin_extension_bridge::FilesKind::Directory => crate::platform::pick::Kind::Folder,
                 };
                 match pick(kind, &format!("Choose what “{name}” may read")) {
                     Some(path) => Some(path),
@@ -913,7 +916,7 @@ impl Prefs {
                 }
             }
             Scope::Exec { name, .. } => match pick(
-                dupin_mac::pick::Kind::Program,
+                crate::platform::pick::Kind::Program,
                 &format!("Choose the program “{name}” runs"),
             ) {
                 Some(path) => Some(path),
@@ -972,10 +975,10 @@ impl Prefs {
         match permission {
             OsPermission::Calendars | OsPermission::Reminders | OsPermission::Contacts => {
                 self.prompts
-                    .request(dupin_mac::privacy::Permission::of(permission));
+                    .request(crate::platform::privacy::Permission::of(permission));
             }
             OsPermission::Pasteboard => {
-                std::thread::spawn(dupin_mac::clipboard::request_access);
+                std::thread::spawn(crate::platform::clipboard::request_access);
             }
             OsPermission::Accessibility => crate::extensions::access::request_accessibility(),
             OsPermission::Bluetooth => crate::extensions::access::request_bluetooth(),
@@ -1007,11 +1010,11 @@ fn os_access_to_request(bridge: &Bridge, id: &PackageId) -> Vec<OsPermission> {
     permissions
 }
 
-pub(super) fn pick(kind: dupin_mac::pick::Kind, message: &str) -> Option<std::path::PathBuf> {
+pub(super) fn pick(kind: crate::platform::pick::Kind, message: &str) -> Option<std::path::PathBuf> {
     if cfg!(test) || rune::tooling::is_headless() {
         return None;
     }
-    dupin_mac::pick::choose(kind, message)
+    crate::platform::pick::choose(kind, message)
 }
 
 pub(super) fn problem(s: &Prefs, k: &Kit) -> Option<El> {

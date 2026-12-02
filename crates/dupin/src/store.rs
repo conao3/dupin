@@ -1,14 +1,26 @@
 use std::path::PathBuf;
 
+#[cfg(target_os = "macos")]
 pub fn support_dir() -> Option<PathBuf> {
     std::env::var_os("HOME").map(|home| PathBuf::from(home).join("Library/Application Support/Dupin"))
 }
 
+#[cfg(target_os = "macos")]
 pub fn data_dir() -> Option<PathBuf> {
     std::env::var_os("XDG_DATA_HOME")
         .filter(|value| !value.is_empty())
         .map(|base| PathBuf::from(base).join("dupin"))
         .or_else(support_dir)
+}
+
+#[cfg(target_os = "linux")]
+pub fn support_dir() -> Option<PathBuf> {
+    crate::platform::dirs::state()
+}
+
+#[cfg(target_os = "linux")]
+pub fn data_dir() -> Option<PathBuf> {
+    crate::platform::dirs::data()
 }
 
 pub const LEGACY_HISTORY: &str = "history.json";

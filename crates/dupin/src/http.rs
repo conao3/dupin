@@ -2,7 +2,7 @@ use dupin_spawn::Command;
 use std::time::Duration;
 
 pub fn curl(max: Duration, options: &[&str]) -> Command {
-    let mut command = Command::new("/usr/bin/curl");
+    let mut command = Command::new(dupin_spawn::system_curl());
     command
         .args(options)
         .args(["--fail", "--silent", "--show-error"])

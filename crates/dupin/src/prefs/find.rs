@@ -314,7 +314,7 @@ pub(super) fn results(s: &Prefs) -> Vec<ResultRow> {
         );
     }
     for permission in permissions::used_permissions() {
-        use dupin_mac::privacy::Permission::*;
+        use crate::platform::privacy::Permission::*;
         let words = match permission {
             Accessibility => "permission screen control keyboard アクセシビリティ",
             Bluetooth => "bluetooth devices permission ブルートゥース",
@@ -708,7 +708,7 @@ mod tests {
                 state.page = page;
                 state.advanced = true;
                 state.permissions = permissions::used_permissions()
-                    .map(|_| dupin_mac::privacy::PermissionStatus::Unavailable)
+                    .map(|_| crate::platform::privacy::PermissionStatus::Unavailable)
                     .collect();
             });
             runtime.frame(0.0);

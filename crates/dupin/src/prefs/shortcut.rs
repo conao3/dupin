@@ -433,7 +433,8 @@ mod tests {
         };
         state.finish(Some(chord), Ok(()));
         assert!(!state.is_recording());
-        assert_eq!(state.keycaps(), ["⌃", "Q"]);
+        let ctrl_label = if cfg!(target_os = "macos") { "⌃" } else { "Ctrl" };
+        assert_eq!(state.keycaps(), [ctrl_label, "Q"]);
         assert!(matches!(
             key(&mut state, PhysicalKeyCode::KeyQ, ctrl, false),
             Step::Consumed
@@ -445,7 +446,7 @@ mod tests {
     }
 
     #[test]
-    fn modifiers_show_in_apple_order_and_escape_keeps_the_shortcut() {
+    fn modifiers_show_in_order_and_escape_keeps_the_shortcut() {
         let mut state = ShortcutState::new(Some("cmd+space".parse().unwrap()));
         state.begin();
         let all = Mods {
@@ -456,7 +457,12 @@ mod tests {
             ..Mods::default()
         };
         state.input(&PhysicalInput::Modifiers(all), false);
-        assert_eq!(state.keycaps(), ["⌃", "⌥", "⇧", "⌘"]);
+        let expected = if cfg!(target_os = "macos") {
+            ["⌃", "⌥", "⇧", "⌘"]
+        } else {
+            ["Ctrl", "Alt", "Shift", "Super"]
+        };
+        assert_eq!(state.keycaps(), expected);
         key(&mut state, PhysicalKeyCode::Escape, Mods::default(), true);
         assert!(!state.is_recording());
         assert_eq!(state.shortcut(), Some(&"cmd+space".parse().unwrap()));

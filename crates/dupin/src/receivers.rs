@@ -22,7 +22,7 @@ mod tests {
 
     #[test]
     fn receivers_follow_the_payload_types() {
-        let kinds = dupin_mac::kinds::native();
+        let kinds = crate::platform::kinds::native();
         let web: &[(Item, WebSearch)] = &[];
         let ids = |actions: Vec<ItemAction>| actions.into_iter().map(|action| action.id).collect::<Vec<_>>();
         assert!(for_payload(&kinds, &Payload::default(), web).is_empty());
@@ -35,14 +35,22 @@ mod tests {
         let mut item = Item::path("/tmp/file.txt".into(), "file.txt".into(), vec![]);
         assert_eq!(
             ids(for_payload(&kinds, &item.payload, web)),
-            ["share", "airdrop", "mail", "copy-path"]
+            if cfg!(target_os = "macos") {
+                &["share", "airdrop", "mail", "copy-path"][..]
+            } else {
+                &["copy-path"]
+            }
         );
         item.payload.text = Some("  Definition  ".into());
         item.payload.paths.push("/tmp/another file.txt".into());
         item.actions = for_payload(&kinds, &item.payload, web);
         assert_eq!(
             ids(item.actions.clone()),
-            ["copy-text", "share", "airdrop", "mail", "copy-path"]
+            if cfg!(target_os = "macos") {
+                &["copy-text", "share", "airdrop", "mail", "copy-path"][..]
+            } else {
+                &["copy-text", "copy-path"]
+            }
         );
         assert_eq!(
             item.action("copy-text"),
@@ -52,7 +60,7 @@ mod tests {
             item.action("copy-path"),
             Some(&Action::Copy("/tmp/file.txt\n/tmp/another file.txt".into()))
         );
-        for (id, _, target) in dupin_mac::sharing::targets() {
+        for (id, _, target) in crate::platform::sharing::targets() {
             assert_eq!(
                 item.action(id),
                 Some(&Action::Share {

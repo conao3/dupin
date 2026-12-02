@@ -3,16 +3,22 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock, RwLock};
 
-use dupin_extension_bridge::services::{self, Services, Subscription};
-use dupin_extension_bridge::{
-    Base, Bridge, Broker, Failure, Local, OsAccess, OsPermission, PackageStorage, Scope, Trigger,
-};
+use crate::platform::privacy::Prompts;
+#[cfg(any(test, target_os = "macos"))]
+use dupin_extension_bridge::Trigger;
+#[cfg(target_os = "macos")]
+use dupin_extension_bridge::services::Subscription;
+use dupin_extension_bridge::services::{self, Services};
+use dupin_extension_bridge::{Base, Bridge, Broker, Local, OsAccess, OsPermission, PackageStorage};
+#[cfg(target_os = "macos")]
+use dupin_extension_bridge::{Failure, Scope};
 use dupin_extension_http::{HttpConfig, HttpService, Limits};
+use dupin_host_services::exec;
+#[cfg(target_os = "macos")]
 use dupin_host_services::{
-    Authority, apps, audio, bluetooth, calendar, clipboard, contacts, context, dictionary, exec, reminders,
-    windows,
+    Authority, apps, audio, bluetooth, calendar, clipboard, contacts, context, dictionary, reminders, windows,
 };
-use dupin_mac::privacy::Prompts;
+#[cfg(target_os = "macos")]
 use serde_json::Value;
 
 use crate::scripts::catalog::Catalog;
@@ -38,9 +44,15 @@ pub fn shared_storage() -> Option<Arc<dupin_storage::Storage>> {
                 None if crate::recording::active() => {
                     dupin_storage::Storage::new(root, dupin_storage::MemoryKey::random())
                 }
-                None => dupin_storage::Storage::new(root, dupin_mac::keychain::KeychainKey),
+                #[cfg(target_os = "macos")]
+                None => dupin_storage::Storage::new(root, crate::platform::keychain::KeychainKey),
+                #[cfg(target_os = "linux")]
+                None => {
+                    let key = dupin_storage::FileKey::new(root.join("storage.key"));
+                    dupin_storage::Storage::new(root, key)
+                }
             };
-            let storage = match dupin_mac::machine::platform_uuid() {
+            let storage = match crate::platform::machine::platform_uuid() {
                 Some(uuid) => storage.with_hardware_id(uuid.as_bytes()),
                 None => storage,
             };
@@ -59,9 +71,12 @@ pub const DEBUG_KEY_FILE_ENV: &str = "DUPIN_DEBUG_STORAGE_KEY_FILE";
 pub struct Platform {
     pub scripts: Arc<RwLock<Catalog>>,
     pub runner: Runner,
+    #[cfg(target_os = "macos")]
     pub prompts: Prompts,
+    #[cfg(target_os = "macos")]
     pub clipboard: Arc<RwLock<dupin_core::config::Clipboard>>,
-    pub front: Arc<dupin_mac::window_management::Front>,
+    #[cfg(target_os = "macos")]
+    pub front: Arc<crate::platform::window_management::Front>,
     pub calculator: crate::calculator::Calculator,
 }
 
@@ -79,9 +94,11 @@ pub fn open(platform: Platform) -> Bridge {
             return Bridge::new(Broker::new(base, Local::default()), None, fixture.services());
         }
         let services = Services {
+            #[cfg(target_os = "macos")]
             calendar: Box::new(Calendars(calendar::Calendar::new(
-                dupin_mac::EventStore::fixtures(),
+                crate::platform::EventStore::fixtures(),
             ))),
+            #[cfg(target_os = "macos")]
             dictionary: fixed_dictionary(),
             calculator: Box::new(platform.calculator),
             storage: match crate::clipboard::headless_storage() {
@@ -126,6 +143,12 @@ pub fn open(platform: Platform) -> Bridge {
                 "extension storage needs XDG_DATA_HOME or HOME",
             )),
         },
+        calculator: Box::new(platform.calculator),
+        snippets: Box::new(crate::snippets::library()),
+        ..Services::none()
+    };
+    #[cfg(target_os = "macos")]
+    let services = Services {
         clipboard: match crate::recording::active() {
             true => Box::new(services::Unavailable("a recording has no clipboard to watch")),
             false => Box::new(Pasteboard {
@@ -134,50 +157,49 @@ pub fn open(platform: Platform) -> Bridge {
             }),
         },
         dictionary: Box::new(Dictionaries(dictionary::Dictionary::new(
-            dupin_mac::SystemDictionary::default(),
+            crate::platform::SystemDictionary::default(),
         ))),
-        calculator: Box::new(platform.calculator),
-        snippets: Box::new(crate::snippets::library()),
         calendar: Box::new(Calendars(calendar::Calendar::new(
             match crate::recording::active() {
-                true => dupin_mac::EventStore::fixtures(),
-                false => dupin_mac::EventStore::new(platform.prompts.clone()),
+                true => crate::platform::EventStore::fixtures(),
+                false => crate::platform::EventStore::new(platform.prompts.clone()),
             },
         ))),
         reminders: match crate::recording::active() {
             true => Box::new(services::Unavailable("a recording reads no reminders")),
-            false => Box::new(Reminders(reminders::Service::new(dupin_mac::ReminderStore::new(
-                platform.prompts.clone(),
-            )))),
+            false => Box::new(Reminders(reminders::Service::new(
+                crate::platform::ReminderStore::new(platform.prompts.clone()),
+            ))),
         },
         windows: Box::new(Windows(windows::Service::new(
-            dupin_mac::window_management::Windows(platform.front.clone()),
+            crate::platform::window_management::Windows(platform.front.clone()),
         ))),
         context: Box::new(Context(context::Service::new(
-            dupin_mac::window_management::Context(platform.front),
+            crate::platform::window_management::Context(platform.front),
         ))),
         apps: match crate::recording::active() {
             true => Box::new(services::Unavailable("a recording lists no running apps")),
             false => Box::new(RunningApps(apps::Service::new(
-                dupin_mac::running_apps::RunningApps,
+                crate::platform::running_apps::RunningApps,
             ))),
         },
         audio: match crate::recording::active() {
             true => Box::new(services::Unavailable("a recording lists no sound devices")),
-            false => Box::new(audio::Service::new(dupin_mac::audio::SoundDevices)),
+            false => Box::new(audio::Service::new(crate::platform::audio::SoundDevices)),
         },
         contacts: match crate::recording::active() {
             true => Box::new(services::Unavailable("a recording reads no contacts")),
-            false => Box::new(Contacts(contacts::Service::new(dupin_mac::ContactStore::new(
-                platform.prompts,
-            )))),
+            false => Box::new(Contacts(contacts::Service::new(
+                crate::platform::ContactStore::new(platform.prompts),
+            ))),
         },
         bluetooth: match crate::recording::active() {
             true => Box::new(services::Unavailable("a recording lists no Bluetooth devices")),
             false => Box::new(PairedDevices(bluetooth::Service::new(
-                dupin_mac::bluetooth::PairedDevices,
+                crate::platform::bluetooth::PairedDevices,
             ))),
         },
+        ..services
     };
     let bridge = match base_path() {
         Some(base) => Bridge::open(&base, Box::new(super::grants::Shared), services),
@@ -230,7 +252,7 @@ fn recording_access(permission: OsPermission, recording: bool) -> Option<OsAcces
 
 pub fn os_access(permission: OsPermission, prompts: &Prompts) -> OsAccess {
     prompts
-        .status(dupin_mac::privacy::Permission::of(permission))
+        .status(crate::platform::privacy::Permission::of(permission))
         .os_access()
 }
 
@@ -238,43 +260,56 @@ pub fn request_accessibility() {
     if cfg!(test) || rune::tooling::is_headless() {
         return;
     }
-    if dupin_mac::privacy::Permission::Accessibility.status() == dupin_mac::privacy::Access::NotDetermined {
-        dupin_mac::accessibility::request_once();
+    if crate::platform::privacy::Permission::Accessibility.status()
+        == crate::platform::privacy::Access::NotDetermined
+    {
+        crate::platform::accessibility::request_once();
     }
 }
 
+#[cfg(target_os = "macos")]
 pub fn request_bluetooth() {
     if cfg!(test) || rune::tooling::is_headless() {
         return;
     }
-    dupin_mac::bluetooth::request_access();
+    crate::platform::bluetooth::request_access();
 }
 
+#[cfg(target_os = "linux")]
+pub fn request_bluetooth() {}
+
+#[cfg(target_os = "macos")]
 fn encoded(value: impl serde::Serialize) -> Result<Value, Failure> {
     serde_json::to_value(value).map_err(|error| Failure::new("failed", error.to_string()))
 }
 
+#[cfg(target_os = "macos")]
 struct Pasteboard {
     settings: Arc<RwLock<dupin_core::config::Clipboard>>,
-    service: OnceLock<clipboard::Clipboard<dupin_mac::clipboard::GeneralPasteboard>>,
+    service: OnceLock<clipboard::Clipboard<crate::platform::clipboard::GeneralPasteboard>>,
 }
 
+#[cfg(target_os = "macos")]
 impl Pasteboard {
-    fn service(&self) -> &clipboard::Clipboard<dupin_mac::clipboard::GeneralPasteboard> {
+    fn service(&self) -> &clipboard::Clipboard<crate::platform::clipboard::GeneralPasteboard> {
         self.service.get_or_init(|| {
             let settings = self.settings.clone();
-            clipboard::Clipboard::new(dupin_mac::clipboard::GeneralPasteboard::default(), move || {
-                let settings = settings.read().unwrap_or_else(|poisoned| poisoned.into_inner());
-                clipboard::Policy {
-                    ignored_apps: settings.ignored_apps(),
-                    max_text_bytes: settings.max_entry_bytes(),
-                    max_image_bytes: settings.max_image_bytes(),
-                }
-            })
+            clipboard::Clipboard::new(
+                crate::platform::clipboard::GeneralPasteboard::default(),
+                move || {
+                    let settings = settings.read().unwrap_or_else(|poisoned| poisoned.into_inner());
+                    clipboard::Policy {
+                        ignored_apps: settings.ignored_apps(),
+                        max_text_bytes: settings.max_entry_bytes(),
+                        max_image_bytes: settings.max_image_bytes(),
+                    }
+                },
+            )
         })
     }
 }
 
+#[cfg(target_os = "macos")]
 impl services::Clipboard for Pasteboard {
     fn read(&self) -> Result<Option<Value>, Failure> {
         let clip = self.service().read(Trigger::Activation).map_err(Failure::from)?;
@@ -317,14 +352,17 @@ impl services::Clipboard for Pasteboard {
     }
 }
 
-struct Dictionaries(dictionary::Dictionary<dupin_mac::SystemDictionary>);
+#[cfg(target_os = "macos")]
+struct Dictionaries(dictionary::Dictionary<crate::platform::SystemDictionary>);
 
+#[cfg(target_os = "macos")]
 fn fixed_dictionary() -> Box<dyn services::Dictionary> {
     Box::new(Dictionaries(dictionary::Dictionary::new(
-        dupin_mac::SystemDictionary::fixtures(),
+        crate::platform::SystemDictionary::fixtures(),
     )))
 }
 
+#[cfg(target_os = "macos")]
 impl services::Dictionary for Dictionaries {
     fn lookup(&self, word: &str) -> Result<Value, Failure> {
         let lookup = dictionary::Lookup::new(word, None).map_err(Failure::from)?;
@@ -332,8 +370,10 @@ impl services::Dictionary for Dictionaries {
     }
 }
 
-struct Calendars(calendar::Calendar<dupin_mac::EventStore>);
+#[cfg(target_os = "macos")]
+struct Calendars(calendar::Calendar<crate::platform::EventStore>);
 
+#[cfg(target_os = "macos")]
 impl services::Calendar for Calendars {
     fn window(&self, from: i64, to: i64) -> Result<(u32, u32), Failure> {
         let query = calendar::Query::new(from, to, None, None, None).map_err(Failure::from)?;
@@ -352,8 +392,10 @@ impl services::Calendar for Calendars {
     }
 }
 
-struct Reminders(reminders::Service<dupin_mac::ReminderStore>);
+#[cfg(target_os = "macos")]
+struct Reminders(reminders::Service<crate::platform::ReminderStore>);
 
+#[cfg(target_os = "macos")]
 impl services::Reminders for Reminders {
     fn list(
         &self,
@@ -371,8 +413,10 @@ impl services::Reminders for Reminders {
     }
 }
 
-struct Windows(windows::Service<dupin_mac::window_management::Windows>);
+#[cfg(target_os = "macos")]
+struct Windows(windows::Service<crate::platform::window_management::Windows>);
 
+#[cfg(target_os = "macos")]
 impl services::Windows for Windows {
     fn displays(&self) -> Result<Value, Failure> {
         encoded(self.0.displays().map_err(Failure::from)?)
@@ -387,8 +431,10 @@ impl services::Windows for Windows {
     }
 }
 
-struct RunningApps(apps::Service<dupin_mac::running_apps::RunningApps>);
+#[cfg(target_os = "macos")]
+struct RunningApps(apps::Service<crate::platform::running_apps::RunningApps>);
 
+#[cfg(target_os = "macos")]
 impl services::Apps for RunningApps {
     fn running(&self) -> Result<Value, Failure> {
         encoded(self.0.running())
@@ -403,8 +449,10 @@ impl services::Apps for RunningApps {
     }
 }
 
-struct Contacts(contacts::Service<dupin_mac::ContactStore>);
+#[cfg(target_os = "macos")]
+struct Contacts(contacts::Service<crate::platform::ContactStore>);
 
+#[cfg(target_os = "macos")]
 impl services::Contacts for Contacts {
     fn list(
         &self,
@@ -420,8 +468,10 @@ impl services::Contacts for Contacts {
     }
 }
 
-struct PairedDevices(bluetooth::Service<dupin_mac::bluetooth::PairedDevices>);
+#[cfg(target_os = "macos")]
+struct PairedDevices(bluetooth::Service<crate::platform::bluetooth::PairedDevices>);
 
+#[cfg(target_os = "macos")]
 impl services::Bluetooth for PairedDevices {
     fn devices(&self) -> Result<Value, Failure> {
         encoded(self.0.devices()?)
@@ -437,8 +487,10 @@ impl services::Bluetooth for PairedDevices {
     }
 }
 
-struct Context(context::Service<dupin_mac::window_management::Context>);
+#[cfg(target_os = "macos")]
+struct Context(context::Service<crate::platform::window_management::Context>);
 
+#[cfg(target_os = "macos")]
 impl services::Context for Context {
     fn frontmost(&self) -> Result<Value, Failure> {
         encoded(self.0.frontmost())

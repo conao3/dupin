@@ -759,7 +759,7 @@ fn request_headers_and_the_url_stay_out_of_curl_s_arguments() {
     let curl = directory.join("curl");
     std::fs::write(
         &curl,
-        "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$0.args\"\n/bin/cat /dev/fd/3 > \"$0.config\"\nexit 7\n",
+        "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$0.args\"\nwhile IFS= read -r line; do printf '%s\\n' \"$line\"; done <&3 > \"$0.config\"\nexit 7\n",
     )
     .unwrap();
     std::fs::set_permissions(&curl, std::fs::Permissions::from_mode(0o755)).unwrap();

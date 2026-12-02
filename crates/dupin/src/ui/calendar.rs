@@ -1,4 +1,4 @@
-use dupin_mac::privacy::Permission;
+use crate::platform::privacy::Permission;
 use rune::Tx;
 
 use super::Ui;

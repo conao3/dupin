@@ -1025,6 +1025,14 @@ mod tests {
         }
     }
 
+    fn test_program(name: &str) -> PathBuf {
+        let path = std::env::var_os("PATH").unwrap();
+        std::env::split_paths(&path)
+            .map(|directory| directory.join(name))
+            .find(|path| path.is_file())
+            .expect("test program on PATH")
+    }
+
     fn launch(program: PathBuf, args: &[&str]) -> exec::Launch {
         exec::Launch {
             program,
@@ -1074,7 +1082,8 @@ mod tests {
         assert!(!fixture.0.join("pwned").exists());
         assert!(runner.snapshots().is_empty());
 
-        let completion = spawn(&runner, &launch(PathBuf::from("/usr/bin/env"), &[])).unwrap();
+        let env_program = test_program("env");
+        let completion = spawn(&runner, &launch(env_program, &[])).unwrap();
         let environment = String::from_utf8(completion.output.stdout).unwrap();
         assert!(
             environment
@@ -1092,7 +1101,10 @@ mod tests {
 
     #[test]
     fn extension_timeouts_kill_the_whole_process_group() {
-        let fixture = Fixture::new("sleep 60 &\nprintf '%s\\n' $! > child\nwait\n");
+        let fixture = Fixture::new(&format!(
+            "'{}' 60 &\nprintf '%s\\n' $! > child\nwait\n",
+            test_program("sleep").display()
+        ));
         let passed = Arc::new(AtomicBool::new(false));
         let start = Instant::now();
         let mut run = launch(fixture.0.join("run"), &[]);
@@ -1125,7 +1137,10 @@ mod tests {
 
     #[test]
     fn extension_command_children_end_with_it() {
-        let fixture = Fixture::new("sleep 60 &\nprintf '%s\\n' $! > child\nprintf 'done\\n'\n");
+        let fixture = Fixture::new(&format!(
+            "'{}' 60 &\nprintf '%s\\n' $! > child\nprintf 'done\\n'\n",
+            test_program("sleep").display()
+        ));
         let runner = Runner::new(fixture.0.clone(), Arc::new(|_, _| {}));
         let started = Instant::now();
         let completion = spawn(&runner, &launch(fixture.0.join("run"), &[])).unwrap();

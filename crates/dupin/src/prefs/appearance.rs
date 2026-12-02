@@ -51,7 +51,7 @@ impl Host for Prefs {
     }
 
     fn font_families(&self) -> Vec<String> {
-        dupin_mac::font::installed_families()
+        crate::platform::font::installed_families()
     }
 
     fn backdrop_title(&self) -> String {
@@ -156,7 +156,7 @@ fn open_shaders_folder() {
             crate::log::warn(&format!("couldn't create {}: {e}", dir.display()));
             return;
         }
-        _ = dupin_mac::workspace::open(&dir);
+        _ = crate::platform::workspace::open(&dir);
     });
 }
 

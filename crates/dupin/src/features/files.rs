@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
+use crate::platform::{FolderProvider, SpotlightProvider, Target};
 use dupin_core::{CommandError, CommandId, CommandSpec, Config, QueryEligibility};
-use dupin_mac::{FolderProvider, SpotlightProvider, Target};
 
 use super::{Feature, Source};
 use crate::commands::{Configure, ConfiguredCommands, Providers, id, presentation};
@@ -84,7 +84,7 @@ fn configure(config: &Config, commands: &mut Configure) -> Result<(), CommandErr
         registry.register(command)?;
     }
     registry.set_destination_search(files_id)?;
-    registry.set_browser(id(BROWSE), dupin_mac::browsable)?;
+    registry.set_browser(id(BROWSE), crate::platform::browsable)?;
     registry.add_keyword(&contents_id, "in")
 }
 

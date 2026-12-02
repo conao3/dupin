@@ -26,7 +26,7 @@ pub(crate) const HEADLESS_RUNNING: &str = "DUPIN_HEADLESS_RUNNING";
 
 pub(crate) fn running() -> std::collections::HashSet<PathBuf> {
     if !rune::tooling::is_headless() && !crate::recording::active() {
-        return dupin_mac::running_apps::paths();
+        return crate::platform::running_apps::paths();
     }
     std::env::var_os(HEADLESS_RUNNING)
         .map(|list| {

@@ -7,13 +7,17 @@ use rune::{App, AppSpec, WindowOptions, WindowSpec};
 use crate::{backdrop, control, hotkey, latency, log, prefs, scripts, settings, trace, ui, update, view};
 
 pub(crate) const HEADER_HEIGHT: f32 = view::HEADER_H;
+#[cfg(target_os = "macos")]
 const FAMILIES: (&str, &str) = ("System Font", "ui-monospace");
+#[cfg(target_os = "linux")]
+const FAMILIES: (&str, &str) = ("sans-serif", "monospace");
 
 pub(crate) fn run() {
     let headless = rune::tooling::is_headless();
     if !headless {
         std::thread::spawn(|| {
-            if let Err(error) = dupin_mac::file_ops::FileTransfers::default().recover_abandoned_copies() {
+            if let Err(error) = crate::platform::file_ops::FileTransfers::default().recover_abandoned_copies()
+            {
                 log::warn(&format!("couldn't clean up abandoned copies: {error}"));
             }
         });
@@ -21,13 +25,17 @@ pub(crate) fn run() {
     }
     let paths = settings::Paths::discover();
     let (config, locked_keys, config_problem) = settings::load(&paths);
-    let fonts: &'static [&'static [u8]] = match dupin_mac::font::system_ui_font() {
+    #[cfg(target_os = "macos")]
+    let fonts: &'static [&'static [u8]] = match crate::platform::font::system_ui_font() {
         Some(font) => Box::leak(Box::new([font])),
         None => {
             log::warn("couldn't map the system font; text falls back through CoreText");
             &[]
         }
     };
+
+    #[cfg(target_os = "linux")]
+    let fonts: &'static [&'static [u8]] = &[];
 
     let spec = AppSpec {
         setup: Some(ui::Ui::setup),
@@ -89,7 +97,7 @@ pub(crate) fn run() {
         let prefs = prefs_handle.clone();
         move || prefs.update(|_, _| {})
     });
-    let prompts = dupin_mac::privacy::Prompts::new({
+    let prompts = crate::platform::privacy::Prompts::new({
         let panel = handle.clone();
         let prefs = prefs_handle.clone();
         move |permission| {
@@ -132,7 +140,7 @@ pub(crate) fn run() {
     });
     let updater = update::Updater::start(config.auto_update, handle.clone(), prefs_handle.clone());
     let current_config = Rc::new(RefCell::new(config.clone()));
-    let welcome = prefs::welcome::first_run();
+    let welcome = cfg!(target_os = "macos") && prefs::welcome::first_run();
     if !headless {
         let telemetry = crate::telemetry::start(config.telemetry);
         if welcome {
@@ -169,8 +177,20 @@ pub(crate) fn run() {
 
     let settings_window = prefs_handle.clone();
     let radius = config.theme.corner_radius as f32;
+    #[cfg(target_os = "macos")]
     let mut registered = false;
     let quick_look = Rc::new(RefCell::new(None));
+    #[cfg(target_os = "linux")]
+    handle.update({
+        let binding = binding.clone();
+        let config = config.clone();
+        let settings = settings.clone();
+        move |_, _| {
+            binding.register_at_launch(&config, true);
+            settings_window.update(|s, _| s.reflect_launch_hotkey());
+            settings.activate();
+        }
+    });
     let app = app
         .init({
             let handle = handle.clone();
@@ -205,11 +225,14 @@ pub(crate) fn run() {
         .on_ready(move |window| {
             let panel = window.clone();
             handle.update(move |ui, _| ui.set_panel_window(panel));
-            install_quick_look(window, &handle, &quick_look);
-            if !std::mem::replace(&mut registered, true) {
-                binding.register_at_launch(&config, !welcome);
-                settings_window.update(|s, _| s.reflect_launch_hotkey());
-                settings.activate();
+            #[cfg(target_os = "macos")]
+            {
+                install_quick_look(window, &handle, &quick_look);
+                if !std::mem::replace(&mut registered, true) {
+                    binding.register_at_launch(&config, !welcome);
+                    settings_window.update(|s, _| s.reflect_launch_hotkey());
+                    settings.activate();
+                }
             }
         })
         .on_frame_encoded(|frame| {
@@ -263,6 +286,7 @@ pub(crate) fn run() {
     });
 }
 
+#[cfg(target_os = "macos")]
 fn remember_frame(window: &rune::WindowHandle, name: &str) {
     if rune::tooling::is_headless() {
         return;
@@ -271,7 +295,9 @@ fn remember_frame(window: &rune::WindowHandle, name: &str) {
     let saved = window.with_raw_handle(|handle| match handle.as_raw() {
         // SAFETY: Rune lends this NSView only for the duration of `with_raw_handle`, on the
         // main thread, and AppKit copies the name.
-        RawWindowHandle::AppKit(appkit) => unsafe { dupin_mac::window::autosave_frame(appkit.ns_view, name) },
+        RawWindowHandle::AppKit(appkit) => unsafe {
+            crate::platform::window::autosave_frame(appkit.ns_view, name)
+        },
         _ => false,
     });
     if !matches!(saved, Ok(true)) {
@@ -279,10 +305,14 @@ fn remember_frame(window: &rune::WindowHandle, name: &str) {
     }
 }
 
+#[cfg(target_os = "linux")]
+fn remember_frame(_window: &rune::WindowHandle, _name: &str) {}
+
+#[cfg(target_os = "macos")]
 fn install_quick_look(
     window: &rune::WindowHandle,
     app: &rune::AppHandle<ui::Ui>,
-    slot: &Rc<RefCell<Option<dupin_mac::quick_look::Previewer>>>,
+    slot: &Rc<RefCell<Option<crate::platform::quick_look::Previewer>>>,
 ) {
     if rune::tooling::headless_run().is_some() {
         return;
@@ -294,7 +324,7 @@ fn install_quick_look(
             // SAFETY: Rune lends this NSView only for the duration of `with_raw_handle`; attach
             // retains it before adding the responder proxy.
             unsafe {
-                dupin_mac::quick_look::Previewer::attach(appkit.ns_view, move || {
+                crate::platform::quick_look::Previewer::attach(appkit.ns_view, move || {
                     app.update(|state, tx| state.preview_panel_resigned(tx));
                 })
             }

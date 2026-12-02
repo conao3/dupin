@@ -17,8 +17,8 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::platform::privacy::{PermissionStatus, Prompts};
 use dupin_core::Config;
-use dupin_mac::privacy::{PermissionStatus, Prompts};
 use dupin_settings::{GUTTER, controls, page_content, page_panel};
 use rune::{AppHandle, Cx, El, Icon, ScrollSpec, Shortcut, ShortcutError, Tx, col, el, icon, row, text};
 use rune_kit::Kit;
@@ -685,7 +685,7 @@ fn sidebar(s: &Prefs, k: &Kit, matches: &[find::ResultRow]) -> El {
         )
         .children(crate::notices::path().map(|path| {
             footer_link(k, "open-acknowledgements", "Acknowledgements").on_press(move |_: &mut Prefs| {
-                std::thread::spawn(move || dupin_mac::workspace::open(path));
+                std::thread::spawn(move || crate::platform::workspace::open(path));
             })
         }))
         .children(s.updater.available().then(|| updates::footer(s, k)))
@@ -695,7 +695,7 @@ fn open_config_file() {
     if let Some(path) = crate::settings::path()
         && path.exists()
     {
-        std::thread::spawn(move || dupin_mac::workspace::open(&path));
+        std::thread::spawn(move || crate::platform::workspace::open(&path));
     }
 }
 
@@ -708,7 +708,7 @@ fn open_config_folder() {
             crate::log::warn(&format!("couldn't create {}: {e}", dir.display()));
             return;
         }
-        _ = dupin_mac::workspace::open(&dir);
+        _ = crate::platform::workspace::open(&dir);
     });
 }
 
@@ -785,14 +785,23 @@ mod tests {
         );
         assert_eq!(
             prefs.list_key_problems[ListKey::Up as usize].as_deref(),
-            Some("⌃K already shows a result's actions.")
+            Some(if cfg!(target_os = "macos") {
+                "⌃K already shows a result's actions."
+            } else {
+                "CtrlK is left to the panel's and the field's Ctrl commands."
+            })
         );
         assert!(current.borrow().up_key.is_empty());
 
-        let chord: Shortcut = "ctrl+p".parse().unwrap();
+        let key = if cfg!(target_os = "macos") {
+            "ctrl+p"
+        } else {
+            "alt+p"
+        };
+        let chord: Shortcut = key.parse().unwrap();
         assert_eq!(prefs.change_list_key(ListKey::Up, Some(&chord)), Ok(()));
         assert_eq!(prefs.list_key_problems[ListKey::Up as usize], None);
-        assert_eq!(current.borrow().up_key, "ctrl+p");
+        assert_eq!(current.borrow().up_key, key);
 
         assert_eq!(
             prefs.change_list_key(ListKey::Down, Some(&chord)),
@@ -800,7 +809,7 @@ mod tests {
         );
         assert_eq!(
             prefs.list_key_problems[ListKey::Down as usize].as_deref(),
-            Some("⌃P is assigned to the Up key.")
+            Some(format!("{} is assigned to the Up key.", chord.keycaps().join("")).as_str())
         );
         assert_eq!(
             prefs.change_hotkey(LauncherShortcut::Selection, Some(&chord)),
@@ -962,18 +971,18 @@ mod tests {
                 )]
             );
             for (taken, problem) in [
-                ("cmd+space", "⌘Space is assigned to the panel shortcut."),
-                (
-                    "ctrl+alt+c",
-                    "⌃⌥C is assigned to the binding for com.apple.calculator.",
-                ),
+                ("cmd+space", "the panel shortcut"),
+                ("ctrl+alt+c", "the binding for com.apple.calculator"),
             ] {
                 let taken: Shortcut = taken.parse().unwrap();
                 assert_eq!(
                     s.change_command_shortcut("dictionary", Some(&taken)),
                     Err(ShortcutError::Conflict)
                 );
-                assert_eq!(s.keywords.shortcut_problems["dictionary"], problem);
+                assert_eq!(
+                    s.keywords.shortcut_problems["dictionary"],
+                    format!("{} is assigned to {problem}.", taken.keycaps().join(""))
+                );
             }
             let other: Shortcut = "ctrl+alt+cmd+e".parse().unwrap();
             assert_eq!(s.change_command_shortcut("dictionary", Some(&other)), Ok(()));
@@ -1074,7 +1083,7 @@ mod tests {
             );
             assert_eq!(
                 s.keywords.shortcut_problems["system/lock-screen"],
-                "⌥⌘S is assigned to the binding for system/sleep."
+                format!("{} is assigned to the binding for system/sleep.", taken.keycaps().join(""))
             );
             for (address, chord) in [
                 ("system/lock-screen", "ctrl+alt+cmd+l"),

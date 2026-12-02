@@ -197,11 +197,7 @@ script = "missing.sh"
             overlay: None,
         });
         assert_eq!(config, Config::parse("file_limit = 37").unwrap());
-        assert!(
-            problem
-                .unwrap()
-                .starts_with("config.toml is invalid: `up_key`: ⌃K already shows a result's actions")
-        );
+        assert!(problem.unwrap().starts_with("config.toml is invalid: `up_key`:"));
         assert!(check(source).unwrap_err().contains("`up_key`"));
         std::fs::remove_dir_all(dir).unwrap();
     }

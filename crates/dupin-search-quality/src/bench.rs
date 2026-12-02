@@ -9,7 +9,7 @@ use dupin_mac::AppsProvider;
 use dupin_mac::kinds::Rows;
 use dupin_mac::system_commands::SystemProvider;
 
-use crate::fixture::{Case, Corpus, NOW};
+use super::fixture::{Case, Corpus, NOW};
 
 const APPS: (&str, usize) = ("apps.search", 50);
 const SYSTEM: &str = "system.commands";

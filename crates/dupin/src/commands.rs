@@ -1,12 +1,12 @@
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 
+use crate::platform::privacy::Prompts;
+use crate::platform::{AppsProvider, system_commands};
 use dupin_core::kind::Kinds;
 use dupin_core::{
     CommandError, CommandId, CommandRegistry, Config, History, Provider, QueryPresentation, Session,
 };
-use dupin_mac::privacy::Prompts;
-use dupin_mac::{AppsProvider, system_commands};
 
 use crate::features::{MANIFEST, apps::APPS, files::FILES};
 
@@ -81,7 +81,7 @@ impl Configure {
 }
 
 pub fn configured(config: &Config) -> Result<ConfiguredCommands, CommandError> {
-    configured_with(config, dupin_mac::workspace::application_path)
+    configured_with(config, crate::platform::workspace::application_path)
 }
 
 pub(crate) fn configured_with(
@@ -157,7 +157,7 @@ impl Providers<'_> {
         self.add(crate::features::source_command(name), provider);
     }
 
-    pub fn rows(&self, name: &str) -> dupin_mac::kinds::Rows {
+    pub fn rows(&self, name: &str) -> crate::platform::kinds::Rows {
         self.composition.rows(name)
     }
 
@@ -226,7 +226,6 @@ mod tests {
         files::{CONTENTS, MAX_FILE_CANDIDATES, query_problem, query_qualifier_ranges},
         recent::RECENT,
         snippets::SNIPPETS,
-        system::SYSTEM,
         web::WEB_KEYWORDS,
     };
 
@@ -336,7 +335,7 @@ mod tests {
         };
         let ConfiguredCommands { registry, .. } = configured(&config).unwrap();
         let ids = registry.ids();
-        let composition = crate::composition::Composition::native(dupin_mac::kinds::native());
+        let composition = crate::composition::Composition::native(crate::platform::kinds::native());
         let mut sources = Vec::new();
         for source in MANIFEST.iter().flat_map(|feature| feature.sources) {
             assert!(
@@ -363,6 +362,7 @@ mod tests {
         );
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn normal_search_dispatches_each_command_through_its_expected_activation() {
         use dupin_core::{Action, Delivery, Effect, History, Intent, Request, Session, SystemCommand};
@@ -383,7 +383,7 @@ mod tests {
             (SystemCommand::ToggleDarkMode, "Toggle Dark Mode", false),
         ] {
             let configured = crate::commands::configured(&config).unwrap();
-            let origin = CommandId::new(SYSTEM).unwrap();
+            let origin = CommandId::new(crate::features::system::SYSTEM).unwrap();
             let mut session = Session::new(History::default(), configured.registry).unwrap();
             let generation = session
                 .set_query(title)

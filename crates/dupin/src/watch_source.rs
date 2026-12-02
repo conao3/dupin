@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use dupin_mac::PathWatcher;
+use crate::platform::PathWatcher;
 
 pub(crate) type Changed = Box<dyn Fn(bool) + Send + Sync>;
 
@@ -72,7 +72,7 @@ pub(crate) mod manual {
     use std::path::{Path, PathBuf};
     use std::sync::{Arc, Mutex, Weak};
 
-    use dupin_mac::watcher::canonical_root;
+    use crate::platform::watcher::canonical_root;
 
     use super::{Changed, Files, Roots, Source};
 

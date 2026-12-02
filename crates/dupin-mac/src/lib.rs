@@ -1,3 +1,5 @@
+#![cfg(target_os = "macos")]
+
 pub mod accessibility;
 mod accessibility_window;
 pub mod apps;

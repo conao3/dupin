@@ -1,5 +1,4 @@
 use dupin_core::{DisplaySelection, Position};
-use objc2_foundation::NSRect;
 use rune::{Align, DisplayTarget, OverlayPlacement, ResizeAnchor, ScreenEdge, Tx};
 
 use super::Ui;
@@ -11,34 +10,29 @@ impl Ui {
         self.display_notice = None;
         let edge = panel_edge(self.position);
         tx.set_resize_anchor(resize_anchor(edge));
-        let geometry = (!rune::tooling::is_headless())
-            .then(|| dupin_mac::window::display_geometry(self.display))
+        let display = (!rune::tooling::is_headless())
+            .then(|| selected_display(self.display))
             .flatten();
-        let screen = match &geometry {
-            Some(geometry) => Some(PanelScreen::new(geometry)),
-            None if rune::tooling::is_headless() => PanelScreen::simulated(),
-            None => None,
-        };
+        let screen = display.as_ref().map(|display| display.screen).or_else(|| {
+            rune::tooling::is_headless()
+                .then(PanelScreen::simulated)
+                .flatten()
+        });
         if screen != self.screen {
             self.screen = screen;
             self.prefs
                 .update(move |prefs, _| prefs.reflect_panel_screen(screen));
         }
         self.fit_list();
-        let (display, align, inset, margin) = if let Some(screen) = geometry {
-            self.display_notice = screen.notice;
+        let (display, align, inset, margin) = if let Some(display) = display {
+            self.display_notice = display.notice;
             let place = panel_offsets(
-                screen.frame,
-                screen.visible_frame,
+                display.screen.frame,
+                display.screen.visible,
                 self.theme.panel_width,
                 self.position,
             );
-            (
-                DisplayTarget::Native(rune::NativeDisplayId::MacOS(screen.native_id)),
-                Align::Start,
-                place.inset,
-                place.margin,
-            )
+            (display.target, Align::Start, place.inset, place.margin)
         } else {
             let display = match self.display {
                 DisplaySelection::Mouse => DisplayTarget::UnderPointer,
@@ -65,25 +59,93 @@ impl Ui {
     }
 }
 
+struct SelectedDisplay {
+    target: DisplayTarget,
+    screen: PanelScreen,
+    notice: Option<crate::platform::window::DisplayNotice>,
+}
+
+#[cfg(target_os = "macos")]
+fn selected_display(selection: DisplaySelection) -> Option<SelectedDisplay> {
+    let geometry = crate::platform::window::display_geometry(selection)?;
+    let frame = geometry.frame;
+    let visible = geometry.visible_frame;
+    let screen = PanelScreen {
+        frame: ScreenRect::new(
+            frame.origin.x,
+            frame.origin.y,
+            frame.size.width,
+            frame.size.height,
+        ),
+        visible: ScreenRect::new(
+            visible.origin.x,
+            visible.origin.y,
+            visible.size.width,
+            visible.size.height,
+        ),
+    };
+    Some(SelectedDisplay {
+        target: DisplayTarget::Native(rune::NativeDisplayId::MacOS(geometry.native_id)),
+        screen,
+        notice: geometry.notice,
+    })
+}
+
+#[cfg(target_os = "linux")]
+fn selected_display(selection: DisplaySelection) -> Option<SelectedDisplay> {
+    let display = crate::platform::window::display(selection)?;
+    let target = DisplayTarget::Native(display.native_id()?);
+    let (x, y) = display.position;
+    let (w, h) = display.size;
+    let ((vx, vy), (vw, vh)) = display.work_area();
+    let scale = display.scale;
+    let logical = |pixels: f64| pixels / scale;
+    let screen = PanelScreen {
+        frame: ScreenRect::new(0.0, 0.0, logical(w.into()), logical(h.into())),
+        visible: ScreenRect::new(
+            logical(f64::from(vx) - f64::from(x)),
+            logical(f64::from(y) + f64::from(h) - f64::from(vy) - f64::from(vh)),
+            logical(vw.into()),
+            logical(vh.into()),
+        ),
+    };
+    Some(SelectedDisplay {
+        target,
+        screen,
+        notice: None,
+    })
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct ScreenRect {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+}
+
+impl ScreenRect {
+    fn new(x: f64, y: f64, width: f64, height: f64) -> Self {
+        Self { x, y, width, height }
+    }
+
+    fn top(self) -> f64 {
+        self.y + self.height
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PanelScreen {
-    frame: NSRect,
-    visible: NSRect,
+    frame: ScreenRect,
+    visible: ScreenRect,
 }
 
 impl PanelScreen {
-    fn new(geometry: &dupin_mac::window::DisplayGeometry) -> Self {
-        Self {
-            frame: geometry.frame,
-            visible: geometry.visible_frame,
-        }
-    }
-
     pub fn current(selection: DisplaySelection) -> Option<Self> {
         if rune::tooling::is_headless() {
             return Self::simulated();
         }
-        dupin_mac::window::display_geometry(selection).map(|geometry| Self::new(&geometry))
+        selected_display(selection).map(|display| display.screen)
     }
 
     fn simulated() -> Option<Self> {
@@ -103,10 +165,7 @@ impl PanelScreen {
         if !(w > 0.0 && h > 0.0) {
             return None;
         }
-        let area = NSRect::new(
-            objc2_foundation::NSPoint::new(0.0, 0.0),
-            objc2_foundation::NSSize::new(w, h),
-        );
+        let area = ScreenRect::new(0.0, 0.0, w, h);
         Some(Self {
             frame: area,
             visible: area,
@@ -140,13 +199,13 @@ fn resize_anchor(edge: ScreenEdge) -> ResizeAnchor {
     }
 }
 
-fn panel_offsets(frame: NSRect, visible: NSRect, width: u16, position: Position) -> PanelOffsets {
-    let inset = visible.origin.x - frame.origin.x + ((visible.size.width - f64::from(width)) / 2.0).max(0.0);
+fn panel_offsets(frame: ScreenRect, visible: ScreenRect, width: u16, position: Position) -> PanelOffsets {
+    let inset = visible.x - frame.x + ((visible.width - f64::from(width)) / 2.0).max(0.0);
     let outside = match panel_edge(position) {
-        ScreenEdge::Top => frame.max().y - visible.max().y,
-        ScreenEdge::Bottom => visible.origin.y - frame.origin.y,
+        ScreenEdge::Top => frame.top() - visible.top(),
+        ScreenEdge::Bottom => visible.y - frame.y,
     };
-    let room = (visible.size.height - f64::from(crate::app::HEADER_HEIGHT)).max(0.0);
+    let room = (visible.height - f64::from(crate::app::HEADER_HEIGHT)).max(0.0);
     let offset = match position {
         Position::Center => room / 2.0,
         Position::Top | Position::Bottom => f64::from(SPOTLIGHT_EDGE_MARGIN).min(room),
@@ -161,10 +220,9 @@ fn panel_offsets(frame: NSRect, visible: NSRect, width: u16, position: Position)
 #[cfg(test)]
 mod tests {
     use super::*;
-    use objc2_foundation::{NSPoint, NSSize};
 
-    fn rect(x: f64, y: f64, width: f64, height: f64) -> NSRect {
-        NSRect::new(NSPoint::new(x, y), NSSize::new(width, height))
+    fn rect(x: f64, y: f64, width: f64, height: f64) -> ScreenRect {
+        ScreenRect::new(x, y, width, height)
     }
 
     fn offsets(inset: f32, margin: f32, list_room: f32) -> PanelOffsets {

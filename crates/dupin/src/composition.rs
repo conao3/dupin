@@ -2,13 +2,13 @@ use std::collections::{BTreeMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock};
 use std::time::Duration;
 
+use crate::platform::kinds::Rows;
 use dupin_broker::{RowField, RowKind};
 use dupin_core::config::{Advanced, contribution};
 use dupin_core::filter::{BatchStage, Filters, Hit, Sorter, SourceFilters, Stages};
 use dupin_core::kind::{KindName, Kinds, Provided, Subject};
 use dupin_extension_bridge::{Bridge, Request, Trigger};
 use dupin_js_runtime::{FilterInput, FilterStage};
-use dupin_mac::kinds::Rows;
 
 use crate::extensions::Extension;
 use crate::features::{self, Source};
@@ -426,7 +426,7 @@ mod tests {
 
     #[test]
     fn absent_advanced_composes_exactly_what_the_manifest_registers() {
-        let composition = Composition::native(dupin_mac::kinds::native());
+        let composition = Composition::native(crate::platform::kinds::native());
         assert!(!composition.apply(&Advanced::default()).any());
         for source in features::sources() {
             let Some(matcher) = source.matcher else {
@@ -446,7 +446,7 @@ mod tests {
 
     #[test]
     fn a_source_takes_its_configured_stages_and_returns_to_its_own_without_them() {
-        let composition = Composition::native(dupin_mac::kinds::native());
+        let composition = Composition::native(crate::platform::kinds::native());
         let rows = composition.rows("apps");
         let folder = composition.rows("folder");
         let configured = advanced(
@@ -478,7 +478,7 @@ mod tests {
 
     #[test]
     fn configured_kind_actions_reach_rows_built_from_the_composition() {
-        let composition = Composition::native(dupin_mac::kinds::native());
+        let composition = Composition::native(crate::platform::kinds::native());
         let rows = composition.rows("folder");
         assert_eq!(
             composition.apply(&advanced(
@@ -632,7 +632,7 @@ export const filters = {
             extension.capabilities.clone(),
         );
         bridge.set_enabled(&extension.package, true).unwrap();
-        let composition = Composition::native(dupin_mac::kinds::native());
+        let composition = Composition::native(crate::platform::kinds::native());
         let apps = composition.rows("apps");
         let stages = || apps.filters.current();
         composition.apply(&advanced(
@@ -701,7 +701,7 @@ export const filters = {
         use dupin_core::kind::{Producer, Subject};
         use dupin_core::{Action, ExtensionRequest};
 
-        let composition = Composition::native(dupin_mac::kinds::native());
+        let composition = Composition::native(crate::platform::kinds::native());
         composition.apply(&advanced(
             "[[advanced.kinds.file.actions]]\ntitle = \"Upload\"\nextension = \"uploader/upload\"\n[[advanced.kinds.text.actions]]\ntitle = \"Send\"\nextension = \"uploader/send\"",
         ));

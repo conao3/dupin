@@ -32,10 +32,9 @@ dupin-sync = { workspace = true }
 dupin-telemetry = { path = "../dupin-telemetry", default-features = false }
 zeroize = "1.8"
 dupin-core = { workspace = true }
-dupin-mac = { workspace = true }
 dupin-panel = { workspace = true }
 libc = { workspace = true }
-rune = { workspace = true, features = ["accessibility", "metal-backend", "svg"] }
+rune = { workspace = true, features = ["accessibility", "svg"] }
 rune-notify = { workspace = true }
 rune-kit = { workspace = true }
 rune-theme-opencode = { workspace = true }
@@ -46,10 +45,15 @@ toml = { workspace = true, features = ["display"] }
 toml_edit = { workspace = true }
 unicode-normalization = "0.1"
 unicode-segmentation = "1"
-naga = { workspace = true, features = ["msl-out"] }
 dupin-shader = { workspace = true }
 dupin-backdrop = { workspace = true }
 dupin-settings = { workspace = true }
+naga = { workspace = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+dupin-mac = { workspace = true }
+rune = { workspace = true, features = ["metal-backend"] }
+naga = { workspace = true, features = ["msl-out"] }
 objc2 = { workspace = true }
 objc2-foundation = { workspace = true, features = ["std", "NSError", "NSProcessInfo", "NSString"] }
 objc2-metal = { workspace = true, features = [
@@ -60,8 +64,11 @@ objc2-metal = { workspace = true, features = [
 	"MTLRenderPipeline",
 ] }
 
-[target.'cfg(target_os = "macos")'.dependencies]
 objc2-app-kit = { workspace = true, features = ["NSWindow"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+dupin-linux = { path = "../dupin-linux" }
+
 
 [build-dependencies]
 dupin-extension-install = { path = "../dupin-extension-install" }

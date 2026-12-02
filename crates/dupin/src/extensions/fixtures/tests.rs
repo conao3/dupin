@@ -686,7 +686,7 @@ fn cancelling_stops_the_running_step_and_every_fixture_after_it() {
 
 #[test]
 fn a_cancelled_headless_run_is_stopped() {
-    let mut command = Command::new("/bin/sleep");
+    let mut command = Command::new("sleep");
     command.arg("60");
     let started = Instant::now();
     let error = run_bounded(command, &|| started.elapsed() > Duration::from_millis(100)).unwrap_err();

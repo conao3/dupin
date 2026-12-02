@@ -59,14 +59,14 @@ impl Extensions {
 
     pub(super) fn forget_os_consumers_catalogues(
         &self,
-        permission: dupin_mac::privacy::Permission,
+        permission: crate::platform::privacy::Permission,
         current: &CommandId,
     ) -> bool {
         let consumers: Vec<_> = self
             .bridge
             .os_consumers()
             .into_iter()
-            .filter(|consumer| dupin_mac::privacy::Permission::of(consumer.permission) == permission)
+            .filter(|consumer| crate::platform::privacy::Permission::of(consumer.permission) == permission)
             .map(|consumer| consumer.package)
             .collect();
         for (extension, _) in self.registered.values() {
@@ -463,7 +463,7 @@ impl Ui {
     fn open_held(&mut self, extension: &Extension, link: &str) {
         match self.extensions.bridge.open_held(&extension.package, link) {
             Ok(url) => self.run_native_action(move || {
-                dupin_mac::workspace::run(&dupin_mac::workspace::Action::OpenUrl(url.clone()))?;
+                crate::platform::workspace::run(&crate::platform::workspace::Action::OpenUrl(url.clone()))?;
                 crate::trace::held_link_opened(&url);
                 Ok(())
             }),
@@ -762,7 +762,7 @@ impl Ui {
                         | dupin_extension_bridge::OsPermission::Contacts),
                     ) => {
                         self.prompts
-                            .request(dupin_mac::privacy::Permission::of(permission));
+                            .request(crate::platform::privacy::Permission::of(permission));
                         Ok(String::new())
                     }
                     Some(dupin_extension_bridge::OsPermission::Pasteboard) => {

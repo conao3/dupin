@@ -33,7 +33,7 @@ fn configure(_: &Config, commands: &mut Configure) -> Result<(), CommandError> {
         ),
     )
     .with_query_eligibility(QueryEligibility::Any)
-    .with_icon(dupin_core::Icon::Symbol(dupin_mac::SNAPSHOTS_SYMBOL.into()));
+    .with_icon(dupin_core::Icon::Symbol(crate::platform::SNAPSHOTS_SYMBOL.into()));
     spec.private_results = true;
     commands.registry.register(spec)?;
     if commands.registry.add_keyword(&command, KEYWORD).is_err() {
@@ -124,7 +124,7 @@ fn item(summary: SnapshotSummary, matched: Vec<usize>, sources: &[String]) -> It
         },
         payload: Payload::default(),
         record_usage: false,
-        icon: Some(dupin_core::Icon::Symbol(dupin_mac::SNAPSHOTS_SYMBOL.into())),
+        icon: Some(dupin_core::Icon::Symbol(crate::platform::SNAPSHOTS_SYMBOL.into())),
         matched,
         completion: None,
         score: None,

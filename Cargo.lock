@@ -932,6 +932,7 @@ dependencies = [
  "dupin-extension-install",
  "dupin-host-services",
  "dupin-js-runtime",
+ "dupin-linux",
  "dupin-mac",
  "dupin-panel",
  "dupin-plugin-protocol",
@@ -1090,6 +1091,21 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "dupin-linux"
+version = "0.0.0"
+dependencies = [
+ "dupin-core",
+ "dupin-host-services",
+ "dupin-spawn",
+ "dupin-storage",
+ "dupin-sync",
+ "libc",
+ "rune",
+ "x11rb",
+ "zeroize",
 ]
 
 [[package]]

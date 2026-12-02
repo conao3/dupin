@@ -770,7 +770,7 @@ impl Solo {
         Ok(self.helper.insert(helper))
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "macos"))]
     pub(crate) fn pid(&self) -> Option<u32> {
         self.helper.as_ref().map(|helper| helper.child.id())
     }

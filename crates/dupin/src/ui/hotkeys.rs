@@ -25,7 +25,7 @@ impl Ui {
                 if self.shown {
                     self.dismiss(tx);
                 }
-                self.run_workspace_action(dupin_mac::workspace::Action::OpenApp {
+                self.run_workspace_action(crate::platform::workspace::Action::OpenApp {
                     bundle_id,
                     hide_if_frontmost,
                 });
@@ -63,7 +63,7 @@ impl Ui {
             },
             Address::Alias(AliasTarget::App(bundle_id)) => {
                 self.dismiss(tx);
-                self.run_workspace_action(dupin_mac::workspace::Action::OpenApp {
+                self.run_workspace_action(crate::platform::workspace::Action::OpenApp {
                     bundle_id,
                     hide_if_frontmost: false,
                 });
@@ -71,7 +71,7 @@ impl Ui {
             Address::Alias(AliasTarget::File(path)) => {
                 self.dismiss(tx);
                 let path = crate::features::aliases::expand(&path);
-                self.run_workspace_action(dupin_mac::workspace::Action::Open(path));
+                self.run_workspace_action(crate::platform::workspace::Action::Open(path));
             }
             Address::Row { command, row } if command == crate::features::system::BINDING_NAME => {
                 self.run_bound_system_row(&keys, &row, tx);

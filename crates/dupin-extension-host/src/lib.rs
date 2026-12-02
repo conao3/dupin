@@ -10,6 +10,8 @@ pub use helper::serve;
 pub use host::{Compiled, Host, HostRequest, Launcher, NoServices, Services, Solo, Trust};
 pub use wire::Preferences;
 
+pub const SANDBOX_AVAILABLE: bool = cfg!(target_os = "macos");
+
 pub const FLAG: &str = "--extension-host";
 
 pub fn is_sandboxed() -> bool {
@@ -22,14 +24,14 @@ macro_rules! skip_inside_a_sandbox {
     () => {{
         fn here() {}
         let test = ::std::any::type_name_of_val(&here).trim_end_matches("::here");
-        if $crate::is_sandboxed() {
+        if !$crate::SANDBOX_AVAILABLE || $crate::is_sandboxed() {
             assert!(
                 ::std::env::var_os("DUPIN_REQUIRE_EXTENSION_HOST").is_none(),
-                "{test} must start the extension host, but this process is already sandboxed"
+                "{test} must start the extension host, but this environment has no extension sandbox available"
             );
             let _ = ::std::io::Write::write_all(
                 &mut ::std::io::stderr(),
-                format!("skipped {test}: already inside a sandbox, where the extension host can't start\n")
+                format!("skipped {test}: the extension sandbox is unavailable here\n")
                     .as_bytes(),
             );
             return;

@@ -215,7 +215,7 @@ impl Fixture {
             },
             github: GitHub {
                 api: self.server.origin(),
-                curl: PathBuf::from("/usr/bin/curl"),
+                curl: dupin_spawn::system_curl(),
                 timeout: Duration::from_secs(30),
                 token: token.map(str::to_owned),
                 ..GitHub::default()

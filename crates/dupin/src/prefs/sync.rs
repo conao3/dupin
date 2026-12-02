@@ -141,7 +141,7 @@ fn off_page(s: &Prefs, k: &Kit, status: &Value) -> Vec<El> {
             value_button(k, "sync-choose-folder", "Choose Folder…", &icons::FOLDER).on_press(
                 |s: &mut Prefs| {
                     if let Some(folder) = super::extensions::pick(
-                        dupin_mac::pick::Kind::Folder,
+                        crate::platform::pick::Kind::Folder,
                         "Choose the folder to sync Dupin through",
                     ) {
                         s.sync.folder = Some(folder);
@@ -177,7 +177,7 @@ fn off_page(s: &Prefs, k: &Kit, status: &Value) -> Vec<El> {
                         return;
                     }
                     let ask = |message: &str| {
-                        dupin_mac::secret_prompt::ask(
+                        crate::platform::secret_prompt::ask(
                             message,
                             "Another Mac needs this passphrase to join. Dupin never stores it.",
                             "Continue",
@@ -212,7 +212,7 @@ fn off_page(s: &Prefs, k: &Kit, status: &Value) -> Vec<El> {
                     if cfg!(test) || rune::tooling::is_headless() {
                         return;
                     }
-                    let typed = dupin_mac::secret_prompt::ask(
+                    let typed = crate::platform::secret_prompt::ask(
                         "Join sync",
                         "Enter the recovery passphrase shown on the Mac that turned sync on. Leave it empty to use iCloud Keychain.",
                         "Join",

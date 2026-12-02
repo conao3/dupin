@@ -592,8 +592,11 @@ mod tests {
             let (shown, _) = held.iter().find(|(_, search)| search.alias == alias).unwrap();
             assert_eq!(shown.display_title(), web_search_title(name));
         }
-        let receivers =
-            crate::receivers::for_payload(&dupin_mac::kinds::native(), &Payload::text("日本語 +&/#?"), &held);
+        let receivers = crate::receivers::for_payload(
+            &crate::platform::kinds::native(),
+            &Payload::text("日本語 +&/#?"),
+            &held,
+        );
         let receivers: Vec<_> = receivers
             .iter()
             .map(|receiver| (receiver.id.as_str(), receiver.title.as_str()))
@@ -662,8 +665,11 @@ mod tests {
                 "{titles:?}"
             );
         }
-        let receivers =
-            crate::receivers::for_payload(&dupin_mac::kinds::native(), &Payload::text("term"), &refreshed);
+        let receivers = crate::receivers::for_payload(
+            &crate::platform::kinds::native(),
+            &Payload::text("term"),
+            &refreshed,
+        );
         assert!(receivers.contains(&ItemAction::new(
             "web:g",
             "Search Example (g)",

@@ -28,7 +28,7 @@ fn name(id: &str) -> Option<String> {
     if cfg!(test) || rune::tooling::is_headless() {
         return None;
     }
-    dupin_mac::workspace::application_name(id)
+    crate::platform::workspace::application_name(id)
 }
 
 fn added(ignored: &[String]) -> impl Iterator<Item = &String> {
@@ -91,12 +91,12 @@ fn add_app(s: &mut Prefs) {
         return;
     }
     let Some(path) = super::extensions::pick(
-        dupin_mac::pick::Kind::Application,
+        crate::platform::pick::Kind::Application,
         "Choose an app whose copies Dupin should ignore",
     ) else {
         return;
     };
-    if let Some(id) = dupin_mac::pick::application_id(&path) {
+    if let Some(id) = crate::platform::pick::application_id(&path) {
         set_ignored(s, &id, true);
     } else {
         s.set_problem(Some("The selected app has no bundle identifier.".into()));

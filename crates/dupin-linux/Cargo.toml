@@ -1,0 +1,23 @@
+[package]
+name = "dupin-linux"
+description = "X11 and XDG desktop support for Dupin."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+homepage.workspace = true
+license.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+dupin-core = { workspace = true }
+dupin-host-services = { path = "../dupin-host-services" }
+dupin-spawn = { workspace = true }
+dupin-storage = { workspace = true }
+dupin-sync = { workspace = true }
+libc = { workspace = true }
+rune = { workspace = true }
+x11rb = { version = "0.13", default-features = false }
+zeroize = "1.8"
+
+[lints]
+workspace = true

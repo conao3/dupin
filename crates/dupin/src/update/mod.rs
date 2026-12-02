@@ -91,7 +91,8 @@ impl Updater {
                 enabled: AtomicBool::new(enabled),
                 available: has_feed(),
                 download_only,
-                version: dupin_mac::bundle::info_string("CFBundleShortVersionString").unwrap_or_default(),
+                version: crate::platform::bundle::info_string("CFBundleShortVersionString")
+                    .unwrap_or_default(),
                 inner: Mutex::new(Inner {
                     status: if installed.is_some() {
                         Status::Idle
@@ -222,7 +223,7 @@ pub fn offered() -> bool {
 }
 
 pub fn has_feed() -> bool {
-    dupin_mac::bundle::info_string("DupinUpdateFeed").is_some()
+    crate::platform::bundle::info_string("DupinUpdateFeed").is_some()
 }
 
 impl Shared {

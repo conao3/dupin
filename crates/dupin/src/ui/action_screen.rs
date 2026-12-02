@@ -76,7 +76,7 @@ impl Filter {
 #[derive(Clone, Debug)]
 pub enum ApplicationState {
     Loading,
-    Ready(Vec<dupin_mac::workspace::Application>),
+    Ready(Vec<crate::platform::workspace::Application>),
     Failed(String),
 }
 
@@ -139,7 +139,7 @@ impl ActionScreen {
         &mut self,
         key: &str,
         token: u64,
-        result: Result<Vec<dupin_mac::workspace::Application>, String>,
+        result: Result<Vec<crate::platform::workspace::Application>, String>,
     ) -> bool {
         if self.key != key {
             return false;
@@ -347,7 +347,7 @@ impl Ui {
             offered(
                 &mut item.actions,
                 |path| {
-                    dupin_mac::running_apps::is_running(
+                    crate::platform::running_apps::is_running(
                         running.get_or_init(crate::features::apps::running),
                         path,
                     )
@@ -429,7 +429,7 @@ impl Ui {
             let running = self.running.clone();
             running.fetch_add(1, Ordering::AcqRel);
             std::thread::spawn(move || {
-                let result = dupin_mac::workspace::applications_for(&path);
+                let result = crate::platform::workspace::applications_for(&path);
                 me.update(move |ui, _| ui.applications_found(&key, token, result));
                 running.fetch_sub(1, Ordering::AcqRel);
             });
@@ -453,7 +453,7 @@ impl Ui {
         &mut self,
         key: &str,
         token: u64,
-        result: Result<Vec<dupin_mac::workspace::Application>, String>,
+        result: Result<Vec<crate::platform::workspace::Application>, String>,
     ) {
         let Some(screen) = self
             .action_screen
@@ -699,7 +699,11 @@ mod action_screen_tests {
         let (_, mut screen) = fixture();
         type_filter(&mut screen, "send");
         screen.stage = ActionStage::Receivers {
-            actions: crate::receivers::for_payload(&dupin_mac::kinds::native(), &screen.item.payload, &[]),
+            actions: crate::receivers::for_payload(
+                &crate::platform::kinds::native(),
+                &screen.item.payload,
+                &[],
+            ),
             filter: Filter::default(),
         };
         type_filter(&mut screen, "copy");
@@ -990,12 +994,19 @@ mod action_screen_tests {
         screen.filter.selected = screen.item.actions.len();
         assert_eq!(press(&mut screen, Key::Enter, false), ActionKey::SendTo);
         screen.stage = ActionStage::Receivers {
-            actions: crate::receivers::for_payload(&dupin_mac::kinds::native(), &screen.item.payload, &[]),
+            actions: crate::receivers::for_payload(
+                &crate::platform::kinds::native(),
+                &screen.item.payload,
+                &[],
+            ),
             filter: Filter::default(),
         };
         assert_eq!(press(&mut screen, Key::Enter, true), ActionKey::Stay);
         press(&mut screen, Key::Down, false);
-        assert_eq!(press(&mut screen, Key::Enter, false), ActionKey::Receive(1));
+        assert_eq!(
+            press(&mut screen, Key::Enter, false),
+            ActionKey::Receive(usize::from(cfg!(target_os = "macos")))
+        );
         assert_eq!(press(&mut screen, Key::Escape, false), ActionKey::Stay);
         assert_matches!(screen.stage, ActionStage::List);
         assert_eq!(press(&mut screen, Key::Enter, false), ActionKey::SendTo);
@@ -1005,7 +1016,7 @@ mod action_screen_tests {
     fn a_hidden_action_leaves_the_list_but_keeps_its_route_and_shortcut() {
         use dupin_core::kind::QUICK_LOOK;
 
-        let kinds = dupin_mac::kinds::native();
+        let kinds = crate::platform::kinds::native();
         kinds.configure(
             &dupin_core::Config::parse(
                 "[advanced.kinds.file]\nhide = [\"open\", \"quick-look\"]\norder = [\"reveal\"]",

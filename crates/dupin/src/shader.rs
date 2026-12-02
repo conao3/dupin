@@ -5,6 +5,7 @@ use std::time::SystemTime;
 use dupin_core::Backdrop;
 use dupin_js_runtime::Diagnostic;
 
+#[cfg(target_os = "macos")]
 mod metal;
 
 pub use dupin_shader::EXAMPLES;
@@ -279,7 +280,11 @@ pub fn resolve(path: &str) -> PathBuf {
 use dupin_shader::MAX_LEN;
 
 pub fn compile(user: &str) -> Result<Arc<str>, String> {
-    dupin_shader::compile(user, metal::check)
+    #[cfg(target_os = "macos")]
+    let check = metal::check;
+    #[cfg(target_os = "linux")]
+    let check = |_: &naga::Module, _: &naga::valid::ModuleInfo| Ok(());
+    dupin_shader::compile(user, check)
 }
 
 #[cfg(test)]
@@ -336,6 +341,7 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn what_metal_refuses_is_an_error() {
         if !metal::available() {
@@ -381,9 +387,10 @@ mod tests {
         let n = (MAX_LEN - head.len() - 8) / 2;
         let user = format!("{head}{});\n}}", "+x".repeat(n));
         assert!(user.len() <= MAX_LEN);
-        let checked = compile(&user);
+        let _checked = compile(&user);
+        #[cfg(target_os = "macos")]
         if metal::available() {
-            assert!(checked.is_err_and(|e| e.contains("Metal")));
+            assert!(_checked.is_err_and(|e| e.contains("Metal")));
         }
     }
 

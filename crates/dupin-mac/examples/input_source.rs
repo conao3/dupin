@@ -1,5 +1,7 @@
+#[cfg(target_os = "macos")]
 use dupin_mac::input_source::{Target, select};
 
+#[cfg(target_os = "macos")]
 fn main() {
     let before = current();
     let previous = select(&Target::Ascii);
@@ -14,6 +16,7 @@ fn main() {
     println!("after: {}", current());
 }
 
+#[cfg(target_os = "macos")]
 fn current() -> String {
     dupin_spawn::Command::new("defaults")
         .args(["read", "com.apple.HIToolbox", "AppleSelectedInputSources"])
@@ -28,3 +31,6 @@ fn current() -> String {
         })
         .unwrap_or_default()
 }
+
+#[cfg(not(target_os = "macos"))]
+fn main() {}

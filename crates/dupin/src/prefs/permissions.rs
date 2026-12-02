@@ -1,5 +1,5 @@
+use crate::platform::privacy::{Access, Permission, PermissionStatus, Prompts};
 use dupin_core::Config;
-use dupin_mac::privacy::{Access, Permission, PermissionStatus, Prompts};
 use rune::{El, Icon, row};
 use rune_kit::{Badge, BadgeVariant, Button, Kit};
 
@@ -97,18 +97,18 @@ fn request_access(prompts: &Prompts, capability: Capability) {
         }
         Capability::Permission(permission @ Permission::Accessibility) => {
             if permission.status() == Access::NotDetermined {
-                dupin_mac::accessibility::request_once();
+                crate::platform::accessibility::request_once();
             }
         }
         Capability::Permission(permission @ Permission::Pasteboard) => {
             if permission.status() == Access::NotDetermined {
-                std::thread::spawn(dupin_mac::clipboard::request_access);
+                std::thread::spawn(crate::platform::clipboard::request_access);
             }
         }
-        Capability::Permission(Permission::Bluetooth) => dupin_mac::bluetooth::request_access(),
+        Capability::Permission(Permission::Bluetooth) => crate::extensions::access::request_bluetooth(),
         Capability::PostEvent => {
-            if !dupin_mac::paste::allowed() {
-                dupin_mac::paste::request_once();
+            if !crate::platform::paste::allowed() {
+                crate::platform::paste::request_once();
             }
         }
     }

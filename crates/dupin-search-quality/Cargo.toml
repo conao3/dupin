@@ -8,7 +8,7 @@ publish.workspace = true
 homepage.workspace = true
 license.workspace = true
 
-[dependencies]
+[target.'cfg(target_os = "macos")'.dependencies]
 dupin-core = { workspace = true }
 dupin-mac = { workspace = true }
 serde = { workspace = true }

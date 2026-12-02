@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use crate::platform::keychain::{ICloudKeychain, VaultKeychain};
 use dupin_core::History;
-use dupin_mac::keychain::{ICloudKeychain, VaultKeychain};
 use dupin_storage::{DeviceId, Limits, NewRecord, Storage, Store, VaultKey};
 use dupin_sync::{
     DeviceInfo, Engine, Folder, FolderOptions, Joined, KdfParams, LocalKeyStore, Passphrase, Report,
@@ -276,7 +276,7 @@ struct Worker {
     problem: Option<String>,
     started: bool,
     jobs: mpsc::Sender<Job>,
-    watcher: Option<dupin_mac::watcher::PathWatcher>,
+    watcher: Option<crate::platform::watcher::PathWatcher>,
     due: Option<std::time::Instant>,
 }
 
@@ -560,7 +560,7 @@ impl Worker {
 
     fn watch(&mut self, folder: &Path) {
         let jobs = self.jobs.clone();
-        match dupin_mac::watcher::PathWatcher::start_scoped(
+        match crate::platform::watcher::PathWatcher::start_scoped(
             Vec::new(),
             vec![folder.to_owned()],
             Vec::new,
@@ -583,16 +583,16 @@ impl Worker {
             joined.key,
             joined.header,
             DeviceInfo {
-                name: dupin_mac::machine::computer_name().unwrap_or_else(|| "Mac".into()),
+                name: crate::platform::machine::computer_name().unwrap_or_else(|| "Mac".into()),
                 platform: "macos".into(),
-                version: dupin_mac::bundle::info_string("CFBundleShortVersionString")
+                version: crate::platform::bundle::info_string("CFBundleShortVersionString")
                     .unwrap_or_else(|| crate::VERSION.to_owned()),
             },
             Arc::new(dupin_storage::SystemClock),
         )
         .map_err(|error| error.to_string())?;
         let root = engine.folder_path().to_owned();
-        engine.on_dataless(move |relative| dupin_mac::machine::request_download(&root.join(relative)));
+        engine.on_dataless(move |relative| crate::platform::machine::request_download(&root.join(relative)));
         Ok(engine)
     }
 

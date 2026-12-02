@@ -12,6 +12,20 @@ use std::ptr;
 
 const DEFAULT_PATH: &str = "/usr/bin:/bin";
 
+pub fn system_curl() -> PathBuf {
+    #[cfg(target_os = "linux")]
+    {
+        let command = Command::new("curl");
+        if let Ok(path) = command.resolve(&command.environment()) {
+            let path = PathBuf::from(OsStr::from_bytes(path.as_bytes()));
+            if path.is_absolute() {
+                return path;
+            }
+        }
+    }
+    PathBuf::from("/usr/bin/curl")
+}
+
 #[derive(Debug)]
 pub struct Command {
     program: OsString,
@@ -497,6 +511,7 @@ fn duplicate_above(fd: RawFd, floor: RawFd) -> io::Result<OwnedFd> {
     Ok(unsafe { OwnedFd::from_raw_fd(copy) })
 }
 
+#[cfg(target_os = "macos")]
 unsafe extern "C" {
     fn posix_spawn_file_actions_addinherit_np(
         actions: *mut libc::posix_spawn_file_actions_t,
@@ -515,8 +530,26 @@ impl FileActions {
     }
 
     fn inherit(&mut self, fd: RawFd) -> io::Result<()> {
+        #[cfg(target_os = "macos")]
+        {
+            // SAFETY: `self.0` was initialized by `new`.
+            check(unsafe { posix_spawn_file_actions_addinherit_np(&raw mut self.0, fd) })
+        }
+        #[cfg(target_os = "linux")]
+        self.dup2(fd, fd)
+    }
+
+    #[cfg(target_os = "linux")]
+    fn close_unmapped(&mut self, mapped: &[(RawFd, RawFd)], end: RawFd) -> io::Result<()> {
+        let first = libc::STDERR_FILENO + 1;
+        for fd in first..end {
+            if !mapped.iter().any(|&(_, target)| fd == target) {
+                // SAFETY: `self.0` was initialized by `new`.
+                check(unsafe { libc::posix_spawn_file_actions_addclose(&raw mut self.0, fd) })?;
+            }
+        }
         // SAFETY: `self.0` was initialized by `new`.
-        check(unsafe { posix_spawn_file_actions_addinherit_np(&raw mut self.0, fd) })
+        check(unsafe { libc::posix_spawn_file_actions_addclosefrom_np(&raw mut self.0, end) })
     }
 
     fn open(&mut self, fd: RawFd, path: &std::ffi::CStr, flags: c_int) -> io::Result<()> {
@@ -531,7 +564,8 @@ impl FileActions {
             .max()
             .unwrap_or(libc::STDERR_FILENO)
             .max(libc::STDERR_FILENO)
-            + 1;
+            .checked_add(1)
+            .ok_or_else(|| io::Error::from_raw_os_error(libc::EINVAL))?;
         let lifted = mapped
             .iter()
             .map(|&(source, _)| duplicate_above(source, above_targets))
@@ -539,6 +573,8 @@ impl FileActions {
         for (fd, &(_, target)) in lifted.iter().zip(mapped) {
             self.dup2(fd.as_raw_fd(), target)?;
         }
+        #[cfg(target_os = "linux")]
+        self.close_unmapped(mapped, above_targets)?;
         Ok(lifted)
     }
 
@@ -568,8 +604,11 @@ impl Attributes {
         // SAFETY: init fills `attributes`, which is used only once it succeeded.
         check(unsafe { libc::posix_spawnattr_init(attributes.as_mut_ptr()) })?;
         let mut this = Self(unsafe { attributes.assume_init() });
-        let mut flags =
-            libc::POSIX_SPAWN_CLOEXEC_DEFAULT | libc::POSIX_SPAWN_SETSIGDEF | libc::POSIX_SPAWN_SETSIGMASK;
+        let mut flags = libc::POSIX_SPAWN_SETSIGDEF | libc::POSIX_SPAWN_SETSIGMASK;
+        #[cfg(target_os = "macos")]
+        {
+            flags |= libc::POSIX_SPAWN_CLOEXEC_DEFAULT;
+        }
         if let Some(group) = group {
             flags |= libc::POSIX_SPAWN_SETPGROUP;
             // SAFETY: `this.0` was initialized by init.

@@ -28,10 +28,10 @@ use std::rc::Rc;
 use std::sync::atomic::AtomicUsize;
 use std::sync::{Arc, RwLock};
 
+use crate::platform::{AppsProvider, AppsWatcher, quick_look::Previewer, window::DisplayNotice};
 use dupin_core::{
     Backdrop, CommandId, Config, DisplaySelection, History, InputSource, Position, Rows, Searcher, Session,
 };
-use dupin_mac::{AppsProvider, AppsWatcher, quick_look::Previewer, window::DisplayNotice};
 use rune::{AppHandle, Image, ImageCache, TextEdit, Tx};
 
 pub use self::placement::PanelScreen;
@@ -125,6 +125,10 @@ pub struct Ui {
     screen: Option<placement::PanelScreen>,
     rows: Rows,
     pub shown: bool,
+    #[cfg(target_os = "linux")]
+    focus_lost_until: Option<f64>,
+    #[cfg(target_os = "linux")]
+    focus_wanted_until: Option<f64>,
     entered: dupin_core::CommandId,
     entering: bool,
     entered_at: f64,
@@ -139,16 +143,16 @@ pub struct Ui {
     paste_after_close: Option<PendingPaste>,
     notice_after_close: Option<String>,
     show_after_close: bool,
-    sharing: dupin_mac::sharing::Picker,
+    sharing: crate::platform::sharing::Picker,
     kinds: dupin_core::kind::Kinds,
     composition: crate::composition::Composition,
     panel_window: Option<rune::WindowHandle>,
     pub(crate) file_demotions: Arc<RwLock<Vec<String>>>,
-    pub(crate) system_provider: Arc<dupin_mac::system_commands::SystemProvider>,
+    pub(crate) system_provider: Arc<crate::platform::system_commands::SystemProvider>,
     deadlines: HashMap<CommandId, (u64, f64)>,
     headless_acting: usize,
     extensions: Extensions,
-    prompts: dupin_mac::privacy::Prompts,
+    prompts: crate::platform::privacy::Prompts,
     _apps_watcher: Option<AppsWatcher>,
     pub(crate) clipboard: crate::clipboard::Clipboard,
     apps_provider: Arc<AppsProvider>,
@@ -158,15 +162,15 @@ pub struct Ui {
     display: DisplaySelection,
     pub display_notice: Option<DisplayNotice>,
     input_source: InputSource,
-    restore_input: Option<dupin_mac::input_source::Previous>,
+    restore_input: Option<crate::platform::input_source::Previous>,
     relaunch: Option<Restart>,
     settings_after_close: bool,
     snapshots_after_close: bool,
     accessibility_after_close: bool,
-    front: Arc<dupin_mac::window_management::Front>,
-    system_runner: dupin_mac::system_commands::Runner,
+    front: Arc<crate::platform::window_management::Front>,
+    system_runner: crate::platform::system_commands::Runner,
     running: Arc<AtomicUsize>,
-    file_transfers: dupin_mac::file_ops::FileTransfers,
+    file_transfers: crate::platform::file_ops::FileTransfers,
     updater: crate::update::Updater,
     me: AppHandle<Ui>,
     prefs: AppHandle<crate::prefs::Prefs>,
@@ -185,7 +189,7 @@ impl Ui {
         updater: crate::update::Updater,
         configuration: Configuration,
         history: History,
-        prompts: dupin_mac::privacy::Prompts,
+        prompts: crate::platform::privacy::Prompts,
         quick_look: Rc<RefCell<Option<Previewer>>>,
         running: Arc<AtomicUsize>,
     ) -> Ui {
@@ -196,7 +200,7 @@ impl Ui {
         } = windows;
         let config = configuration.values.borrow().clone();
         let screen = PanelScreen::current(config.display);
-        let composition = crate::composition::Composition::native(dupin_mac::kinds::native());
+        let composition = crate::composition::Composition::native(crate::platform::kinds::native());
         composition.apply(&config.advanced);
         let kinds = composition.kinds().clone();
         let app_rows = composition.rows(crate::features::apps::SOURCE);
@@ -235,12 +239,15 @@ impl Ui {
             }),
         );
         let scripts_watcher = crate::scripts::watch(me.clone());
-        let front = Arc::new(dupin_mac::window_management::Front::default());
+        let front = Arc::new(crate::platform::window_management::Front::default());
         let bridge = crate::extensions::access::open(crate::extensions::access::Platform {
             scripts: registration.scripts.clone(),
             runner: runner.clone(),
+            #[cfg(target_os = "macos")]
             prompts: prompts.clone(),
+            #[cfg(target_os = "macos")]
             clipboard: clipboard.settings(),
+            #[cfg(target_os = "macos")]
             front: front.clone(),
             calculator: currency.calculator(),
         });
@@ -319,6 +326,10 @@ impl Ui {
             screen,
             rows: config.rows,
             shown: false,
+            #[cfg(target_os = "linux")]
+            focus_lost_until: None,
+            #[cfg(target_os = "linux")]
+            focus_wanted_until: None,
             entered,
             entering: false,
             entered_at: f64::NEG_INFINITY,
@@ -334,7 +345,7 @@ impl Ui {
             paste_after_close: None,
             notice_after_close: None,
             show_after_close: false,
-            sharing: dupin_mac::sharing::Picker::default(),
+            sharing: crate::platform::sharing::Picker::default(),
             kinds,
             composition,
             panel_window: None,
@@ -369,10 +380,10 @@ impl Ui {
             system_runner: if cfg!(test) || rune::tooling::is_headless() {
                 |_| Err("System commands are unavailable in headless runs.".into())
             } else {
-                dupin_mac::system_commands::run
+                crate::platform::system_commands::run
             },
             running,
-            file_transfers: dupin_mac::file_ops::FileTransfers::default(),
+            file_transfers: crate::platform::file_ops::FileTransfers::default(),
             updater,
             quick_look,
             me,
@@ -389,6 +400,8 @@ impl Ui {
     pub fn poll(&mut self, clock: f64, tx: &mut Tx) -> bool {
         crate::extensions::play_headless_copies(clock);
         self.poll_picker(clock, tx);
+        #[cfg(target_os = "linux")]
+        self.poll_focus(clock, tx);
         let notice_expired = self.notices.expire(clock);
         self.poll_searches(clock, tx) || notice_expired
     }

@@ -42,6 +42,17 @@ fn table(listing: &[u8]) -> Vec<(RawFd, char)> {
     String::from_utf8_lossy(listing)
         .lines()
         .filter_map(|line| {
+            #[cfg(target_os = "linux")]
+            let (line, target) = line.split_once(" -> ")?;
+            #[cfg(target_os = "linux")]
+            let kind = if target.starts_with("pipe:[") {
+                'p'
+            } else if target.starts_with("/proc/") && target.ends_with("/fd") {
+                'd'
+            } else {
+                'f'
+            };
+            #[cfg(target_os = "macos")]
             let kind = line.chars().next()?;
             let fd = line.split_whitespace().last()?.parse().ok()?;
             Some((fd, kind))
@@ -64,7 +75,7 @@ fn a_child_holds_only_the_descriptors_it_is_given_while_others_are_opened() {
     let churn = Churn::start();
     for _ in 0..ROUNDS {
         let (reader, _writer) = io::pipe().unwrap();
-        let output = Command::new("/bin/ls")
+        let output = Command::new("ls")
             .args(["-l", "/dev/fd/"])
             .fd(3, reader)
             .output()
@@ -83,11 +94,37 @@ fn a_child_holds_only_the_descriptors_it_is_given_while_others_are_opened() {
 }
 
 #[test]
+#[cfg(target_os = "linux")]
+fn closed_descriptor_ranges_leave_only_the_requested_target() {
+    let (reader, _writer) = io::pipe().unwrap();
+    // SAFETY: reader remains open, and each successful fcntl returns a new descriptor.
+    let gap = unsafe { libc::fcntl(reader.as_raw_fd(), libc::F_DUPFD, 10) };
+    assert!(gap >= 10);
+    let target = gap + 1;
+    // SAFETY: reader remains open for fcntl.
+    let high = unsafe { libc::fcntl(reader.as_raw_fd(), libc::F_DUPFD, target + 1) };
+    assert!(high > target);
+    // SAFETY: Both descriptors were just opened and have no owner.
+    let (gap, high) = unsafe { (OwnedFd::from_raw_fd(gap), OwnedFd::from_raw_fd(high)) };
+    let output = Command::new("ls")
+        .args(["-l", "/dev/fd/"])
+        .fd(target, reader)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let opened = table(&output.stdout);
+    assert!(opened.contains(&(target, 'p')));
+    assert!(unexpected(&opened, &[target]).is_empty(), "{opened:?}");
+    drop((gap, high));
+}
+
+#[test]
+#[cfg(target_os = "macos")]
 #[expect(clippy::disallowed_types, reason = "shows the leak std's children have")]
 fn a_std_child_inherits_descriptors_opened_meanwhile() {
     let churn = Churn::start();
     let leaked = (0..ROUNDS * 10).any(|_| {
-        let output = std::process::Command::new("/bin/ls")
+        let output = std::process::Command::new("ls")
             .args(["-l", "/dev/fd/"])
             .output()
             .unwrap();
@@ -112,7 +149,7 @@ fn output_captures_both_streams_without_stalling_on_either() {
 
 #[test]
 fn input_reaches_a_piped_stdin_and_closes_on_wait() {
-    let mut child = Command::new("/bin/cat")
+    let mut child = Command::new("cat")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -127,8 +164,11 @@ fn input_reaches_a_piped_stdin_and_closes_on_wait() {
 #[test]
 fn the_environment_and_directory_are_the_commands() {
     let dir = std::env::temp_dir().canonicalize().unwrap();
+    let env = Command::new("env");
+    let env_path = env.resolve(&env.environment()).unwrap();
     let output = Command::new("/bin/sh")
-        .args(["-c", "pwd; env | sort"])
+        .args(["-c", r#"pwd; exec "$1""#, "sh"])
+        .arg(OsStr::from_bytes(env_path.as_bytes()))
         .env_clear()
         .env("ONLY", "this")
         .current_dir(&dir)
@@ -154,7 +194,13 @@ fn the_environment_and_directory_are_the_commands() {
 
 #[test]
 fn a_bare_name_is_found_on_the_path_the_child_gets() {
-    let output = Command::new("true").env_clear().output().unwrap();
+    let mut command = Command::new("true");
+    #[cfg(target_os = "linux")]
+    let test_path = std::env::var_os("PATH").unwrap();
+    command.env_clear();
+    #[cfg(target_os = "linux")]
+    command.env("PATH", test_path);
+    let output = command.output().unwrap();
     assert!(output.status.success());
     let error = Command::new("true")
         .env("PATH", "/var/empty")
@@ -172,11 +218,7 @@ fn a_bare_name_is_found_on_the_path_the_child_gets() {
 
 #[test]
 fn a_new_process_group_is_led_by_the_child() {
-    let mut child = Command::new("/bin/sleep")
-        .arg("30")
-        .process_group(0)
-        .spawn()
-        .unwrap();
+    let mut child = Command::new("sleep").arg("30").process_group(0).spawn().unwrap();
     let pid = child.id() as libc::pid_t;
     // SAFETY: getpgid only reads the group of a child that isn't reaped yet.
     assert_eq!(unsafe { libc::getpgid(pid) }, pid);
@@ -188,7 +230,7 @@ fn a_new_process_group_is_led_by_the_child() {
 
 #[test]
 fn try_wait_and_kill_follow_std() {
-    let mut child = Command::new("/bin/sleep").arg("30").spawn().unwrap();
+    let mut child = Command::new("sleep").arg("30").spawn().unwrap();
     assert_eq!(child.try_wait().unwrap(), None);
     child.kill().unwrap();
     let started = Instant::now();

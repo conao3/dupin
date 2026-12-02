@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 
-use dupin_mac::watcher::canonical_root;
+use crate::platform::watcher::canonical_root;
 
 use crate::watch_source::{Roots, Source};
 

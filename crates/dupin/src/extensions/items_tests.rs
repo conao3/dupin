@@ -182,7 +182,7 @@ fn an_items_file_gets_none_of_the_file_kinds_actions() {
     assert_eq!(rows[0].primary.as_deref(), Some("open"));
     assert!(rows[1].actions.is_empty());
     assert!(rows.iter().all(|row| row.payload.paths.is_empty()));
-    let sent = dupin_mac::kinds::native().send_to(&rows[0].payload);
+    let sent = crate::platform::kinds::native().send_to(&rows[0].payload);
     assert_eq!(
         sent.iter().map(|action| action.id.as_str()).collect::<Vec<_>>(),
         ["copy-text"],

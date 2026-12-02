@@ -60,6 +60,11 @@ mod wall_clock;
 mod watch_source;
 mod web;
 
+#[cfg(target_os = "linux")]
+use dupin_linux as platform;
+#[cfg(target_os = "macos")]
+use dupin_mac as platform;
+
 use dupin_settings::icons;
 
 fn main() {

@@ -240,7 +240,7 @@ struct Worker {
 
 impl Worker {
     fn run(mut self) {
-        if let Err(problem) = crate::update::developer_id_requirement(&dupin_mac::bundle::path()) {
+        if let Err(problem) = crate::update::developer_id_requirement(&crate::platform::bundle::path()) {
             self.shared.unsigned.store(true, Ordering::SeqCst);
             crate::log::warn(&format!("telemetry is off: {problem}"));
             return;
@@ -338,13 +338,13 @@ impl Worker {
 }
 
 fn payload(anonymous_id: String) -> Ping {
-    let version = dupin_mac::bundle::info_string("CFBundleShortVersionString").unwrap_or_default();
+    let version = crate::platform::bundle::info_string("CFBundleShortVersionString").unwrap_or_default();
     Ping {
         event: PingEvent::DupinDailyActive,
         anonymous_id,
         channel: channel(&version),
         version,
-        os: format!("macos {}", macos_major()),
+        os: os_name(),
         arch: std::env::consts::ARCH.to_owned(),
     }
 }
@@ -357,17 +357,25 @@ fn channel(version: &str) -> Channel {
     }
 }
 
-fn macos_major() -> isize {
-    objc2_foundation::NSProcessInfo::processInfo()
+#[cfg(target_os = "macos")]
+fn os_name() -> String {
+    let major = objc2_foundation::NSProcessInfo::processInfo()
         .operatingSystemVersion()
-        .majorVersion
+        .majorVersion;
+    format!("macos {major}")
+}
+
+#[cfg(target_os = "linux")]
+fn os_name() -> String {
+    "linux".into()
 }
 
 fn new_anonymous_id() -> String {
-    let mut bytes = [0u8; 16];
-    // SAFETY: The buffer is valid for its length; arc4random_buf has no other preconditions.
-    unsafe { libc::arc4random_buf(bytes.as_mut_ptr().cast(), bytes.len()) };
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+    let key = dupin_storage::DataKey::generate().expect("the system random source is available");
+    key.as_bytes()[..16]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 fn unix_seconds() -> u64 {
@@ -502,7 +510,7 @@ mod tests {
         keys.sort();
         assert_eq!(keys, ["anonymousId", "arch", "channel", "event", "os", "version"]);
         assert_eq!(body["event"], "dupin_daily_active");
-        assert!(body["os"].as_str().unwrap().starts_with("macos "));
+        assert!(body["os"].as_str().unwrap().starts_with(std::env::consts::OS));
     }
 
     #[test]

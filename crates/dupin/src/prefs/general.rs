@@ -1,6 +1,6 @@
+use crate::platform::login_item::{LoginItem, Status as LoginStatus};
 use dupin_core::config::HotkeyTarget;
 use dupin_core::{DisplaySelection, InputSource, Position, Rows};
-use dupin_mac::login_item::{LoginItem, Status as LoginStatus};
 use rune::{El, Shortcut, Tx, col, icon, row, text};
 use rune_kit::{Button, ButtonVariant, Kit, Switch};
 use rune_theme_opencode::icons::{CHEVRON_DOWN, CHEVRON_RIGHT};
@@ -434,6 +434,7 @@ pub(super) struct LoginPreference {
 }
 
 impl LoginPreference {
+    #[cfg(target_os = "macos")]
     pub(super) fn current() -> Option<Self> {
         objc2::MainThreadMarker::new()
             .and_then(LoginItem::for_current_app)
@@ -442,6 +443,11 @@ impl LoginPreference {
                 item,
                 error: None,
             })
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(super) fn current() -> Option<Self> {
+        None
     }
 }
 
@@ -559,7 +565,9 @@ pub(super) fn telemetry_setting(s: &Prefs, k: &Kit) -> El {
         .variant(ButtonVariant::Ghost)
         .on_press(|_: &mut Prefs| {
             std::thread::spawn(|| {
-                _ = dupin_mac::workspace::run(&dupin_mac::workspace::Action::OpenUrl(DOCS_URL.into()));
+                _ = crate::platform::workspace::run(&crate::platform::workspace::Action::OpenUrl(
+                    DOCS_URL.into(),
+                ));
             });
         })
         .build(k)

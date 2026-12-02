@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
+use crate::platform::system_hotkey;
 use dupin_core::Config;
 use dupin_core::config::{Address, HotkeyTarget};
-use dupin_mac::system_hotkey;
 use rune::{AppHandle, Shortcut, ShortcutError, ShortcutId};
 
 use crate::{scripts::catalog::Catalog, ui::Ui};
@@ -710,6 +710,10 @@ mod tests {
     use super::*;
     use std::cell::Cell;
 
+    fn rendered(accelerator: &str) -> String {
+        accelerator.parse::<Shortcut>().unwrap().keycaps().join("")
+    }
+
     #[test]
     fn releasing_a_system_reservation_clears_the_warning_for_an_installed_chord() {
         let shortcut: rune::Shortcut = "cmd+space".parse().unwrap();
@@ -770,7 +774,10 @@ mod tests {
                     assert!(!takes, "{address}");
                     assert_eq!(
                         problem,
-                        "⌥⌘Q needs a command or a web search to type its query into."
+                        format!(
+                            "{} needs a command or a web search to type its query into.",
+                            rendered("alt+cmd+q")
+                        )
                     );
                 }
             }
@@ -798,9 +805,10 @@ mod tests {
         };
         assert_eq!(
             filter_unavailable(&mut targets, None, &automation_off),
-            [
-                "Couldn't register the ⌥⌘S binding: it names `system/shut-down`, which runs only with System Command Automation on."
-            ]
+            [format!(
+                "Couldn't register the {} binding: it names `system/shut-down`, which runs only with System Command Automation on.",
+                rendered("alt+cmd+s")
+            )]
         );
         assert!(targets.contains_key(&"alt+cmd+l".parse().unwrap()));
         assert_eq!(
@@ -835,7 +843,7 @@ mod tests {
             if command.trim().is_empty() {
                 assert_eq!(
                     configured_targets(&config).err().unwrap(),
-                    "⌥⌘G needs a shell command."
+                    format!("{} needs a shell command.", rendered("alt+cmd+g"))
                 );
             } else {
                 let targets = configured_targets(&config).unwrap();
@@ -867,7 +875,7 @@ mod tests {
         let mut targets = configured.clone();
         let problems = filter_unavailable(&mut targets, Some(&catalog), &|_| Ok(()));
         assert_eq!(problems.len(), 1);
-        assert!(problems[0].contains("⌥⌘T") && problems[0].contains("fixture.sh"));
+        assert!(problems[0].contains(&rendered("alt+cmd+t")) && problems[0].contains("fixture.sh"));
         assert!(!targets.contains_key(&shortcut));
         assert_eq!(targets.len(), 2);
 
@@ -909,10 +917,11 @@ mod tests {
         let problems = filter_unavailable(&mut targets, None, &off);
         assert_eq!(problems.len(), 2, "{problems:?}");
         assert!(
-            problems
-                .iter()
-                .any(|problem| problem
-                    == "Couldn't register the ⇧⌘V binding: it names `clipboard`, which is off."),
+            problems.iter().any(|problem| *problem
+                == format!(
+                    "Couldn't register the {} binding: it names `clipboard`, which is off.",
+                    rendered("shift+cmd+v")
+                )),
             "{problems:?}"
         );
         assert_eq!(targets.len(), 2, "the panel and the app binding stay");
@@ -926,7 +935,7 @@ mod tests {
             .insert("Command+Space".into(), dupin("clipboard", None));
         assert_eq!(
             configured_targets(&config).err().unwrap(),
-            "⌘Space is assigned more than once."
+            format!("{} is assigned more than once.", rendered("cmd+space"))
         );
         let shortcut: Shortcut = "cmd+space".parse().unwrap();
         assert_eq!(

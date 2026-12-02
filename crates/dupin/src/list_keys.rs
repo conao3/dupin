@@ -78,7 +78,11 @@ fn reserved(shortcut: &Shortcut) -> Option<&'static str> {
             Some("already moves through the lists or the field")
         }
         Enter | Escape | Tab | Space | Backspace | Delete => Some("is already one of the panel's keys"),
-        _ if m.cmd => Some("is left to the panel's and the field's ⌘ commands"),
+        _ if m.cmd => Some(if cfg!(target_os = "macos") {
+            "is left to the panel's and the field's ⌘ commands"
+        } else {
+            "is left to the panel's and the field's Ctrl commands"
+        }),
         KeyK if m.ctrl => Some("already shows a result's actions"),
         KeyA | KeyE | KeyB | KeyF | KeyD | KeyH if m.ctrl && !m.alt => Some("already edits the search field"),
         _ => None,
@@ -124,7 +128,12 @@ mod tests {
 
     #[test]
     fn list_keys_refuse_what_the_panel_field_or_a_hotkey_already_uses() {
-        assert_eq!(check(&config("ctrl+p", "ctrl+n")), Ok(()));
+        let (up, down) = if cfg!(target_os = "macos") {
+            ("ctrl+p", "ctrl+n")
+        } else {
+            ("alt+p", "alt+n")
+        };
+        assert_eq!(check(&config(up, down)), Ok(()));
         assert_eq!(check(&config("alt+i", "f2")), Ok(()));
         for taken in [
             "j",
@@ -133,7 +142,11 @@ mod tests {
             "alt+down",
             "ctrl+tab",
             "ctrl+enter",
-            "cmd+j",
+            if cfg!(target_os = "macos") {
+                "cmd+j"
+            } else {
+                "ctrl+j"
+            },
             "ctrl+k",
             "ctrl+shift+k",
             "ctrl+a",
@@ -143,16 +156,13 @@ mod tests {
             assert!(check(&config(taken, "")).is_err(), "{taken}");
             assert!(check(&config("", taken)).is_err(), "{taken}");
         }
-        let error = check(&config("ctrl+n", "ctrl+n")).unwrap_err();
-        assert!(
-            error.starts_with("`up_key`: ⌃N is assigned to the Down key"),
-            "{error}"
-        );
+        let error = check(&config(down, down)).unwrap_err();
+        assert!(error.contains("is assigned to the Down key"), "{error}");
         let bound = Config {
-            bindings: Config::parse("[bindings.\"ctrl+alt+l\"]\ntarget = \"command\"\ncommand = \"true\"")
+            bindings: Config::parse("[bindings.\"alt+l\"]\ntarget = \"command\"\ncommand = \"true\"")
                 .unwrap()
                 .bindings,
-            ..config("ctrl+alt+l", "")
+            ..config("alt+l", "")
         };
         assert!(check(&bound).unwrap_err().contains("a command binding"));
         assert!(

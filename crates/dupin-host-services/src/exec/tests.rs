@@ -2,6 +2,15 @@ use super::*;
 use std::assert_matches;
 use std::cell::RefCell;
 
+fn test_executable(program: &str) -> Target {
+    let path = std::env::var_os("PATH").unwrap();
+    let program = std::env::split_paths(&path)
+        .map(|folder| folder.join(program))
+        .find(|path| path.is_file())
+        .expect("the test program is on PATH");
+    Target::parse(program.to_str().unwrap()).unwrap()
+}
+
 fn text(max_bytes: usize) -> Input {
     Input {
         kind: InputKind::Text {
@@ -573,7 +582,7 @@ fn output_reaches_the_guest_only_with_the_grant_flag_and_within_its_bound() {
     let make = |return_output| {
         Profile::new(
             "echo",
-            Target::parse("/bin/echo").unwrap(),
+            test_executable("echo"),
             &["fixed"],
             BTreeMap::new(),
             Options {
@@ -661,7 +670,7 @@ fn only_a_profile_that_asks_for_the_ssh_agent_receives_its_socket() {
     let make = |ssh_agent| {
         Profile::new(
             "ssh",
-            Target::parse("/usr/bin/true").unwrap(),
+            test_executable("true"),
             &["{host}"],
             inputs([("host", text(64))]),
             Options {
