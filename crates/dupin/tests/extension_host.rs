@@ -1,5 +1,3 @@
-//! The extension host as Dupin ships it: this package's `dupin` executable started with
-//! `--extension-host`, which runs guests only where it has a sandbox: macOS.
 #![cfg(target_os = "macos")]
 
 use dupin_spawn::Command;
@@ -46,7 +44,6 @@ fn the_dupin_executable_serves_as_the_extension_host() {
     assert!(host.helper_pid(&package).is_some());
 }
 
-/// Run with `cargo test --release -p dupin --test extension_host -- --ignored --nocapture`.
 #[test]
 #[ignore = "a measurement, not a check"]
 fn latency_through_the_extension_host() {
@@ -125,7 +122,6 @@ fn summary(mut samples: Vec<Duration>) -> String {
     )
 }
 
-/// The 400-candidate search from `experiments/js-runtime`, with the same generated data.
 fn search_source() -> String {
     let adjectives = [
         "amber", "brisk", "cobalt", "dusty", "eager", "frosty", "gentle", "hollow", "ivory", "jolly", "keen",

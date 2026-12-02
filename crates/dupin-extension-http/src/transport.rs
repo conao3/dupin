@@ -14,11 +14,7 @@ use crate::{CancelToken, HttpError, Limits, Method};
 const POLL: Duration = Duration::from_millis(20);
 const STDERR_CAP: usize = 4096;
 
-/// curl reads its options from this descriptor, so guest headers and the URL never appear in
-/// its argument list, which any process of the same user can read.
 const CONFIG_FD: RawFd = 3;
-/// curl writes every response head here, keeping stdout for the body alone: on a shared stream
-/// chunked trailers would land after the body and be read as part of it.
 const HEADERS_FD: RawFd = 4;
 
 pub(crate) struct Exchange<'a> {
@@ -40,8 +36,6 @@ pub(crate) struct Raw {
     pub(crate) body: Vec<u8>,
 }
 
-/// A running curl. Dropping it kills curl, so a cancelled or capped fetch never leaves a
-/// transfer running.
 struct Curl(Child);
 
 impl Curl {
@@ -57,7 +51,6 @@ impl Drop for Curl {
     }
 }
 
-/// A curl config file: one option per line, values quoted.
 #[derive(Default)]
 struct Config(String);
 
@@ -83,7 +76,6 @@ impl Config {
 
 impl Exchange<'_> {
     fn arguments() -> [String; 3] {
-        // `--disable` must come first: it stops curl reading `.curlrc`.
         [
             "--disable".to_owned(),
             "--config".to_owned(),
@@ -105,7 +97,6 @@ impl Exchange<'_> {
         config.option("user-agent", self.user_agent);
         config.option("dump-header", &format!("/dev/fd/{HEADERS_FD}"));
         match self.method {
-            // curl compares an advertised length with `max-filesize` even when no body follows.
             Method::Head => {
                 config.flag("head");
                 config.option("output", "/dev/null");
@@ -119,7 +110,6 @@ impl Exchange<'_> {
         }
         config.option("header", "Expect:");
         for (name, value) in self.headers {
-            // `Name:` with nothing after it tells curl to drop the header; `Name;` sends it empty.
             config.option(
                 "header",
                 &if value.is_empty() {
@@ -183,8 +173,6 @@ impl Exchange<'_> {
         let (stderr, stderr_writer) = io::pipe().map_err(start_failed)?;
         let (config_reader, mut config_writer) = io::pipe().map_err(start_failed)?;
         let (headers_reader, headers_writer) = io::pipe().map_err(start_failed)?;
-        // The command holds the child's ends until it is dropped here, and ours would keep its
-        // output streams from ending.
         let mut child = Curl(
             Command::new(self.curl)
                 .args(Self::arguments())
@@ -325,8 +313,6 @@ impl<'a> Parser<'a> {
     }
 }
 
-/// The final response head from curl's header stream, which holds interim 1xx heads before it
-/// and chunked trailers after it.
 fn final_head(mut stream: &[u8]) -> Result<(u16, Vec<(String, String)>), HttpError> {
     while let Some(end) = find_blank_line(stream) {
         let (status, headers) = parse_head(&stream[..end])?;

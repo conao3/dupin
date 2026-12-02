@@ -1,6 +1,3 @@
-//! Filename, recency and path signals for file search. This module only scores supplied data;
-//! it does not inspect the filesystem or read platform configuration.
-
 use std::path::{Component, Path, PathBuf};
 
 use crate::fuzzy;
@@ -14,18 +11,12 @@ const MAX_DEPTH_PENALTY: i32 = 48;
 const NOISE_DEMOTION: i32 = 320;
 const MAX_SCORE: i32 = 16_384;
 
-/// File timestamps in seconds since the Unix epoch, when available.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FileDates {
     pub last_used: Option<u64>,
     pub modified: Option<u64>,
 }
 
-/// Score a file from its display title, timestamps and lexical path.
-///
-/// Query words are matched independently, so they may occur in any order. A word absent from the
-/// title contributes no filename score but does not reject the result. `demotions` must already
-/// have any platform-specific home-directory expansion applied.
 pub fn score(
     query: &str,
     title: &str,
@@ -65,7 +56,6 @@ pub fn score(
     ));
     total = total.saturating_sub(depth_penalty(path));
     if !demotions.is_empty() && is_demoted(path, demotions) {
-        // A noisy file's words count as scattered matches at best.
         let words = i32::try_from(seen_words.len()).unwrap_or(i32::MAX);
         total = total
             .saturating_sub(NOISE_DEMOTION)

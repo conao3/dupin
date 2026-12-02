@@ -19,8 +19,6 @@ def sizes [binary: int]: nothing -> record {
 }
 
 def main [] {
-
-    # Every file counts once, hidden ones too, by the part of the bundle it is in.
     let app = mktemp --directory | path join Dupin.app
     let resources = $app | path join Contents/Resources
     mkdir ($app | path join Contents/MacOS) ($resources | path join extensions/emoji/dist)
@@ -44,7 +42,6 @@ def main [] {
     }
     assert equal $measured.extensions {emoji: 3}
 
-    # Growth is marked over 1% or 100 KiB; shrinking never is.
     assert equal (change 1000 1010) {text: "+10 B (+1.00%)", notable: false}
     assert equal (change 1000 1011) {text: "+11 B (+1.10%)", notable: true}
     assert equal (change 20000000 20102400) {text: "+102,400 B (+0.51%)", notable: false}
@@ -55,7 +52,6 @@ def main [] {
     assert equal (human 1023) "1023 B"
     assert equal (human 20879056) "19.91 MiB"
 
-    # The report reads a pull request's JSON with a token that can comment.
     assert equal (sizes 100 | checked) (sizes 100)
     assert error { sizes 100 | update sizes.binary "100" | checked }
     assert error { sizes 100 | update sizes.binary (-1) | checked }

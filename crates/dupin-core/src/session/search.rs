@@ -17,7 +17,6 @@ pub(super) struct ProviderState {
     pub(super) fallback: bool,
     candidate_limit: usize,
     pub(super) result_limit: usize,
-    /// What the provider said to show when it finds nothing.
     pub(super) empty_text: Option<String>,
 }
 
@@ -39,7 +38,6 @@ pub(super) enum ProviderPhase {
 }
 
 impl SearchState {
-    /// The provider and item ID behind a key of the current candidates, shown or not.
     fn locate(&self, matches: impl Fn(&CommandId, &Item) -> bool) -> Option<(CommandId, String)> {
         self.providers.iter().find_map(|(origin, state)| {
             state
@@ -50,9 +48,6 @@ impl SearchState {
         })
     }
 
-    /// Put `item` where the row with layout key `row` was, as after the entry it showed was
-    /// renamed. The row keeps its place and rank; when `item` is already a candidate, the old
-    /// row just goes.
     fn replace(&mut self, row: &str, mut item: Item) -> bool {
         let matches = |origin: &CommandId, item: &Item| format!("{origin}:{}", item.id) == row;
         let visible = self
@@ -78,7 +73,6 @@ impl SearchState {
             item.score = self.items[index].score;
         }
         if let Some(provider) = self.providers.get_mut(&origin) {
-            // A refresh may have cleared the candidates while keeping the old rows on screen.
             provider.ids.insert(id.clone());
             if id != item.id && provider.items.iter().any(|row| row.id == item.id) {
                 self.remove(&origin, &id);
@@ -139,7 +133,6 @@ impl SearchState {
     fn forget_path(&mut self, id: &str) {
         for provider in self.providers.values_mut() {
             provider.items.retain(|row| row.id != id);
-            // A batch already on its way may still contain the old path.
             provider.ids.insert(id.to_owned());
         }
         self.remove_visible(id, |_| true);
@@ -186,7 +179,6 @@ impl Session {
                 .is_some_and(|s| s.phase == ProviderPhase::Pending)
     }
 
-    /// Update the search where a rename completed, including one covered by the destination picker.
     pub fn replace(&mut self, row: &str, item: Item) -> bool {
         let search = self
             .destination
@@ -203,7 +195,6 @@ impl Session {
         search.forget(key)
     }
 
-    /// Remove `origin`'s rows that `forget` picks, shown or not, without searching again.
     pub fn forget_rows(&mut self, origin: &CommandId, forget: impl Fn(&Item) -> bool) {
         self.search.forget_rows(origin, &forget);
         if let Some(destination) = &mut self.destination {
@@ -211,7 +202,6 @@ impl Session {
         }
     }
 
-    /// Remove a moved path even if the search changed while the operation ran.
     pub fn forget_path(&mut self, path: &Path) {
         let id = path.to_string_lossy();
         self.search.forget_path(&id);
@@ -347,8 +337,6 @@ impl Session {
             }
             return true;
         }
-        // An alias's app or file is shown once, where the alias puts it, as the row a provider
-        // found for it when one did, so it keeps that row's actions.
         let mut found = HashMap::new();
         let (kept_items, kept_origins): (Vec<_>, Vec<_>) = items
             .into_iter()
@@ -478,7 +466,6 @@ impl Session {
 
     pub(super) fn clear_results(&mut self) {
         self.search.selection_held = false;
-        // Bump the generation so answers still in flight are recognized as stale.
         self.advance_generation();
         self.search.items.clear();
         self.search.origins.clear();

@@ -1,6 +1,3 @@
-//! The system UI font (San Francisco) as bytes, for Rune to draw text in, and the installed
-//! families Settings offers for `theme.font_family`.
-
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::path::PathBuf;
@@ -12,13 +9,6 @@ use objc2_core_text::{
     kCTFontURLAttribute,
 };
 
-/// The system UI font's file, mapped for the life of the process, or `None` when CoreText
-/// names no file or it can't be mapped.
-///
-/// Rune treats only the fonts an app hands it as covering text: a character outside them is
-/// looked up through CoreText's fallback, which takes about a second cold, even when the
-/// system font has it. Handing Rune the system font's bytes keeps that lookup for the
-/// characters San Francisco lacks.
 pub fn system_ui_font() -> Option<&'static [u8]> {
     let file = File::open(system_ui_font_path()?).ok()?;
     // SAFETY: A system font file under /System, which is read-only and never truncated while
@@ -27,8 +17,6 @@ pub fn system_ui_font() -> Option<&'static [u8]> {
     Some(Box::leak(Box::new(map)))
 }
 
-/// Every installed font's family name, as Font Book lists them, sorted case-insensitively.
-/// Names hidden from Font Book (`.SF NS` and friends) stay out.
 pub fn installed_families() -> Vec<String> {
     // SAFETY: Matching the available fonts' descriptors only reads the font database.
     let Some(descriptors) =
@@ -79,7 +67,6 @@ mod tests {
     #[test]
     fn maps_the_system_ui_font() {
         let font = system_ui_font().expect("CoreText names the system UI font's file");
-        // An sfnt: TrueType outlines (0x00010000) or a collection ('ttcf').
         assert!(font.starts_with(&[0, 1, 0, 0]) || font.starts_with(b"ttcf"));
     }
 

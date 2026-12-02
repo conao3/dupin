@@ -1,10 +1,3 @@
-//! Fixtures: JSON files in a package's `fixtures/` folder that replay input against the package
-//! and state what it should answer. `dupin ext test` runs every one through the extension host;
-//! `dupin ext render` renders one step's panel. A fixture fixes everything a run could otherwise
-//! take from the machine: the clock, `Math.random`'s seed, the locale, the time zone, the theme
-//! and the window. Each host service an extension asks for is answered from the fixture's
-//! `replies`, never from the machine.
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -13,14 +6,12 @@ use dupin_js_runtime::row::{Row, RowAction, RowEffect};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-/// The format version a fixture states in `"fixture"`.
 const VERSION: u32 = 1;
 const FOLDER: &str = "fixtures";
 const MAX_FIXTURE_BYTES: usize = 1024 * 1024;
 const MAX_FIXTURES: usize = 64;
 pub const MAX_STEPS: usize = 64;
 pub const MAX_QUERY_BYTES: usize = 4096;
-/// What a step may expect, as keys of its outcome.
 const EXPECTATIONS: [&str; 11] = [
     "rows",
     "view",
@@ -45,8 +36,6 @@ pub struct Fixture {
     pub environment: Environment,
     #[serde(default, skip_serializing_if = "Replies::is_empty")]
     pub replies: Replies,
-    /// What the package's feature chose, which `ctx.preferences` holds in place of declared
-    /// defaults.
     #[serde(default, skip_serializing_if = "Map::is_empty")]
     pub preferences: Map<String, Value>,
     pub steps: Vec<Step>,
@@ -55,7 +44,6 @@ pub struct Fixture {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct Environment {
-    /// A UTC time, `YYYY-MM-DDTHH:MM:SSZ` with optional milliseconds, at which the clock stands.
     pub now: String,
     pub seed: u32,
     pub locale: String,
@@ -96,9 +84,7 @@ impl Theme {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Window {
-    /// The panel's width in points, as `[theme] panel_width` sets it.
     pub width: u16,
-    /// Points; the panel's own height, fitted to its content, when left out.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub height: Option<u16>,
     pub scale: u8,
@@ -114,35 +100,23 @@ impl Default for Window {
     }
 }
 
-/// One thing the user does. Exactly one of `query`, `select`, `activate`, `event`, `back`,
-/// `fill` and `submit` is given.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Step {
-    /// Typed after the keyword, or on the page a view opened, replacing the query; the step
-    /// waits for the answer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     query: Option<String>,
-    /// Moves the selection to this row, counting from 0.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     select: Option<usize>,
-    /// Chooses the selected row's action with this title or id. A `run` action calls the
-    /// package's handler as Enter would; any other effect is recorded, never carried out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     activate: Option<String>,
-    /// Calls the package's `events[event]` with `data`, as a watch Dupin keeps for it would.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     event: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     data: Option<Value>,
-    /// `true`: closes the page on top, as Esc does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     back: Option<bool>,
-    /// Fills in the form on screen: a field's text, a checkbox's `true` or `false`, or the
-    /// `value` of a select's option, by field ID.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     fill: Option<Map<String, Value>>,
-    /// `true`: submits the form on screen, as ⌘Enter does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     submit: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -184,7 +158,6 @@ impl Step {
 }
 
 impl Action<'_> {
-    /// The step as the report names it, such as `query "Dupin"`.
     pub fn describe(&self) -> String {
         match self {
             Action::Query(query) => format!("query {}", Value::from(*query)),
@@ -201,73 +174,41 @@ impl Action<'_> {
     }
 }
 
-/// What the host services answer, by capability, in place of the network, files, programs,
-/// storage, the clipboard, dictionaries and calendars. A request the fixture has no reply for
-/// fails as `unavailable`; nothing falls through to this Mac.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Replies {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub http: Vec<HttpReply>,
-    /// Each `files` scope's contents by name: the text of a `file` scope, or a `directory`
-    /// scope's files by relative path.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub files: BTreeMap<String, FilesReply>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub exec: Vec<ExecReply>,
-    /// The data of each record the package's storage holds when the fixture starts, oldest
-    /// first.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub storage: Vec<Value>,
-    /// What a clipboard read returns: content such as `{ "type": "text", "text": … }`, or
-    /// `null` for an empty clipboard. Left out, reading fails as `unavailable`.
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "present")]
     pub clipboard: Option<Value>,
-    /// Each term's entries, in the dictionary service's shape.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub dictionary: BTreeMap<String, Vec<Value>>,
-    /// Each expression's answer, in the calculator service's shape, or `null` for one it
-    /// doesn't answer.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub calculator: BTreeMap<String, Value>,
-    /// The events a calendar read sees, in the calendar service's shape.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub calendar: Vec<Value>,
-    /// The displays and the focused window the windows service reports. Left out, reading or
-    /// moving a window fails as `unavailable`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub windows: Option<WindowsReply>,
-    /// The app in front and the file it showed when the panel opened, in the context service's
-    /// shapes. Left out, reading them fails as `unavailable`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub context: Option<ContextReply>,
-    /// The apps that run, in the apps service's shapes, and which of them refuse a plain quit.
-    /// Left out, listing or quitting them fails as `unavailable`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub apps: Option<AppsReply>,
-    /// The sound devices, in the audio service's `{ outputs, inputs }` shape, with an optional
-    /// `volumeSteps` that every volume set is rounded to, as many devices round it. Choosing a
-    /// default, a volume or mute changes them for the steps after. Left out, listing or
-    /// changing them fails as `unavailable`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub audio: Option<Value>,
-    /// The contacts a read sees, in the order Contacts lists them, as the contacts service
-    /// reads cards: `[{ id, name?, organization?, emails?, phones? }]`, each address and number
-    /// `{ label?, value }`. Left out, reading them fails as `unavailable`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub contacts: Option<Value>,
-    /// The paired Bluetooth devices, in the bluetooth service's shape, and which of them refuse
-    /// to connect or disconnect. Left out, listing or connecting them fails as `unavailable`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bluetooth: Option<BluetoothReply>,
-    /// Your decision on each declared scope, named as grant files name it, such as
-    /// `http:https://api.github.com` or `clipboard:read`. A scope left out is allowed.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub consent: BTreeMap<String, Consent>,
 }
 
-/// Keeps a `null` that is written apart from a key that is left out, which serde would
-/// otherwise read alike.
 fn present<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<Value>, D::Error> {
     Value::deserialize(deserializer).map(Some)
 }
@@ -304,7 +245,6 @@ pub struct HttpResponse {
     pub status: u16,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub headers: BTreeMap<String, String>,
-    /// The body as text; `json` gives it as JSON instead.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     body: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -328,30 +268,21 @@ impl HttpResponse {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WindowsReply {
-    /// Each display in the windows service's shape, the primary one first.
     pub displays: Vec<Value>,
-    /// The focused window and its app in the windows service's shape, which a move updates,
-    /// or `null` for none.
     pub focused: Value,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ContextReply {
-    /// `{ name, bundleId, pid }`, or `null` (as left out) for none.
     pub frontmost: Value,
-    /// `{ path }`, or `null` (as left out) for none.
     pub document: Value,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct AppsReply {
-    /// `[{ name, bundleId?, pid, path?, active?, hidden? }]`. Hiding one marks it hidden, and
-    /// quitting one leaves it out from then on.
     pub running: Value,
-    /// The PIDs of the apps that stay after a plain quit, as one asking to save does; only a
-    /// forced quit ends them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub refuse: Vec<u32>,
 }
@@ -359,11 +290,7 @@ pub struct AppsReply {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct BluetoothReply {
-    /// `[{ name, address, connected, kind }]`. Connecting one marks it connected, and
-    /// disconnecting one marks it disconnected.
     pub devices: Value,
-    /// The addresses of the devices that stay as they were when asked to connect or
-    /// disconnect, as one out of range does.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub refuse: Vec<String>,
 }
@@ -378,10 +305,7 @@ pub enum FilesReply {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ExecReply {
-    /// The profile's name as `dupin.capabilities.exec` declares it, `@script:` included.
     pub profile: String,
-    /// The arguments the run must have, after its inputs fill the template. Matches any when
-    /// left out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub args: Option<Vec<String>>,
     #[serde(default)]
@@ -396,13 +320,10 @@ pub struct ExecReply {
 #[serde(rename_all = "kebab-case")]
 pub enum Consent {
     Allow,
-    /// Granted, then revoked.
     Deny,
-    /// Not answered yet, so a request needs consent.
     Pending,
 }
 
-/// A relative path inside a files scope: plain names joined by `/`.
 fn is_relative_path(path: &str) -> bool {
     !path.is_empty()
         && path.len() <= 512
@@ -411,7 +332,6 @@ fn is_relative_path(path: &str) -> bool {
             .all(|part| !part.is_empty() && part != "." && part != ".." && !part.contains('\0'))
 }
 
-/// Reads and checks the fixture in `bytes`. `name` is the file's path inside the package.
 pub fn parse(name: &str, bytes: &[u8]) -> Result<Fixture, Diagnostic> {
     let invalid = |message: String| Diagnostic::new("invalid-fixture", message).file(name);
     if bytes.len() > MAX_FIXTURE_BYTES {
@@ -547,7 +467,6 @@ pub fn parse(name: &str, bytes: &[u8]) -> Result<Fixture, Diagnostic> {
     Ok(fixture)
 }
 
-/// `"2026-01-01T09:00:00Z"`, optionally with `.sss`, as milliseconds since the epoch.
 pub fn parse_time(text: &str) -> Option<i64> {
     let text = text.strip_suffix('Z')?;
     let (date, time) = text.split_once('T')?;
@@ -596,7 +515,6 @@ pub fn parse_time(text: &str) -> Option<i64> {
     {
         return None;
     }
-    // Howard Hinnant's days_from_civil.
     let y = if month <= 2 { year - 1 } else { year };
     let era = y.div_euclid(400);
     let yoe = y - era * 400;
@@ -615,7 +533,6 @@ fn is_locale(tag: &str) -> bool {
         && tag.len() <= 35
 }
 
-/// A tz database name: words of letters, digits, `_`, `-` and `+` joined by `/`, never `..`.
 fn is_time_zone(name: &str) -> bool {
     name.len() <= 64
         && !name.is_empty()
@@ -629,8 +546,6 @@ fn is_time_zone(name: &str) -> bool {
         })
 }
 
-/// The `.json` files in the package's `fixtures/` folder, by name. Symbolic links are refused, so
-/// a fixture can't make the runner read outside the package.
 pub fn discover(package: &Path) -> Result<Vec<(String, PathBuf)>, Diagnostic> {
     let folder = package.join(FOLDER);
     let unreadable = |error: std::io::Error| {
@@ -684,7 +599,6 @@ pub fn discover(package: &Path) -> Result<Vec<(String, PathBuf)>, Diagnostic> {
     Ok(found)
 }
 
-/// Reads the fixture at `path`, at most [`MAX_FIXTURE_BYTES`] of it.
 pub fn read(name: &str, path: &Path) -> Result<Fixture, Diagnostic> {
     use std::io::Read;
     let mut bytes = Vec::new();
@@ -696,7 +610,6 @@ pub fn read(name: &str, path: &Path) -> Result<Fixture, Diagnostic> {
     parse(name, &bytes)
 }
 
-/// The fixture as `--update` writes it: tab-indented JSON, keys in the format's order.
 pub fn to_json(fixture: &Fixture) -> String {
     let mut out = Vec::new();
     let mut serializer = serde_json::Serializer::with_formatter(
@@ -710,7 +623,6 @@ pub fn to_json(fixture: &Fixture) -> String {
     String::from_utf8(out).expect("JSON is UTF-8")
 }
 
-/// The rows of an answer as fixtures state them: what Dupin shows and what each action does.
 pub fn rows(rows: &[Row]) -> Value {
     rows.iter()
         .map(|row| {
@@ -768,8 +680,6 @@ pub fn rows(rows: &[Row]) -> Value {
         .collect()
 }
 
-/// What choosing an action does, as `{ "copy": … }`, `{ "paste": … }`, `{ "url": … }` or
-/// `{ "run": … }`.
 fn effect(effect: &RowEffect) -> Map<String, Value> {
     let (key, value) = match effect {
         RowEffect::Copy { text } => ("copy", Value::from(text.clone())),
@@ -782,8 +692,6 @@ fn effect(effect: &RowEffect) -> Map<String, Value> {
     Map::from_iter([(key.to_owned(), value)])
 }
 
-/// What choosing `action` does, as [`effect`] states it, with `"template": true` when Dupin
-/// fills its placeholders.
 pub fn chosen(action: &RowAction) -> Map<String, Value> {
     let mut entry = effect(&action.effect);
     if action.template {
@@ -792,18 +700,14 @@ pub fn chosen(action: &RowAction) -> Map<String, Value> {
     entry
 }
 
-/// The error an answer failed with, as fixtures state it.
 pub fn error(diagnostic: &Diagnostic) -> Value {
     let mut error = serde_json::to_value(diagnostic).expect("a diagnostic always serializes");
-    // What host error the guest let through is for Dupin's panel; the message says it already.
     if let Some(error) = error.as_object_mut() {
         error.remove("cause");
     }
     error
 }
 
-/// Where `actual` differs from `expected`, for the keys `expected` names. Each difference names
-/// the JSON path, such as `rows[0].title`.
 pub fn compare(expected: &Map<String, Value>, actual: &Map<String, Value>) -> Vec<Difference> {
     let mut differences = Vec::new();
     for (key, want) in expected {
@@ -816,10 +720,8 @@ pub fn compare(expected: &Map<String, Value>, actual: &Map<String, Value>) -> Ve
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Difference {
     path: String,
-    /// Absent when the outcome has something the fixture doesn't expect.
     #[serde(skip_serializing_if = "Option::is_none")]
     expected: Option<Value>,
-    /// Absent when the outcome lacks something the fixture expects.
     #[serde(skip_serializing_if = "Option::is_none")]
     actual: Option<Value>,
 }

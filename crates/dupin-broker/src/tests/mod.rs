@@ -41,8 +41,6 @@ fn key(value: &str) -> ScopeKey {
 }
 
 impl Broker {
-    /// Consents to `key` exactly as the installed revision declares it, as the host does with
-    /// the prompt it just showed.
     #[track_caller]
     fn approve(
         &mut self,
@@ -64,7 +62,6 @@ fn caps(value: serde_json::Value) -> Capabilities {
     Capabilities::parse(&value).unwrap_or_else(|diagnostics| panic!("{diagnostics:#?}"))
 }
 
-/// Every capability, as the example in docs/capability-broker.md declares them.
 fn everything() -> Capabilities {
     caps(json!({
         "http": [{ "origin": "https://api.github.com", "methods": ["GET", "POST"] }],

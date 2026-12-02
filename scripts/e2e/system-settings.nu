@@ -80,7 +80,6 @@ export def system-pane [out: path] {
         cp $log ($out | path join bluetooth-evidence-after-trace.log)
         null
     } catch {|error| $error }
-    # The absence check above establishes ownership of this CI-launched app.
     let cleanup_failure = try {
         ^osascript -e 'tell application "System Settings" to quit'
         null

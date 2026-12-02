@@ -1,5 +1,3 @@
-//! Checking installed folders against the installed extensions list as the launcher loads them.
-
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -7,12 +5,8 @@ use std::time::SystemTime;
 use crate::hash::{self, content_hash};
 use crate::lock::LockStore;
 
-/// Remembers each folder's file list and verdict, so a rescan rehashes only folders whose files
-/// or locked hash changed.
 pub struct Integrity {
     lock: Box<dyn LockStore>,
-    /// The names of the packages bundled with the launcher, as [`crate::Installer`] reserves
-    /// them.
     bundled: BTreeSet<String>,
     verdicts: HashMap<PathBuf, Verdict>,
 }
@@ -24,7 +18,6 @@ struct Verdict {
 }
 
 impl Integrity {
-    /// Checks folders against the list in `lock`, read again for each check.
     pub fn new(lock: Box<dyn LockStore>, bundled: BTreeSet<String>) -> Self {
         Self {
             lock,
@@ -33,11 +26,6 @@ impl Integrity {
         }
     }
 
-    /// Why the extension in `folder` must stay off, or `None` when the lock doesn't list it or
-    /// its contents still match. An unreadable lock keeps every folder off, so damaging the lock
-    /// can't switch the check off. An installed package with a bundled package's name stays
-    /// off too: `install` refuses such a name, but one installed before a later Dupin bundled
-    /// it would otherwise replace the built-in after the upgrade.
     pub fn check(&mut self, folder: &Path) -> Option<String> {
         let lock = match self.lock.read() {
             Ok(lock) => lock,

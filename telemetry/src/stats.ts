@@ -10,7 +10,6 @@ const PUBLIC_STATS_CACHE_TAG = 'public-stats';
 const BROWSER_MAX_AGE_SECONDS = 300;
 const PENDING_ROLLUP_MAX_AGE_SECONDS = 60;
 
-// A KV read can still return the previous snapshot right after the rollup purges the cache tag. Caching a snapshot without yesterday only briefly keeps such a read from hiding the new aggregate until the next rollup.
 function edgeMaxAge(snapshot: PublicStats | null, now: number): number {
 	if (snapshot?.days.at(-1)?.date !== previousUtcDay(now)) return PENDING_ROLLUP_MAX_AGE_SECONDS;
 	return Math.max(PENDING_ROLLUP_MAX_AGE_SECONDS, Math.floor((nextRollupTime(now) - now) / 1000));

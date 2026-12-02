@@ -2,7 +2,6 @@ use rune::Tx;
 
 use super::{Busy, PendingPaste, Ui};
 
-/// A snippet's text as Enter found it, with the time its placeholders show.
 pub(super) struct SnippetRun {
     text: String,
     now: dupin_core::snippets::LocalTime,
@@ -17,7 +16,6 @@ impl SnippetRun {
     }
 }
 
-/// Text an extension row copies or pastes: as it is, or a template filled in as a snippet is.
 pub(super) enum RowText {
     Plain(String),
     Template(SnippetRun),
@@ -34,12 +32,9 @@ impl RowText {
 }
 
 impl Ui {
-    /// The stored snippets changed, from Settings or the launcher's form, or were first read:
-    /// the command is suggested again once there is one, and its list shows them.
     pub(crate) fn snippets_changed(&mut self, tx: &mut Tx) {
         let config = self.configuration.values.borrow().clone();
         self.apply_config(&config, tx);
-        // A page of the package's own refreshes as its action ends; only the list is searched again.
         if self.session.command_id().as_str() == crate::features::snippets::SNIPPETS
             && self.session.depth() == 0
         {
@@ -48,7 +43,6 @@ impl Ui {
         }
     }
 
-    /// Copy the snippet now, or paste it once the panel closes if access is granted.
     pub(super) fn run_snippet(&mut self, text: String, paste: bool, tx: &mut Tx) {
         let snippet = SnippetRun::now(text);
         if paste && !rune::tooling::is_headless() && self.may_paste(crate::features::snippets::PASTE_NOTICE) {
@@ -58,8 +52,6 @@ impl Ui {
         }
     }
 
-    /// Whether Dupin may paste for the user; when it may not, `notice` explains why once the
-    /// panel has closed, unless macOS is asking right now.
     pub(super) fn may_paste(&mut self, notice: &str) -> bool {
         if dupin_mac::paste::allowed() {
             return true;
@@ -70,7 +62,6 @@ impl Ui {
         false
     }
 
-    /// Copies the text, or pastes it into the frontmost app, which must already be in front.
     pub(super) fn hand_over(&self, text: RowText, paste: bool, tx: &mut Tx) {
         match text {
             RowText::Template(snippet) => self.deliver_snippet(snippet, paste, tx),
@@ -102,7 +93,6 @@ impl Ui {
         }
     }
 
-    /// Pastes `text` into the frontmost app, which must already be in front.
     pub(super) fn paste_text(&self, text: String) {
         let me = self.me.clone();
         let busy = Busy::new(self.running.clone());

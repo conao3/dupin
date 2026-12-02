@@ -26,13 +26,6 @@ type CopiedFile = {
 	handle?: string;
 };
 
-/**
- * A record of the package's storage: a copy, or a note that copies went, for `items`. `seq` is
- * one more than the newest record's before it, so `items` can tell what was stored since it
- * last listed even when a copy made again keeps its record's ID. The newest record always holds
- * the highest `seq` given, so the next one's stays above every one `items` has seen: a note that
- * is the newest is never deleted, and a note takes the place of a newest copy deleted unseen.
- */
 type Stored = (
 	| { kind: 'text'; text: string; source?: string }
 	| { kind: 'image'; width: number; height: number; size: number; source?: string }
@@ -43,11 +36,6 @@ type Stored = (
 
 type Copy = Extract<Stored, { kind: 'text' | 'image' | 'files' }>;
 
-/**
- * Where `items` is, in short keys to fit the 256 bytes Dupin keeps: `s` the newest `seq` it
- * listed, `o` the oldest copy it kept, `b` the bytes its rows cost by `cost`, and while it pages,
- * `n` the rows it expects, `l` the rows listed, `p` the parts sent and `c` storage's cursor.
- */
 interface Cursor {
 	s: number;
 	o: number;
@@ -67,36 +55,23 @@ const RETENTION_MS: Record<Preferences['retention'], number> = {
 	forever: Infinity,
 };
 const TITLE_CHARS = 200;
-/** What Dupin takes in a title, a subtitle, a match text and a file path, in UTF-8 bytes. */
 const TITLE_BYTES = 512;
 const SUBTITLE_BYTES = 2048;
 const MATCH_BYTES = 64 * 1024;
 const FILE_BYTES = 4096;
 const METADATA_BYTES = 512;
-/** A title is cut no shorter than this to make room for the rows after it. */
 const MIN_TITLE_BYTES = 48;
-/**
- * What a row costs beyond its title, subtitle, match text and file, as Dupin counts a
- * catalogue's text: its ID and its actions' IDs, titles, handlers and data, with room to spare.
- */
 const ROW_BYTES = 480;
-/** What a typical row costs at least, reserved for each row a load has yet to list. */
 const TYPICAL_MIN_ROW = ROW_BYTES + MIN_TITLE_BYTES + 32;
-/** What any row costs at least: a page is never larger than its part has room for. */
 const LARGEST_MIN_ROW = ROW_BYTES + MIN_TITLE_BYTES + SUBTITLE_BYTES + 2 * FILE_BYTES;
-/** Dupin takes 1 MiB of text in one answer and holds 8 MiB of a catalogue. */
 const PART_BYTES = 960 * 1024;
 const CATALOGUE_BYTES = 8 * 1024 * 1024 - 256 * 1024;
-/** What a load lists into, leaving the rest for copies prepended before the next load. */
 const LOAD_BYTES = 6.5 * 1024 * 1024;
 const PAGE = 200;
 const PART_ROWS = 500;
-/** Deletes one call makes, well inside the 256 host requests a call may make. */
 const MAX_DELETES = 150;
 const MAX_TRIM = 100;
-/** Copies given up to make room for a new one, before it is skipped. */
 const MAX_EVICTIONS = 32;
-/** Retention is checked again an hour after the last load. */
 const TTL = 3600;
 
 function preferences(context: { preferences: Readonly<Record<string, unknown>> }): Preferences {
@@ -124,7 +99,6 @@ function cutoffOf(prefs: Preferences): number {
 	return Date.now() - RETENTION_MS[prefs.retention];
 }
 
-/** cyrb53: a 53-bit hash, so a key never repeats the content it names. */
 function hash(text: string): string {
 	let h1 = 0xdeadbeef;
 	let h2 = 0x41c6ce57;
@@ -138,10 +112,6 @@ function hash(text: string): string {
 	return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
-/**
- * The UTF-8 length of `text`; a lone surrogate becomes U+FFFD on its way to Dupin. ASCII is
- * counted by the regular expression engine, since copies run to 64 KiB.
- */
 function utf8(text: string): number {
 	const wide = text.replace(/[^\u0080-￿]+/g, '');
 	let bytes = text.length - wide.length;
@@ -156,10 +126,6 @@ function utf8(text: string): number {
 	return bytes;
 }
 
-/**
- * `text` in at most `bytes` UTF-8 bytes and `chars` characters, whole characters only, ending in
- * `more` when it is cut.
- */
 function clip(text: string, bytes: number, chars = Infinity, more = ''): string {
 	let end = text.length;
 	if (chars < text.length) {
@@ -184,7 +150,6 @@ function clip(text: string, bytes: number, chars = Infinity, more = ''): string 
 	return low === 0 ? '' : `${text.slice(0, low)}${more}`;
 }
 
-/** The first words of `text`, on one line. */
 function line(text: string): string {
 	let shown = '';
 	for (const word of text.split(/\s+/u)) {
@@ -199,7 +164,6 @@ function plural(count: number, one: string, many: string): string {
 	return `${count} ${count === 1 ? one : many}`;
 }
 
-/** Bytes in decimal units, as Finder shows them. */
 function size(bytes: number): string {
 	const units = ['KB', 'MB', 'GB', 'TB'];
 	if (bytes < 1000) return `${bytes} B`;
@@ -217,18 +181,15 @@ function lines(text: string): number {
 	return parts.at(-1) === '' ? parts.length - 1 : parts.length;
 }
 
-/** What a copy's row shows and is found by, before it is cut to the room it has. */
 interface View {
 	title: string;
 	subtitle: string;
 	match: string;
 	file?: string;
-	/** Dupin draws it from the package's storage, as the row's icon and, selected, large. */
 	image?: HostImage;
 	metadata?: Metadata[];
 }
 
-/** Files Dupin draws as pictures, by their extension. */
 const PICTURE = /\.(png|jpe?g|heic|heif|tiff?)$/iu;
 
 function view(record: StoredRecord, copy: Copy): View {
@@ -299,7 +260,6 @@ function view(record: StoredRecord, copy: Copy): View {
 	}
 }
 
-/** A detail's metadata from the entries that have a value, each one line within its limit. */
 function details(entries: [string, string | undefined][]): Metadata[] {
 	return entries.flatMap(([label, text]) => {
 		const shown = text && clip(text.replace(/\p{Cc}/gu, ' '), METADATA_BYTES);
@@ -307,13 +267,11 @@ function details(entries: [string, string | undefined][]): Metadata[] {
 	});
 }
 
-/** What Dupin counts of an image a row or its detail names. */
 function imageCost(image: HostImage | undefined): number {
 	if (image === undefined) return 0;
 	return typeof image === 'string' ? utf8(image) : utf8(image.path) + utf8(image.handle);
 }
 
-/** The detail shown while the row is selected: its image again, and its metadata. */
 function detailCost(image: HostImage | undefined, metadata: Metadata[] | undefined): number {
 	if (!metadata) return 0;
 	return (
@@ -322,10 +280,6 @@ function detailCost(image: HostImage | undefined, metadata: Metadata[] | undefin
 	);
 }
 
-/**
- * What a row costs whatever its title and match text: the file shows twice, once to reveal, and
- * an image once as the icon and once in the detail.
- */
 function fixedCost(shown: View): number {
 	return (
 		ROW_BYTES +
@@ -352,10 +306,6 @@ function cost(item: CatalogueItem): number {
 	);
 }
 
-/**
- * The row of a copy in at most `room` bytes by `cost`: its title is cut to fit, then its match
- * text, which only finds it. Null when not even its shortest title fits.
- */
 function row(record: StoredRecord, copy: Copy, shown: View, room: number): CatalogueItem | null {
 	const fixed = fixedCost(shown);
 	if (room < minCost(shown)) return null;
@@ -401,12 +351,6 @@ function seqOf(record: StoredRecord): number {
 	return data(record).seq ?? 0;
 }
 
-/**
- * The whole history, or the part after `from`, newest first, in parts Dupin takes and within
- * the text a catalogue may hold: the newest copies are found by all their text, and older ones
- * by less once room runs short. Copies the preferences no longer keep, and notes left for an
- * update, are deleted on the way, a bounded number per part.
- */
 async function load(from: Cursor | null, prefs: Preferences): Promise<ItemsResult> {
 	const cutoff = cutoffOf(prefs);
 	const expected = from?.n ?? Math.min(prefs.maxEntries, (await storage.usage()).entries);
@@ -483,7 +427,6 @@ async function load(from: Cursor | null, prefs: Preferences): Promise<ItemsResul
 	return from ? { ...answer, type: 'update', append: rows } : { ...answer, items: rows };
 }
 
-/** Copies stored since the catalogue last listed, and copies deleted since, or null to load. */
 async function changes(cursor: Cursor, prefs: Preferences): Promise<ItemsResult | null> {
 	const page = await storage.list({ limit: PAGE });
 	if (page.records.length === 0) {
@@ -543,14 +486,12 @@ export async function items(ctx: ItemsContext): Promise<ItemsResult> {
 		const update = await changes(cursor, prefs);
 		if (update) return update;
 	}
-	// Nothing has aged out since the catalogue was listed: keep it.
 	if (ctx.reason === 'expired' && cursor && cursor.o >= cutoffOf(prefs)) {
 		return { type: 'update', cursor: ctx.cursor ?? undefined, ttl: TTL };
 	}
 	return load(null, prefs);
 }
 
-/** What one change stores, or null for a copy the preferences don't keep. */
 function stored(
 	change: ClipboardChange,
 	prefs: Preferences,
@@ -561,7 +502,6 @@ function stored(
 		case 'text':
 		case 'url': {
 			const text = change.type === 'text' ? change.text : change.url;
-			// Text longer than clipboard history keeps is skipped, never kept in part.
 			if (!text.trim() || change.truncated) return null;
 			return {
 				data: { kind: 'text', text, copiedAt, source },
@@ -598,7 +538,6 @@ function stored(
 	}
 }
 
-/** Every stored record, newest first. */
 async function everything(): Promise<StoredRecord[]> {
 	const records: StoredRecord[] = [];
 	let before: string | undefined;
@@ -615,11 +554,6 @@ async function newestSeq(): Promise<number> {
 	return newest ? seqOf(newest) : 0;
 }
 
-/**
- * The copies to give up, in order, when storage has no room for `kind`: the oldest images
- * first, as they went from memory before, then for text or files the oldest of every other
- * copy. Text and files are never given up for an image.
- */
 function evictable(records: StoredRecord[], kind: Copy['kind']): StoredRecord[] {
 	const oldestFirst = [...records].reverse().filter((record) => isCopy(data(record)));
 	const images = oldestFirst.filter((record) => data(record).kind === 'image');
@@ -627,7 +561,6 @@ function evictable(records: StoredRecord[], kind: Copy['kind']): StoredRecord[] 
 	return [...images, ...oldestFirst.filter((record) => data(record).kind !== 'image')];
 }
 
-/** Deletes the oldest copies past `maxEntries` of `records`, newest first, and returns their IDs. */
 async function trim(records: StoredRecord[], prefs: Preferences): Promise<string[]> {
 	const extra = records
 		.filter((record) => isCopy(data(record)))
@@ -636,7 +569,6 @@ async function trim(records: StoredRecord[], prefs: Preferences): Promise<string
 	return extra.map((record) => record.id);
 }
 
-/** What a copy has given up so far to make room for itself, and what is left to give up. */
 interface Room {
 	kind: Copy['kind'];
 	gone: Set<string>;
@@ -648,7 +580,6 @@ function quotaExceeded(error: unknown): boolean {
 	return (error as { code?: string }).code === 'quota-exceeded';
 }
 
-/** Runs `write`, giving up the next copy `room` allows each time storage has no room for it. */
 async function withRoom<T>(room: Room, write: () => Promise<T>): Promise<T> {
 	for (;;) {
 		try {
@@ -685,8 +616,6 @@ export const events = {
 					),
 				);
 			} catch (error) {
-				// An image the copies older than it can't make room for is skipped, as it was in
-				// memory.
 				if (copy.data.kind === 'image' && quotaExceeded(error)) return;
 				throw error;
 			}
@@ -745,7 +674,6 @@ export const actions = {
 		catalogue.invalidate();
 	},
 	async clear(): Promise<ActionEffect> {
-		// The marker follows every record the catalogue may have listed, even once they are gone.
 		const seq = (await newestSeq()) + 1;
 		await storage.clear();
 		await storage.put({ kind: 'cleared', copiedAt: Date.now(), seq });

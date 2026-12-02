@@ -19,7 +19,6 @@ fn tab(runtime: &mut Runtime<Demo>, shift: bool) {
     runtime.frame(0.0);
 }
 
-/// The focused element's path, and whether it is the first or the last stop.
 fn focus(runtime: &mut Runtime<Demo>) -> (String, bool, bool) {
     let path = runtime
         .elements()
@@ -46,9 +45,7 @@ fn every_bundled_shader_compiles_for_the_page() {
 
 #[test]
 fn the_stops_tab_leaves_from_are_the_ends_of_the_tab_order() {
-    // Without the hook Tab wraps, so one lap of it is the whole order.
     let mut runtime = runtime(page);
-    // A changed theme enables Reset, which joins the order.
     runtime.update(|s, _| s.theme.panel_width = 900);
     runtime.frame(0.0);
     let mut lap = Vec::new();
@@ -79,7 +76,6 @@ fn tab_past_either_end_is_left_to_the_page() {
     tab(&mut runtime, false);
     let first = focus(&mut runtime);
     assert!(first.1, "{first:?}");
-    // Shift+Tab from the first stop would wrap to the last; the page takes it instead.
     tab(&mut runtime, true);
     assert_eq!(focus(&mut runtime), first);
 
@@ -89,7 +85,6 @@ fn tab_past_either_end_is_left_to_the_page() {
     assert!(last.2, "{last:?}");
     tab(&mut runtime, false);
     assert_eq!(focus(&mut runtime), last);
-    // Inside the demo Tab still moves.
     tab(&mut runtime, true);
     assert_ne!(focus(&mut runtime), last);
 }
@@ -104,7 +99,6 @@ fn entering_focuses_the_end_tab_came_in_at() {
     ] {
         runtime.update(move |s, tx| {
             s.preview_dark = dark;
-            // Elsewhere first, so landing on the stop is the entry's doing.
             tx.focus("color-0", true);
         });
         runtime.frame(0.0);
@@ -152,7 +146,6 @@ fn the_controls_change_the_theme_the_preview_draws() {
             .expect("the preview's caption")
     };
     assert_eq!(caption(&runtime), "680 × 52 · 15 pt · 14 pt corners");
-    // Ocean, the second palette.
     press(&mut runtime, "color-1");
     assert_eq!(runtime.state.theme.dark.accent.as_deref(), Some("#176EA6"));
     runtime.update(|s, _| {

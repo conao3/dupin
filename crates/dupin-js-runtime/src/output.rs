@@ -1,6 +1,3 @@
-//! Reads what `search` or `items` returned into rows, checking every value against the limits
-//! in [`crate::row`] and naming the field at fault.
-
 use std::collections::HashSet;
 
 use dupin_plugin_protocol::{MAX_RESPONSE_BYTES, MAX_URL_BYTES};
@@ -23,7 +20,6 @@ use crate::view::{
 use crate::web_search::{self, WebSearch};
 use crate::{Diagnostic, Failure, MAX_ROWS};
 
-/// `key` of the object at `field`, or `key` alone at the top of an answer.
 fn join(field: &str, key: &str) -> String {
     if field.is_empty() {
         key.to_owned()
@@ -33,22 +29,17 @@ fn join(field: &str, key: &str) -> String {
 }
 
 const MAX_TOAST_BYTES: usize = 512;
-/// What an `enter` effect types into the command it enters.
 pub(crate) const MAX_ENTER_QUERY_BYTES: usize = 1024;
 const MAX_COMMAND_NAME_BYTES: usize = 64;
 
-/// What an action asks Dupin to do once it has run. The effects that move between pages or
-/// change one may carry a `toast` too, which Dupin shows once it has done so.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase", deny_unknown_fields)]
 pub enum ActionEffect {
-    /// One line Dupin shows briefly in the panel.
-    Toast { text: String },
-    /// Hide the panel, as copying does.
+    Toast {
+        text: String,
+    },
     Hide,
-    /// Hide the panel and paste what the action put on the clipboard into the app in front.
     Paste,
-    /// Open the package's `views[view]` on a new page above the one the action ran from.
     Push {
         view: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -58,28 +49,22 @@ pub enum ActionEffect {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         toast: Option<String>,
     },
-    /// Close the page the action ran from.
     Pop {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         toast: Option<String>,
     },
-    /// Ask the page's view, or the search, again.
     Refresh {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         toast: Option<String>,
     },
-    /// Give the page the action ran from this state, and ask its view again.
     ReplaceState {
         state: serde_json::Value,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         toast: Option<String>,
     },
-    /// What is wrong with a form's fields, by field ID, which Dupin shows under them.
     FieldErrors {
         errors: std::collections::BTreeMap<String, String>,
     },
-    /// Enter the command `command` names, as an alias or a binding names one, with `query`
-    /// typed, as though the user had typed its keyword and the query.
     Enter {
         command: String,
         #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -88,7 +73,6 @@ pub enum ActionEffect {
 }
 
 impl ActionEffect {
-    /// The line Dupin shows once the effect is carried out.
     pub fn toast(&self) -> Option<&str> {
         match self {
             ActionEffect::Toast { text } => Some(text),
@@ -103,7 +87,6 @@ impl ActionEffect {
         }
     }
 
-    /// Checks the limits the reader enforced, for an effect from another process.
     pub fn validate(&self) -> Result<(), String> {
         if let Some(toast) = self.toast()
             && (toast.is_empty() || toast.len() > MAX_TOAST_BYTES || printable(toast).is_err())
@@ -166,8 +149,6 @@ impl ActionEffect {
 
 const EFFECT_HINT: &str = "Return nothing, or one of `{ type: \"toast\", text }`, `{ type: \"hide\" }`, `{ type: \"paste\" }`, `{ type: \"push\", view, title?, state? }`, `{ type: \"pop\" }`, `{ type: \"refresh\" }`, `{ type: \"replaceState\", state }`, `{ type: \"fieldErrors\", errors }` and `{ type: \"enter\", command, query? }`; the ones that move or change a page take a `toast` too.";
 
-/// A command's name as an alias or a binding gives it: a built-in's, such as `calendar`, or an
-/// extension's package name.
 fn check_command_name(name: &str) -> Result<(), String> {
     let valid = !name.is_empty()
         && name.len() <= MAX_COMMAND_NAME_BYTES
@@ -183,7 +164,6 @@ fn check_command_name(name: &str) -> Result<(), String> {
     }
 }
 
-/// Reads an action's answer: nothing, or one effect.
 pub(crate) fn effect(entry: &str, value: &Value<'_>) -> Result<Option<ActionEffect>, Failure> {
     if value.is_undefined() || value.is_null() {
         return Ok(None);
@@ -328,7 +308,6 @@ pub(crate) fn effect(entry: &str, value: &Value<'_>) -> Result<Option<ActionEffe
     Ok(Some(effect))
 }
 
-/// `value` as JSON, as `JSON.stringify` writes it, or none when it has no JSON form.
 fn json(value: &Value<'_>) -> Option<serde_json::Value> {
     let ctx = value.ctx().clone();
     let text = ctx.json_stringify(value.clone()).ok()??.to_string().ok()?;
@@ -354,14 +333,12 @@ const CATALOGUE_ITEM_FIELDS_HINT: &str = "Items take `id`, `title`, `subtitle`, 
 const ACCESSORY_HINT: &str = "Give up to three `{ text: \"2 KB\" }`, `{ tag: \"New\" }`, `{ freshness: Date.now() }` or `{ state: \"offline\" }`.";
 const IMAGE_HINT: &str = "Give a stored blob's `handle`, or a copied file's `{ path, handle }` as the clipboard watch delivered it.";
 const WEB_SEARCH_HINT: &str = "Give `webSearch` an `alias` such as `\"g\"`, a `url` such as `\"https://www.google.com/search?q={query}\"`, a `title` such as `\"Search Google for {query}\"` and optionally a `fallback` position.";
-/// Fields only an `items()` catalogue's items take.
 const CATALOGUE_ONLY_FIELDS: [&str; 6] = ["aliases", "keywords", "matchText", "time", "file", "webSearch"];
 
 pub(crate) struct Reader<'a> {
     pub entry: &'a str,
     pub limit: usize,
     source: Source,
-    /// What answered, as messages name it.
     name: &'static str,
     bytes: usize,
 }
@@ -387,7 +364,6 @@ impl<'a> Reader<'a> {
         }
     }
 
-    /// A view's list is read as `search`'s is.
     pub fn view(entry: &'a str) -> Self {
         Self {
             name: "the view",
@@ -418,7 +394,6 @@ impl<'a> Reader<'a> {
         Diagnostic::new(code, message).file(self.entry).field(field)
     }
 
-    /// What `search` returned: an array of items, or a list of items and sections.
     pub fn rows(&mut self, value: Value<'_>) -> Result<Vec<Row>, Failure> {
         if value.is_array() {
             return self.list_items(value, "items", None);
@@ -435,7 +410,6 @@ impl<'a> Reader<'a> {
         self.list(&list)
     }
 
-    /// What `items` returned: the whole catalogue, or changes to the one Dupin holds.
     pub fn page(&mut self, value: Value<'_>) -> Result<CataloguePage, Failure> {
         if value.is_array() {
             let rows = self.list_items(value, "items", None)?;
@@ -451,7 +425,6 @@ impl<'a> Reader<'a> {
         };
         let update = self.kind(&answer, &["list", "update"])? == Some("update");
         let more = self.boolean(&answer, "more")?.unwrap_or(false);
-        // The cursor isn't the items' text, which alone the answer's limit weighs.
         let cursor = self.uncounted(&answer, "cursor", "cursor", MAX_CURSOR_BYTES)?;
         let ttl = self.ttl(&answer)?;
         let change = if update {
@@ -541,7 +514,6 @@ impl<'a> Reader<'a> {
         Ok(())
     }
 
-    /// The answer's `type`, which must be one of `allowed` when present.
     fn kind(&self, object: &Object<'_>, allowed: &[&'static str]) -> Result<Option<&'static str>, Failure> {
         let kind: Value = object.get("type")?;
         if kind.is_undefined() {
@@ -569,7 +541,6 @@ impl<'a> Reader<'a> {
         }
     }
 
-    /// A list's rows: its `items`, or the rows of its `sections` in order, each under its title.
     fn list(&mut self, list: &Object<'_>) -> Result<Vec<Row>, Failure> {
         let items: Value = list.get("items")?;
         let sections: Value = list.get("sections")?;
@@ -661,9 +632,6 @@ impl<'a> Reader<'a> {
         Ok(rows)
     }
 
-    /// Reads `items` at `path`, numbering items without an ID from `start`. The array's length
-    /// is checked before anything is allocated for it, since a sparse array claims any length
-    /// without costing the package's heap.
     fn list_items_with(
         &mut self,
         items: Value<'_>,
@@ -952,7 +920,6 @@ impl<'a> Reader<'a> {
         })
     }
 
-    /// Up to three `{ text }` or `{ tag }`, each one line.
     fn accessories(&mut self, item: &Object<'_>, field: &str) -> Result<Vec<Accessory>, Failure> {
         let value: Value = item.get("accessories")?;
         if value.is_undefined() || value.is_null() {
@@ -1113,8 +1080,6 @@ impl<'a> Reader<'a> {
         Ok(Some(search))
     }
 
-    /// A stored blob's handle, or a copied file's `{ path, handle }`. Only their shape is
-    /// checked here: Dupin resolves them within the package's own storage when it draws them.
     fn image(&mut self, object: &Object<'_>, field: &str) -> Result<Option<RowImage>, Failure> {
         let value: Value = object.get("image")?;
         if value.is_undefined() || value.is_null() {
@@ -1160,7 +1125,6 @@ impl<'a> Reader<'a> {
         Ok(Some(image))
     }
 
-    /// Milliseconds since the epoch, as `Date.now()` gives them.
     fn time(&self, object: &Object<'_>, field: &str, key: &str) -> Result<Option<u64>, Failure> {
         let value: Value = object.get(key)?;
         if value.is_undefined() || value.is_null() {
@@ -1187,8 +1151,6 @@ impl<'a> Reader<'a> {
             return Ok(());
         }
         let allowed = match self.source {
-            // Dupin keeps a catalogue beyond the call that made it, so it holds no link a host
-            // service gave.
             Source::Items => "must be an http or https URL with a host, or a dict:// URL",
             Source::Search => {
                 "must be an http or https URL with a host, a dict:// URL, or a link a calendar event or contact came with"
@@ -1200,7 +1162,6 @@ impl<'a> Reader<'a> {
             .into())
     }
 
-    /// An item's `aliases` or `keywords`, which `key` names.
     fn words(&mut self, item: &Object<'_>, field: &str, key: &str) -> Result<Vec<String>, Failure> {
         let value: Value = item.get(key)?;
         if value.is_undefined() || value.is_null() {
@@ -1273,8 +1234,6 @@ impl<'a> Reader<'a> {
         self.detail_parts(&detail, field).map(Some)
     }
 
-    /// A detail's `image`, `markdown` and `metadata`, from `detail` at `field`, which is empty
-    /// for a detail view's own.
     fn detail_parts(&mut self, detail: &Object<'_>, field: &str) -> Result<RowDetail, Failure> {
         let image = self.image(detail, &join(field, "image"))?;
         let markdown = self
@@ -1333,7 +1292,6 @@ impl<'a> Reader<'a> {
         })
     }
 
-    /// What `views[name]` returned: a list as `search` returns one, a detail or a form.
     pub fn view_answer(&mut self, value: Value<'_>) -> Result<ViewAnswer, Failure> {
         if value.is_array() {
             return Ok(ViewAnswer::List {
@@ -1610,7 +1568,6 @@ impl<'a> Reader<'a> {
         Ok(Field { id, title, kind })
     }
 
-    /// An optional string field of up to `cap` bytes, which may hold several lines.
     fn uncounted_text(
         &self,
         object: &Object<'_>,
@@ -1635,7 +1592,6 @@ impl<'a> Reader<'a> {
         Ok(Some(text))
     }
 
-    /// Reads the item's own `actions` after the ones `url` and `text` made.
     fn actions(
         &mut self,
         item: &Object<'_>,
@@ -1788,7 +1744,6 @@ impl<'a> Reader<'a> {
         Ok(())
     }
 
-    /// A `push` action's `{ view, state }`.
     fn push(&mut self, action: &Object<'_>, field: &str) -> Result<RowEffect, Failure> {
         const HINT: &str = "Give `push: { view: \"details\", state: { id: 7 } }`, naming a function the module's `views` export.";
         let value: Value = action.get("push")?;
@@ -1834,7 +1789,6 @@ impl<'a> Reader<'a> {
         Ok(RowEffect::Push { view, state })
     }
 
-    /// An action's `template`: a boolean, and only on a `copy` or `paste`.
     fn template(&mut self, action: &Object<'_>, at: &str, kind: &str) -> Result<bool, Failure> {
         let field = format!("{at}.template");
         let value: Value = action.get("template")?;
@@ -1885,7 +1839,6 @@ impl<'a> Reader<'a> {
         Ok(Some(data))
     }
 
-    /// An optional string that must be one line.
     fn line(
         &mut self,
         object: &Object<'_>,
@@ -1907,7 +1860,6 @@ impl<'a> Reader<'a> {
         Ok(value)
     }
 
-    /// An optional answer: one line, or two, such as an amount and where its rate came from.
     fn answer(&mut self, object: &Object<'_>, field: &str) -> Result<Option<String>, Failure> {
         let value = self.string(object, field, "answer", MAX_TITLE_BYTES)?;
         if let Some(value) = &value {
@@ -1933,7 +1885,6 @@ impl<'a> Reader<'a> {
         Ok(value)
     }
 
-    /// A failure from a nested object, with the field named from the item.
     fn nested(&self, failure: Failure, at: &str) -> Failure {
         match failure {
             Failure::Report(diagnostic) => {
@@ -1944,8 +1895,6 @@ impl<'a> Reader<'a> {
         }
     }
 
-    /// An optional string field: absent, `undefined` and `null` are all none. Counts the bytes
-    /// toward the whole answer's limit.
     fn string(
         &mut self,
         item: &Object<'_>,
@@ -1961,7 +1910,6 @@ impl<'a> Reader<'a> {
         Ok(string)
     }
 
-    /// An optional string field, as [`Self::string`] reads it, without counting it.
     fn uncounted(
         &self,
         item: &Object<'_>,

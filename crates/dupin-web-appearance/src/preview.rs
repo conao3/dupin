@@ -1,27 +1,17 @@
-//! A stand-in for the miniature panel the app's Settings previews a theme with
-//! (`crates/dupin/src/view/theme.rs`). That one is still in the app's crate; until it moves
-//! beside the launcher's header and rows in `dupin-panel`, this draws the same geometry and
-//! colours by hand, at the miniature's size. Unlike the app's it runs the backdrop inside the
-//! panel, since the page has a compositor and nothing to keep idle.
-
 use dupin_core::config::{FontFamily, Theme};
 use dupin_settings::icons;
 use rune::tok::{self, type_};
 use rune::{Color, El, TextStyle, col, el, icon, row, text};
 
-/// What the miniature's field holds.
 pub(crate) const QUERY: &str = "gh dupin";
 const TITLES: [&str; 3] = ["dupin", "dupin-core", "dupin-mac"];
 const SUBTITLE: &str = "Repository · → Actions";
 
-/// The panel's own measures, in its points.
 const HEADER_H: f32 = 64.0;
 const LIST_PAD: f32 = 6.0;
 const ICON_SIZE: f32 = 32.0;
-/// How much of the card colour covers the desk behind the miniature, as its glass does in the app.
 const GLASS_TINT: f32 = 0.6;
 
-/// The theme's colours for one appearance: `[theme.light]` or `[theme.dark]` over Rune's own.
 pub(crate) struct Palette {
     pub(crate) card: Color,
     pub(crate) accent: Color,
@@ -51,14 +41,12 @@ impl Palette {
             family: match &theme.font_family {
                 FontFamily::System => tok::Family::Sans,
                 FontFamily::Monospace => tok::Family::SystemMono,
-                // The Font menu offers only the families the browser build embeds.
                 FontFamily::Named(name) if name == super::FAMILIES[1] => tok::Family::Mono,
                 FontFamily::Named(_) => tok::Family::Sans,
             },
         }
     }
 
-    /// `style` in the theme's font, at `zoom` of its size in the panel.
     fn font(&self, mut style: TextStyle, zoom: f32) -> TextStyle {
         style.size *= self.font_scale * zoom;
         style.line_height *= self.font_scale * zoom;
@@ -67,8 +55,6 @@ impl Palette {
     }
 }
 
-/// The panel's width and height in its own points, how far the miniature shrinks them to fit
-/// `avail_w` and the well's height, and how many rows it shows.
 fn geometry(theme: &Theme, avail_w: f32) -> (f32, f32, f32, usize) {
     let rows = if theme.row_height <= 72 { 3 } else { 2 };
     let h = HEADER_H + 1.0 + 2.0 * LIST_PAD + rows as f32 * theme.row_height as f32;
@@ -77,13 +63,10 @@ fn geometry(theme: &Theme, avail_w: f32) -> (f32, f32, f32, usize) {
     (w, h, zoom, rows)
 }
 
-/// The miniature field's height, which the backdrop shader reads.
 pub(crate) fn field_height(theme: &Theme, avail_w: f32) -> f32 {
     HEADER_H * geometry(theme, avail_w).2
 }
 
-/// The miniature panel on a small desk of colour. The desk spans the width it is given; the
-/// caller sizes its height, rounds and clips it.
 pub(crate) fn panel(theme: &Theme, dark: bool, avail_w: f32, backdrop: bool) -> El {
     let t = Palette::new(theme, dark);
     let (w, h, z, rows) = geometry(theme, avail_w);
@@ -134,7 +117,6 @@ pub(crate) fn panel(theme: &Theme, dark: bool, avail_w: f32, backdrop: bool) -> 
     )
 }
 
-/// One result row: an icon's place, a title and a subtitle, the selected one on the accent.
 fn result(t: &Palette, height: f32, on: bool, title: &'static str, z: f32) -> El {
     let labels = col()
         .grow(1.0)
@@ -174,7 +156,6 @@ fn result(t: &Palette, height: f32, on: bool, title: &'static str, z: f32) -> El
     )
 }
 
-/// A soft wallpaper of the theme's accent and two fixed hues, as the app's preview has.
 fn desk(t: &Palette, dark: bool) -> El {
     let (l, top, bottom) = if dark {
         (

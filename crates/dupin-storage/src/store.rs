@@ -23,9 +23,7 @@ pub use sync::{Imported, Version};
 const RECORD_MAGIC: &[u8; 4] = b"DUPR";
 const BLOB_MAGIC: &[u8; 4] = b"DUPB";
 const CHECK_MAGIC: &[u8; 4] = b"DUPK";
-/// Magic, format version and key tag: what every sealed file starts with.
 const PREFIX_LEN: usize = 4 + 1 + KEY_TAG_LEN;
-/// The prefix, the origin device's ID and the sealed header's length.
 const RECORD_PREFIX_LEN: usize = PREFIX_LEN + ID_LEN + 4;
 const BLOB_OVERHEAD: u64 = (PREFIX_LEN + NONCE_LEN + TAG_LEN) as u64;
 const MAX_HEADER_LEN: usize = 64 * 1024;
@@ -55,15 +53,11 @@ fn unix_millis(time: SystemTime) -> u64 {
         .map_or(0, |since| u64::try_from(since.as_millis()).unwrap_or(u64::MAX))
 }
 
-/// What a namespace may keep. The sweeper deletes the oldest records first until all hold.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
-    /// Records older than this are deleted; `None` keeps them until another limit applies.
     pub max_age: Option<Duration>,
     pub max_entries: usize,
-    /// Record data plus each distinct blob, counted once however many records share it.
     pub max_total_bytes: u64,
-    /// One record's data plus its blobs. A larger `put` is refused, never truncated.
     pub max_item_bytes: u64,
 }
 
@@ -71,8 +65,6 @@ impl Limits {
     const MAX_ENTRIES: usize = 100_000;
     pub const MAX_ITEM_BYTES: u64 = 512 * 1024 * 1024;
     pub const MAX_TOTAL_BYTES: u64 = 16 * 1024 * 1024 * 1024;
-    /// The item limit of a namespace that syncs, so one large item can't stall a consumer
-    /// sync tool.
     pub const MAX_SYNC_ITEM_BYTES: u64 = 64 * 1024 * 1024;
 
     fn validate(&self) -> Result<(), Error> {
@@ -112,13 +104,10 @@ impl Default for Limits {
     }
 }
 
-/// A record's stable 128-bit name. It stays the same when the record is replaced: random for
-/// [`Store::put`], derived from the owner's key for [`Store::upsert`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct RecordId([u8; ID_LEN]);
 
 impl RecordId {
-    /// Reserved for the marker [`Store::clear`] writes.
     const CLEAR_MARKER: RecordId = RecordId([0; ID_LEN]);
 
     fn random() -> Result<Self, Error> {
@@ -150,8 +139,6 @@ impl FromStr for RecordId {
     }
 }
 
-/// Where [`Store::list`] continues: the version stamp and ID of the last record a page
-/// returned. It survives that record being replaced or deleted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Cursor {
     stamp: Stamp,
@@ -179,7 +166,6 @@ impl FromStr for Cursor {
     }
 }
 
-/// A stored blob's name within its namespace, safe to hand to the UI or a guest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct BlobHandle([u8; 32]);
 
@@ -223,7 +209,6 @@ pub struct BlobRef {
     pub len: u64,
 }
 
-/// What to store: JSON data and the blobs it refers to, in order.
 #[derive(Debug, Default)]
 pub struct NewRecord {
     pub data: serde_json::Value,
@@ -234,24 +219,20 @@ pub struct NewRecord {
 pub struct Record {
     pub id: RecordId,
     pub data: serde_json::Value,
-    /// In the order they were given to `put`.
     pub blobs: Vec<BlobRef>,
     stamp: Stamp,
     created_at: u64,
 }
 
 impl Record {
-    /// When the record was first stored, from the wall clock. Replacing it keeps this time.
     pub fn created_at(&self) -> SystemTime {
         UNIX_EPOCH + Duration::from_millis(self.created_at)
     }
 
-    /// The device that wrote this version.
     pub fn device(&self) -> DeviceId {
         self.stamp.device
     }
 
-    /// Where [`Store::list`] continues after this record, for a caller that cuts a page short.
     pub fn cursor(&self) -> Cursor {
         Cursor {
             stamp: self.stamp,
@@ -262,9 +243,7 @@ impl Record {
 
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Page {
-    /// Newest version first.
     pub records: Vec<Record>,
-    /// Pass as `before` to get the next page; `None` when this page reached the oldest.
     pub next: Option<Cursor>,
 }
 
@@ -274,38 +253,25 @@ pub struct Usage {
     pub bytes: u64,
 }
 
-/// What opening a namespace found and repaired.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct OpenReport {
-    /// Temporary files left by a write that never finished.
     abandoned_writes: usize,
-    /// Records that failed authentication, couldn't be parsed or lost a blob.
     pub corrupt_records: usize,
-    /// Blobs no record referred to.
     orphan_blobs: usize,
-    /// Records the limits removed.
     pub expired: usize,
-    /// Records sealed under a key this device doesn't hold, or in a newer format. They are
-    /// left on disk untouched and not listed.
     pub skipped_records: usize,
 }
 
-/// A record version's sealed header. Unknown fields are ignored, so a later version can add
-/// fields without older builds taking its files for damage.
 #[derive(Debug, Serialize, Deserialize)]
 struct Header {
     stamp: Stamp,
-    /// Wall-clock milliseconds when the record was first stored; age limits use it.
     created_at: u64,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     deleted: bool,
-    /// Only on the clear marker: every version stamped before this is cleared.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     clear_before: Option<Stamp>,
     body_len: u64,
     blobs: Vec<BlobRef>,
-    /// The owner's logical key, for an upserted record, so a re-seal under another key source
-    /// can derive the record's ID there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     key: Option<String>,
 }
@@ -342,8 +308,6 @@ impl Paths {
     }
 }
 
-/// One epoch of a sync vault's key: a namespace opened with [`Storage::open_synced`] is sealed
-/// under keys derived from it, so its files can be copied to a synced folder as they are.
 #[derive(Clone)]
 pub struct VaultKey {
     id: [u8; ID_LEN],
@@ -371,8 +335,6 @@ impl VaultKey {
         &self.key
     }
 
-    /// The name a synced folder knows `namespace` by under this key, as
-    /// [`Store::namespace_id`] gives for a namespace open under it.
     pub fn namespace_id(&self, namespace: &str) -> String {
         hex(NamespaceKeys::derive(&self.key, self.source(), namespace).namespace_id())
     }
@@ -394,8 +356,6 @@ impl fmt::Debug for VaultKey {
     }
 }
 
-/// The root of all namespaces, usually `<data dir>/storage`. Asks its key provider once, and
-/// keeps the device's state in `storage.state` beside the root.
 pub struct Storage {
     dir: PathBuf,
     keys: Box<dyn KeyProvider>,
@@ -403,7 +363,6 @@ pub struct Storage {
     clock: Arc<dyn Clock>,
     hardware: Option<String>,
     device: Mutex<Option<Arc<Device>>>,
-    /// Vault keys this Mac holds, whose files any open re-seals under the key it opens with.
     vaults: Mutex<Vec<VaultKey>>,
 }
 
@@ -425,17 +384,11 @@ impl Storage {
         self
     }
 
-    /// The machine's hardware identity (`IOPlatformUUID`, `/etc/machine-id`). When it differs
-    /// from the one the device ID was minted on, the data directory has moved to another
-    /// machine, which then gets a device ID of its own.
     pub fn with_hardware_id(mut self, identity: &[u8]) -> Self {
         self.hardware = Some(hardware_hash(identity));
         self
     }
 
-    /// Lets every later open re-seal files sealed under `key` instead of skipping them: a
-    /// namespace that stops syncing comes back under the device key, and one that moves to
-    /// another vault or epoch moves under that key.
     pub fn hold_vault_key(&self, key: VaultKey) {
         let mut vaults = self.vaults.lock().unwrap_or_else(|poison| poison.into_inner());
         vaults.retain(|held| held.source() != key.source());
@@ -462,7 +415,6 @@ impl Storage {
     fn state_path(&self) -> PathBuf {
         match self.dir.file_name() {
             Some(_) => self.dir.with_added_extension("state"),
-            // A root with no name of its own; `.state` can never be a namespace.
             None => self.dir.join(".state"),
         }
     }
@@ -483,35 +435,27 @@ impl Storage {
         Ok(loaded)
     }
 
-    /// This device's ID, loading `storage.state` if no namespace has yet.
     pub fn device_id(&self) -> Result<DeviceId, Error> {
         Ok(self.device(&self.data_key()?)?.id())
     }
 
-    /// Gives this device a new ID and remembers the old one, for a data directory that turns
-    /// out to be writing as another machine. Open stores stamp later writes with the new ID.
     pub fn remint_device_id(&self) -> Result<DeviceId, Error> {
         self.device(&self.data_key()?)?.remint()
     }
 
-    /// The device ID this one replaced, if it was reminted.
     pub fn previous_device_id(&self) -> Result<Option<DeviceId>, Error> {
         Ok(self.device(&self.data_key()?)?.previous_id())
     }
 
-    /// The last hybrid logical clock value this device used or observed.
     pub fn clock_hlc(&self) -> Result<u64, Error> {
         Ok(self.device(&self.data_key()?)?.hlc())
     }
 
-    /// Moves the device clock back to the wall clock when it is more than `max_drift` ahead,
-    /// because the wall clock was wrong and has been corrected; returns whether it did.
     pub fn reset_clock_if_ahead(&self, max_drift: Duration) -> Result<bool, Error> {
         let now = unix_millis(self.clock.now());
         self.device(&self.data_key()?)?.reset_if_ahead(now, max_drift)
     }
 
-    /// The stamp this device left syncing `namespace` at, if it did.
     pub fn left_at(&self, namespace: &str) -> Result<Option<Stamp>, Error> {
         Ok(self.device(&self.data_key()?)?.left_at(namespace))
     }
@@ -520,10 +464,6 @@ impl Storage {
         self.device(&self.data_key()?)?.set_left_at(namespace, stamp)
     }
 
-    /// A namespace's key check also passes when the namespace is new, so it can't prove the
-    /// key that `storage.state` failed to open under. The state is replaced only when no
-    /// namespace holds data that key can't open, and some namespace proves the key or none
-    /// holds anything this build can't judge.
     fn state_replaceable(&self, data_key: &DataKey) -> Result<bool, Error> {
         let (mut proved, mut unjudged) = (false, false);
         for entry in fs::read_dir(&self.dir)? {
@@ -545,18 +485,10 @@ impl Storage {
         Ok(proved || !unjudged)
     }
 
-    /// Opens a namespace that stays on this device, sealed under the data key, repairs what an
-    /// interrupted write left behind and applies `limits`. Files sealed under a vault key this
-    /// storage holds are re-sealed under the data key. Only one `Store` per namespace may be
-    /// open at a time; share it with an `Arc`.
     pub fn open(&self, namespace: &str, limits: Limits) -> Result<Store, Error> {
         self.open_as(namespace, namespace, limits, None)
     }
 
-    /// Opens a namespace that syncs, sealed under `vault`. Files sealed under the data key or
-    /// another vault key this storage holds are re-sealed under it. Deleting keeps tombstones,
-    /// a record whose blob has not arrived is kept as pending, and the item limit is at most
-    /// [`Limits::MAX_SYNC_ITEM_BYTES`].
     pub fn open_synced(&self, namespace: &str, limits: Limits, vault: &VaultKey) -> Result<Store, Error> {
         if limits.max_item_bytes > Limits::MAX_SYNC_ITEM_BYTES {
             return Err(Error::InvalidLimits(
@@ -566,9 +498,6 @@ impl Storage {
         self.open_synced_as(namespace, namespace, limits, vault)
     }
 
-    /// Like [`Storage::open_synced`] for the directory `namespace`, with the keys and the
-    /// folder's name derived from `synced_name` instead: an extension's namespace is named
-    /// after its installation on this Mac, but syncs under a name every Mac gives the package.
     pub fn open_synced_as(
         &self,
         namespace: &str,
@@ -674,8 +603,6 @@ impl Storage {
             device.observe(newest)?;
         }
 
-        // A clear or delete that stopped part way finishes now, the cleared records before
-        // the marker and, where the namespace doesn't sync, tombstones that stand for them.
         let clear_before = found.iter().filter_map(|(_, meta)| meta.clear_before).max();
         let (gone, live): (Vec<_>, Vec<_>) = found
             .into_iter()
@@ -724,8 +651,6 @@ impl Storage {
             }
         }
 
-        // A skipped record's blobs can't be told apart from this key's, so while any record is
-        // skipped no blob found now is ever removed, even once no record here uses it.
         let kept = match report.skipped_records {
             0 => {
                 stray_blobs.extend(
@@ -800,13 +725,10 @@ impl Storage {
         Ok(store)
     }
 
-    /// Whether `namespace` was ever opened here, found without asking for the key, so an owner
-    /// with nothing stored need not read the key store at all.
     pub fn exists(&self, namespace: &str) -> bool {
         validate_namespace(namespace).is_ok() && self.dir.join(namespace).is_dir()
     }
 
-    /// Deletes a namespace that is not open, for example one sealed with a lost key.
     pub fn discard(&self, namespace: &str) -> Result<(), Error> {
         validate_namespace(namespace)?;
         let dir = self.dir.join(namespace);
@@ -820,16 +742,12 @@ impl Storage {
     }
 }
 
-/// Moves records sealed under another key this Mac holds under the namespace's own key. A
-/// record keeps its stamp; an upserted one moves to the ID its logical key has under the new
-/// key. Nothing that fails to open is deleted: it stays, skipped, for a later open.
 struct Reseal<'a> {
     keys: &'a NamespaceKeys,
     paths: &'a Paths,
 }
 
 impl Reseal<'_> {
-    /// Returns how many records were left in place.
     fn run(
         &self,
         others: &[NamespaceKeys],
@@ -850,7 +768,6 @@ impl Reseal<'_> {
             let all = finished.entry(source).or_insert(true);
             *all &= moved;
         }
-        // Blobs under a source whose every record moved belong to no one now.
         for entry in fs::read_dir(&self.paths.blobs)? {
             let path = entry?.path();
             if let Some(source) = file_source(BLOB_MAGIC, &path)?
@@ -928,8 +845,6 @@ struct NamespaceLock(File);
 
 impl Drop for NamespaceLock {
     fn drop(&mut self) {
-        // A child spawned on any thread while the namespace was open shares this descriptor
-        // until it execs, so closing ours alone could leave the namespace locked a while longer.
         let _ = self.0.unlock();
     }
 }
@@ -959,9 +874,7 @@ fn clear_dir(dir: &Path) -> io::Result<usize> {
 enum KeyCheck {
     Missing,
     Opens,
-    /// Damaged, or sealed under another key: neither can be told from the other.
     Fails,
-    /// In a newer format, or tagged with another key source: not this build's to judge.
     Foreign,
 }
 
@@ -987,11 +900,6 @@ fn read_key_check(keys: &NamespaceKeys, path: &Path) -> Result<KeyCheck, Error> 
     })
 }
 
-/// Confirms the namespace was sealed with this key before anything is deleted as corrupt;
-/// returns whether a check should be written once the open goes ahead. A check that fails is
-/// rewritten only when a record proves the key; a missing one is also written for a fresh
-/// namespace, where no record exists to contradict the key. A foreign check is never
-/// replaced, so the key is judged by the records alone.
 fn verify_key(
     keys: &NamespaceKeys,
     path: &Path,
@@ -1020,14 +928,10 @@ fn write_key_check(keys: &NamespaceKeys, path: &Path) -> Result<(), Error> {
     Ok(())
 }
 
-/// What a namespace's files say about whether `keys` sealed them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum KeyEvidence {
-    /// Its check or a record opens.
     Proves,
-    /// Its check or its records of this format fail, and nothing opens.
     Contradicts,
-    /// Only files this build can't judge.
     Unjudged,
     Empty,
 }
@@ -1079,8 +983,6 @@ fn framed(magic: &[u8; 4], source: KeySource, parts: &[&[u8]]) -> Vec<u8> {
     out
 }
 
-/// The key tag (`None` when it names no key), nonce and ciphertext of a single-part sealed
-/// file in this format.
 fn parse_sealed<'a>(
     magic: &[u8; 4],
     bytes: &'a [u8],
@@ -1092,9 +994,7 @@ fn parse_sealed<'a>(
 }
 
 enum Prefix {
-    /// This format, sealed under the namespace's key.
     Ours,
-    /// A newer format, or sealed under another key: neither this build's to read nor damage.
     Skip,
     Damaged,
 }
@@ -1125,12 +1025,6 @@ fn read_prefix(magic: &[u8; 4], path: &Path, source: KeySource) -> Result<Prefix
     }
 }
 
-/// A record file: the prefix with its key tag, the ID of the device that wrote the version,
-/// the sealed header's length, then the header's nonce and ciphertext, then, unless the
-/// version is a tombstone, the body's. The header holds the version stamp and lists the body
-/// length and the blobs, so opening a namespace reads only headers. The associated data names
-/// the version's identity (namespace, origin device, record ID), never its directory, so the
-/// same bytes open wherever the file is copied under its own name.
 struct RecordFile;
 
 impl RecordFile {
@@ -1138,7 +1032,6 @@ impl RecordFile {
         keys.aad("record-header", &[&origin.0, &id.0])
     }
 
-    /// The body is bound to its own header's nonce, so headers and bodies can't be swapped.
     fn body_aad(
         keys: &NamespaceKeys,
         origin: &DeviceId,
@@ -1166,7 +1059,6 @@ impl RecordFile {
     }
 }
 
-/// A record's header, or `None` for a file this build must leave alone.
 fn read_header(keys: &NamespaceKeys, path: &Path, id: &RecordId) -> Result<Option<Meta>, Error> {
     let corrupt = || Error::Corrupt(format!("record {id}"));
     let truncated = |error: io::Error| match error.kind() {
@@ -1209,19 +1101,13 @@ fn read_header(keys: &NamespaceKeys, path: &Path, id: &RecordId) -> Result<Optio
 
 struct State {
     limits: Limits,
-    /// Deletions keep tombstones and records may wait for a blob only where the namespace syncs.
     synced: bool,
     records: HashMap<RecordId, Meta>,
-    /// Every record by `(stamp, id)`: the order `list` pages in and limits evict from.
     order: BTreeSet<(Stamp, RecordId)>,
     blobs: HashMap<BlobHandle, BlobEntry>,
-    /// Blob files a skipped record may use, never removed by this store.
     kept: HashSet<BlobHandle>,
     total: u64,
-    /// Tombstones and the clear marker a synced namespace keeps for other devices.
     dead: HashMap<RecordId, Meta>,
-    /// Versions of a synced namespace waiting for a blob that has not arrived. They hold
-    /// references to the blobs that have.
     pending: HashMap<RecordId, Meta>,
 }
 
@@ -1232,7 +1118,6 @@ impl State {
         self.records.insert(id, meta);
     }
 
-    /// Adds a live version whose blobs are counted here, as pending while one is missing.
     fn add_live(&mut self, id: RecordId, meta: Meta) {
         self.count_refs(&meta);
         self.place(id, meta);
@@ -1246,7 +1131,6 @@ impl State {
         }
     }
 
-    /// Adds a live version whose blob references are already counted.
     fn place(&mut self, id: RecordId, meta: Meta) {
         if self.missing_blobs(&meta) {
             self.pending.insert(id, meta);
@@ -1274,7 +1158,6 @@ impl State {
         self.order.first().map(|(_, id)| *id)
     }
 
-    /// The version stored for `id`, whatever it is.
     fn current(&self, id: &RecordId) -> Option<&Meta> {
         self.records
             .get(id)
@@ -1302,7 +1185,6 @@ impl From<&Header> for Meta {
     }
 }
 
-/// One open namespace. Safe to share between threads; calls are serialized and block on IO.
 pub struct Store {
     namespace: String,
     paths: Paths,
@@ -1331,7 +1213,6 @@ impl Store {
         *self.report.lock().unwrap_or_else(|poison| poison.into_inner())
     }
 
-    /// The device this store stamps its writes with.
     pub fn device_id(&self) -> DeviceId {
         self.device.id()
     }
@@ -1340,7 +1221,6 @@ impl Store {
         self.state.lock().unwrap_or_else(|poison| poison.into_inner())
     }
 
-    /// Applies new limits at once; returns how many records they removed.
     pub fn set_limits(&self, limits: Limits) -> Result<usize, Error> {
         limits.validate()?;
         let mut state = self.state();
@@ -1361,41 +1241,26 @@ impl Store {
         }
     }
 
-    /// The ID [`Store::upsert`] stores `key` under in this namespace.
     pub fn key_id(&self, key: &str) -> RecordId {
         RecordId(self.keys.key_id(key))
     }
 
-    /// A tag only the host can make for `value` in this namespace, for `purpose`: no record ID,
-    /// whatever key its owner stores it under, is ever one.
     pub fn host_tag(&self, purpose: &str, value: &str) -> String {
         hex(&self.keys.host_tag(purpose, value))
     }
 
-    /// Seals and stores a new record under a random ID. Blobs already stored in this
-    /// namespace are shared, not written again. The plaintext buffers are zeroized before
-    /// this returns.
     pub fn put(&self, record: NewRecord) -> Result<Record, Error> {
         self.write(RecordId::random()?, None, record, false)
     }
 
-    /// Like [`Store::put`], but refuses a record the namespace has no room for with
-    /// [`Error::QuotaExceeded`], instead of deleting its oldest records to make room. The
-    /// check and the write hold one lock, so concurrent writers can't overrun the limits
-    /// together. Records past `max_age` go first and don't count against the room.
     pub fn put_within_limits(&self, record: NewRecord) -> Result<Record, Error> {
         self.write(RecordId::random()?, None, record, true)
     }
 
-    /// Stores `record` as the record for the owner's logical `key`, replacing the one stored
-    /// before, which keeps its creation time. The key is written only inside the sealed
-    /// header, so a re-seal under another key can move the record to that key's ID.
     pub fn upsert(&self, key: &str, record: NewRecord) -> Result<Record, Error> {
         self.write(self.key_id(key), Some(key), record, false)
     }
 
-    /// Like [`Store::upsert`], but refuses a record there is no room for, as
-    /// [`Store::put_within_limits`] does. The record it replaces makes room for it.
     pub fn upsert_within_limits(&self, key: &str, record: NewRecord) -> Result<Record, Error> {
         self.write(self.key_id(key), Some(key), record, true)
     }
@@ -1438,7 +1303,6 @@ impl Store {
                 .sum();
             let replaced = state.records.get(&id);
             let entries = state.records.len() + usize::from(replaced.is_none());
-            // A blob only the replaced record carries goes with it.
             let freed: u64 = replaced.map_or(0, |meta| {
                 meta.body_len
                     + meta
@@ -1525,8 +1389,6 @@ impl Store {
         self.read_record(&mut state, id).map(Some)
     }
 
-    /// Up to `limit` records (at most [`MAX_PAGE`]) older than `before`, newest version
-    /// first. Records that turn out to be corrupt are dropped and skipped.
     pub fn list(&self, before: Option<&Cursor>, limit: usize) -> Result<Page, Error> {
         let limit = limit.clamp(1, MAX_PAGE);
         let mut state = self.state();
@@ -1563,9 +1425,6 @@ impl Store {
         Ok(page)
     }
 
-    /// A blob's contents, if a record in this namespace still refers to it. A corrupt blob is
-    /// dropped with every record that refers to it, so the next `put` of its content stores
-    /// it again.
     pub fn read_blob(&self, handle: &BlobHandle) -> Result<Zeroizing<Vec<u8>>, Error> {
         let mut state = self.state();
         let len = state
@@ -1608,8 +1467,6 @@ impl Store {
         open_blob(&self.keys, handle, &bytes)
     }
 
-    /// Writes a tombstone in the record's place. A namespace that syncs keeps it for the
-    /// other devices; one that doesn't drops it as soon as it is durable.
     pub fn delete(&self, id: &RecordId) -> Result<bool, Error> {
         let mut state = self.state();
         let Some(created_at) = state
@@ -1634,9 +1491,6 @@ impl Store {
         Ok(true)
     }
 
-    /// Writes a clear marker that every version stored so far is older than and deletes those
-    /// versions. A namespace that syncs keeps the marker for the other devices; one that
-    /// doesn't drops it.
     pub fn clear(&self) -> Result<(), Error> {
         let mut state = self.state();
         let now = unix_millis(self.clock.now());
@@ -1660,7 +1514,6 @@ impl Store {
         Ok(())
     }
 
-    /// Durably writes a tombstone, or with `clear` the clear marker, at `id`.
     fn mark(&self, id: &RecordId, created_at: u64, clear: bool) -> Result<Meta, Error> {
         let stamp = self.device.stamp(unix_millis(self.clock.now()))?;
         let header = Header {
@@ -1677,14 +1530,11 @@ impl Store {
         Ok(Meta::from(&header))
     }
 
-    /// Deletes records past the namespace's limits, oldest first; returns how many.
     pub fn sweep(&self) -> Result<usize, Error> {
         let mut state = self.state();
         self.enforce(&mut state)
     }
 
-    /// Where a record's age starts: its creation time, or, where the namespace syncs, the time
-    /// in its winning version's stamp, so every device evicts the same records.
     fn age_start(state: &State, meta: &Meta) -> u64 {
         match state.synced {
             true => meta.stamp.hlc >> COUNTER_BITS,
@@ -1692,7 +1542,6 @@ impl Store {
         }
     }
 
-    /// Retention deletes files outright and never writes tombstones.
     fn enforce(&self, state: &mut State) -> Result<usize, Error> {
         let mut removed = 0;
         if let Some(cutoff) = self.age_cutoff(state) {
@@ -1762,8 +1611,6 @@ impl Store {
         })
     }
 
-    /// Removes the record file first: a crash after that leaves only unreferenced blobs, which
-    /// the next open deletes. Any version of the record goes, live, pending or dead.
     fn remove(&self, state: &mut State, id: &RecordId) -> Result<(), Error> {
         if state.current(id).is_none() {
             return Ok(());
@@ -1772,8 +1619,6 @@ impl Store {
         self.drop_version(state, id)
     }
 
-    /// Forgets the version stored for `id` and releases its blobs, without touching its file,
-    /// which the caller has replaced or removed.
     fn drop_version(&self, state: &mut State, id: &RecordId) -> Result<(), Error> {
         if let Some(meta) = state.forget(id).or_else(|| state.pending.remove(id)) {
             self.release(state, meta.blobs)?;
@@ -1797,7 +1642,6 @@ impl Store {
         Ok(())
     }
 
-    /// Counts the references pending versions hold on a blob that has just been stored.
     fn recount_pending_refs(&self, state: &mut State, handle: &BlobHandle) {
         let refs = state
             .pending
@@ -1810,7 +1654,6 @@ impl Store {
         }
     }
 
-    /// Makes visible every pending version whose blobs have all arrived.
     fn promote_pending(&self, state: &mut State) {
         let ready: Vec<RecordId> = state
             .pending
@@ -1824,7 +1667,6 @@ impl Store {
         }
     }
 
-    /// Deletes every version older than a clear marker, without tombstones.
     fn apply_clear(&self, state: &mut State, before: Stamp) -> Result<(), Error> {
         let cleared: Vec<RecordId> = state
             .records
@@ -1853,15 +1695,12 @@ impl Store {
     }
 }
 
-/// A record file opened in full: its header and its body.
 struct Opened {
     header: Header,
     origin: DeviceId,
     body: Zeroizing<Vec<u8>>,
 }
 
-/// Opens a whole record file sealed under `keys`, checking that every part belongs to `id` and
-/// that the file is exactly as long as its header says.
 fn open_record(keys: &NamespaceKeys, id: &RecordId, bytes: &[u8]) -> Result<Opened, Error> {
     let corrupt = || Error::Corrupt(format!("record {id}"));
     let (prefix, rest) = bytes
@@ -1925,7 +1764,6 @@ fn seal_blob(keys: &NamespaceKeys, handle: &BlobHandle, plain: &[u8]) -> Result<
     Ok(framed(BLOB_MAGIC, keys.source(), &[&nonce, &ciphertext]))
 }
 
-/// Opens a blob file sealed under `keys` and checks it holds the content its handle names.
 fn open_blob(keys: &NamespaceKeys, handle: &BlobHandle, bytes: &[u8]) -> Result<Zeroizing<Vec<u8>>, Error> {
     let corrupt = || Error::Corrupt(format!("blob {handle}"));
     let (source, nonce, ciphertext) = parse_sealed(BLOB_MAGIC, bytes).ok_or_else(corrupt)?;
@@ -1941,7 +1779,6 @@ fn open_blob(keys: &NamespaceKeys, handle: &BlobHandle, bytes: &[u8]) -> Result<
     Ok(plain)
 }
 
-/// The key source a sealed file's tag names, if it is in this format and names one.
 fn file_source(magic: &[u8; 4], path: &Path) -> Result<Option<KeySource>, Error> {
     let mut prefix = [0u8; PREFIX_LEN];
     let mut file = match File::open(path) {
@@ -2103,8 +1940,6 @@ mod tests {
         assert!(!dir.path().join("storage").join("storage.state").exists());
     }
 
-    /// A process spawned on another thread while a namespace is open holds a duplicate of its
-    /// lock descriptor until the child execs; a duplicate here stands in for that child.
     #[test]
     fn a_closed_namespace_reopens_while_a_spawned_child_still_holds_its_descriptor() {
         let dir = tempfile::tempdir().unwrap();

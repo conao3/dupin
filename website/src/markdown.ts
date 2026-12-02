@@ -16,8 +16,6 @@ import {
 } from './site.ts';
 import { sponsors } from './sponsors.ts';
 
-// Markdown twins of the pages, for agents and other readers that prefer text. The home page's
-// follows the llms.txt convention (a title, a one-line summary, then sections) and is also /llms.txt.
 export const homeMarkdown = `# ${siteName}
 
 > ${siteDescription}

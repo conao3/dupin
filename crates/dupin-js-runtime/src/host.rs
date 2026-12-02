@@ -1,8 +1,3 @@
-//! The guest's side of host services. The `dupin` module's functions hand each request to one
-//! native function, which queues it and returns a promise; the call's promise loop sends the
-//! queue through a [`Bridge`] and settles each promise with Dupin's reply. The guest never
-//! learns why a call ran (typing, an action, an event): Dupin attaches that itself.
-
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -12,19 +7,14 @@ use rquickjs::{Context, Ctx, Function, Module, Persistent, Promise, Runtime, Wri
 
 use crate::{Diagnostic, HOST_MODULE};
 
-/// Requests one call may have waiting for a reply at once.
 pub const MAX_PENDING: usize = 16;
-/// Requests one call may make in all.
 pub const MAX_CALLS: u32 = 256;
-/// The longest operation name and encoded arguments the guest may send.
 pub const MAX_OP_BYTES: usize = 64;
 pub const MAX_ARGS_BYTES: usize = 2 * 1024 * 1024;
 
 const NATIVE: &str = "__dupinHost";
 const INVALIDATE: &str = "__dupinInvalidate";
 
-/// What the `dupin` module exports. `host` is captured and deleted before any package module
-/// runs.
 pub(crate) const SOURCE: &str = r#"const host = globalThis.__dupinHost;
 delete globalThis.__dupinHost;
 const invalidate = globalThis.__dupinInvalidate;
@@ -345,22 +335,17 @@ export const context = Object.freeze({
 });
 "#;
 
-/// Carries a call's host requests to Dupin and its replies back.
 pub trait Bridge {
-    /// Sends request `call`: an operation such as `http.fetch` and its JSON arguments.
     fn send(&mut self, call: u32, op: &str, args: &str) -> Result<(), Diagnostic>;
-    /// Waits for the next reply until `stop` says the call must end, then gives up with `None`.
     fn receive(&mut self, stop: &dyn Fn() -> bool) -> Option<Reply>;
 }
 
-/// Dupin's answer to one request: `{"ok": value}` or `{"error": {"code", "message", …}}`.
 #[derive(Debug)]
 pub struct Reply {
     pub call: u32,
     pub json: String,
 }
 
-/// For calls where no host is reachable, such as `check`: every request fails at once.
 #[derive(Default)]
 pub struct Unavailable {
     queued: Vec<u32>,
@@ -385,7 +370,6 @@ pub(crate) fn failure(code: &str, message: &str) -> String {
     serde_json::json!({ "error": { "code": code, "message": message } }).to_string()
 }
 
-/// The requests a call has made, those waiting to be sent and the promises waiting on replies.
 #[derive(Default)]
 pub(crate) struct Calls {
     outbox: Vec<(u32, String, String)>,
@@ -395,8 +379,6 @@ pub(crate) struct Calls {
 
 pub(crate) type Shared = Rc<RefCell<Calls>>;
 
-/// The `dupin` module as bytecode, which this process compiles from [`SOURCE`] once and every
-/// engine then loads.
 pub(crate) fn bytecode() -> rquickjs::Result<&'static [u8]> {
     static BYTECODE: OnceLock<Box<[u8]>> = OnceLock::new();
     if let Some(bytecode) = BYTECODE.get() {
@@ -406,7 +388,6 @@ pub(crate) fn bytecode() -> rquickjs::Result<&'static [u8]> {
     let context = Context::full(&runtime)?;
     let bytecode = context.with(|ctx| {
         Module::declare(ctx, HOST_MODULE, SOURCE)?.write(WriteOptions {
-            // Nothing reads the host module's own source back.
             strip_source: true,
             ..WriteOptions::default()
         })
@@ -414,16 +395,12 @@ pub(crate) fn bytecode() -> rquickjs::Result<&'static [u8]> {
     Ok(BYTECODE.get_or_init(|| bytecode.into_boxed_slice()))
 }
 
-/// Whether the running call may call `items.invalidate()`, which only an action or event
-/// handler may, and whether it did.
 #[derive(Default)]
 pub(crate) struct Invalidation {
     pub(crate) allowed: Cell<bool>,
     pub(crate) called: Cell<bool>,
 }
 
-/// Installs the native functions the `dupin` module captures. `items.invalidate()` throws in the
-/// guest unless `invalidation` allows it.
 pub(crate) fn install<'js>(
     ctx: &Ctx<'js>,
     calls: &Shared,
@@ -489,7 +466,6 @@ impl Calls {
         self.pending.remove(&call)
     }
 
-    /// Drops every saved resolver, which must happen before the runtime that owns them goes.
     pub(crate) fn clear(&mut self) {
         self.outbox.clear();
         self.pending.clear();

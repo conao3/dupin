@@ -13,24 +13,16 @@ use ../e2e-state.nu [has-match is-focused-query]
 
 export def calculator-stage [out: path] {
     let log = $out | path join dupin.log
-    # `type` needs a settable AX value or the main window, and the field has neither: the
-    # panel never activates, so it is key but not main. Press keys as a person would, from one
-    # process: one `agent-desktop press` per key lost keys before they reached Dupin.
     type-text $out type-calculator calculator | ignore
     evidence $out typed
-    # Fuzzy matching would still find Calculator from a query missing keys, so check every key
-    # reached the field.
     let typed = {|r| $r.ok and $r.data?.match?.value? == 'calculator' }
     poll --tries 5 $out typed-value $typed find --app $DUPIN --role textfield --first
-    # A row's name is its title and subtitle. `--text` would also match the typed field value
-    # and every ancestor holding it.
     let row = 'Calculator /System/Applications'
     let found = {|r| has-match $r }
     poll $out result $found find --app $DUPIN --name $row --exact --first
     evidence $out results
 
     press $out preview-shortcut cmd+y | ignore
-    # Quick Look is visible in recordings but absent from Dupin's AX window list.
     wait-for-log $log 'dupin-trace: quick-look shown visible=true key=true'
     evidence $out quick-look
     let left_before = log-count $log 'dupin-trace: key Left '

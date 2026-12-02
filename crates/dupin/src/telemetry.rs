@@ -1,16 +1,3 @@
-//! The anonymous daily usage ping (docs/features/telemetry.md).
-//!
-//! Only the build `scripts/package-app.nu` signs carries the collector's address: `nix build
-//! .#dupin-release` compiles it in from `DUPIN_TELEMETRY_ENDPOINT`, and `.#dupin`, `cargo run`
-//! and every other build have none, so they never send. Even with the address, a copy sends only
-//! while it is signed with a Developer ID, as the updater requires.
-//!
-//! The ping leaves from a worker thread, at most once per UTC day, through curl, and is never
-//! retried. Before the first one the user is told: by the first-run welcome, or the first time
-//! the panel opens after an update brought telemetry. The launch that told them sends nothing.
-//! `telemetry = false`, `DUPIN_TELEMETRY_DISABLED` or `DO_NOT_TRACK` turns it off at once, and
-//! turning the setting off deletes the stored anonymous ID.
-
 use dupin_spawn::Stdio;
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -23,16 +10,13 @@ use serde::{Deserialize, Serialize};
 
 const ENDPOINT: Option<&str> = option_env!("DUPIN_TELEMETRY_ENDPOINT");
 pub const DOCS_URL: &str = "https://dupin.app/docs/features/telemetry";
-/// What the welcome, Settings and the panel say is sent.
 pub const SENT: &str = "Once a day: Dupin's version and channel, the macOS version, the chip and a random ID. \
                         Nothing you search, open or set.";
-/// The panel's notice for someone who never saw the welcome's.
 pub const NOTICE: &str = "Dupin now sends one anonymous usage ping a day: its version and channel, the macOS \
                           version, the chip and a random ID, nothing you search or open. Settings → General \
                           turns it off.";
 const DISABLE_VARS: [&str; 2] = ["DUPIN_TELEMETRY_DISABLED", "DO_NOT_TRACK"];
 
-/// A namespace of its own, which never syncs: the anonymous ID belongs to this Mac.
 const NAMESPACE: &str = "telemetry";
 const RECORD: &str = "state";
 const LIMITS: Limits = Limits {
@@ -42,23 +26,16 @@ const LIMITS: Limits = Limits {
     max_item_bytes: 16 * 1024,
 };
 
-/// Long enough after launch not to compete with the first app scan and the panel's warm-up.
 const FIRST_CHECK: Duration = Duration::from_secs(60);
-/// A running launcher sends within this long of a UTC day starting.
 const RECHECK: Duration = Duration::from_hours(1);
 const SEND_TIMEOUT: Duration = Duration::from_secs(10);
 const SECONDS_PER_DAY: u64 = 86_400;
 
-/// Why no ping is sent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Off {
-    /// `DUPIN_TELEMETRY_DISABLED` or `DO_NOT_TRACK`.
     Env(&'static str),
-    /// `telemetry = false`.
     Setting,
-    /// No collector address: a Nix, `cargo run` or other unofficial build.
     Unofficial,
-    /// The address, but no Developer ID signature.
     Unsigned,
 }
 
@@ -74,32 +51,25 @@ impl Off {
     }
 }
 
-/// What is stored between launches, in encrypted storage.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 struct State {
     #[serde(skip_serializing_if = "Option::is_none")]
     anonymous_id: Option<String>,
-    /// When the user was first told, in Unix seconds.
     #[serde(skip_serializing_if = "Option::is_none")]
     noticed_at: Option<u64>,
-    /// The UTC day, counted from the epoch, of the last ping.
     #[serde(skip_serializing_if = "Option::is_none")]
     last_sent_day: Option<u64>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
 enum Plan {
-    /// Tell the user first.
     Notice,
-    /// Store what changed and send nothing.
     Save,
     Nothing,
     Send,
 }
 
-/// The launch that told the user sends nothing, so they can turn it off before the first ping;
-/// after that, one a UTC day.
 fn plan(state: &mut State, now: u64, noticed_here: bool) -> Plan {
     match state.noticed_at {
         None if noticed_here => {
@@ -136,7 +106,6 @@ fn env_var(name: &str) -> Option<String> {
     std::env::var(name).ok()
 }
 
-/// Why this process sends nothing with `telemetry` set to `enabled`, or `None` when it sends.
 pub fn off(enabled: bool) -> Option<Off> {
     let unsigned = get().is_some_and(|telemetry| telemetry.shared.unsigned.load(Ordering::Relaxed));
     decide(env_off(env_var), enabled, ENDPOINT.is_some(), unsigned)
@@ -149,14 +118,12 @@ fn decide(env: Option<&'static str>, enabled: bool, endpoint: bool, unsigned: bo
         .or(unsigned.then_some(Off::Unsigned))
 }
 
-/// The running launcher's telemetry, once [`start`] made it.
 pub fn get() -> Option<&'static Telemetry> {
     TELEMETRY.get()
 }
 
 static TELEMETRY: OnceLock<Telemetry> = OnceLock::new();
 
-/// Starts the worker, when this build can send at all, with `telemetry` as config.toml sets it.
 pub fn start(enabled: bool) -> &'static Telemetry {
     TELEMETRY.get_or_init(|| {
         let telemetry = Telemetry::new(ENDPOINT.map(str::to_owned), env_off(env_var), enabled);
@@ -185,14 +152,10 @@ pub struct Telemetry {
 struct Shared {
     endpoint: Option<String>,
     env_off: Option<&'static str>,
-    /// `telemetry` in config.toml.
     enabled: AtomicBool,
     unsigned: AtomicBool,
-    /// The panel should tell the user before the first ping.
     notice_due: AtomicBool,
-    /// This launch told the user, so it sends nothing.
     noticed_here: AtomicBool,
-    /// Set to wake the worker before its next check.
     wake: Mutex<bool>,
     signal: Condvar,
 }
@@ -217,7 +180,6 @@ impl Shared {
         self.signal.notify_all();
     }
 
-    /// Waits `timeout`, or until woken.
     fn sleep(&self, timeout: Duration) {
         let woken = self.wake.lock().unwrap_or_else(PoisonError::into_inner);
         let (mut woken, _) = self
@@ -244,8 +206,6 @@ impl Telemetry {
         }
     }
 
-    /// Follows `telemetry` in config.toml. Off, nothing more is sent from now on and the worker
-    /// deletes the stored ID.
     pub fn set_enabled(&self, enabled: bool) {
         if self.shared.enabled.swap(enabled, Ordering::SeqCst) != enabled {
             if !enabled {
@@ -255,7 +215,6 @@ impl Telemetry {
         }
     }
 
-    /// The first-run welcome showed what is sent.
     pub fn notice_shown(&self) {
         self.shared.notice_due.store(false, Ordering::SeqCst);
         if !self.shared.noticed_here.swap(true, Ordering::SeqCst) {
@@ -263,7 +222,6 @@ impl Telemetry {
         }
     }
 
-    /// The notice the panel should show as it opens, once, while the user hasn't been told.
     pub fn take_notice(&self) -> Option<&'static str> {
         if !self.shared.notice_due.swap(false, Ordering::SeqCst) || !self.shared.sending() {
             return None;
@@ -313,10 +271,8 @@ impl Worker {
             Plan::Save => self.save(&state)?,
             Plan::Send => {
                 let id = state.anonymous_id.get_or_insert_with(new_anonymous_id).clone();
-                // Stored before sending, so a failed ping isn't retried that day.
                 self.save(&state)?;
                 let body = serde_json::to_string(&payload(id)).map_err(|e| e.to_string())?;
-                // The setting may have changed while the state was saved.
                 if let Some(endpoint) = self.shared.endpoint.as_deref()
                     && self.shared.sending()
                     && (self.send)(endpoint, &body).is_err()
@@ -328,7 +284,6 @@ impl Worker {
         Ok(())
     }
 
-    /// Deletes the anonymous ID and when it last sent, keeping that the user was told.
     fn forget(&mut self) -> Result<(), String> {
         let Some(mut state) = self.load(false)? else {
             return Ok(());
@@ -341,7 +296,6 @@ impl Worker {
         self.save(&state)
     }
 
-    /// The open namespace. With nothing ever stored and `create` false, it opens nothing.
     fn namespace(&mut self, create: bool) -> Result<Option<&Store>, String> {
         if self.store.is_none() {
             let storage = self.storage.as_ref().ok_or("there is no data directory")?;
@@ -353,7 +307,6 @@ impl Worker {
         Ok(self.store.as_ref())
     }
 
-    /// The stored state; an unreadable one is an error, never a fresh start.
     fn load(&mut self, create: bool) -> Result<Option<State>, String> {
         let Some(store) = self.namespace(create)? else {
             return Ok(None);
@@ -396,7 +349,6 @@ fn payload(anonymous_id: String) -> Ping {
     }
 }
 
-/// `scripts/package-app.nu` versions a nightly `X.Y.Z-nightly.N+SHA`.
 fn channel(version: &str) -> Channel {
     if version.contains("-nightly") {
         Channel::Nightly
@@ -424,7 +376,6 @@ fn unix_seconds() -> u64 {
         .map_or(0, |elapsed| elapsed.as_secs())
 }
 
-/// POSTs `body` to `url` once, waiting at most [`SEND_TIMEOUT`].
 fn post(url: &str, body: &str) -> Result<(), String> {
     let mut child = crate::http::curl(
         SEND_TIMEOUT,
@@ -455,7 +406,6 @@ fn post(url: &str, body: &str) -> Result<(), String> {
     status.success().then_some(()).ok_or_else(|| "curl failed".into())
 }
 
-/// What `dupin telemetry status` prints, from the running launcher.
 pub fn status(enabled: bool) -> serde_json::Value {
     let off = off(enabled);
     serde_json::json!({
@@ -522,7 +472,6 @@ mod tests {
 
     #[test]
     fn a_build_without_the_collector_s_address_never_sends() {
-        // `cargo test` builds have no address; only `nix build .#dupin-release` compiles one in.
         assert_eq!(ENDPOINT, None);
         assert_eq!(
             decide(None, true, ENDPOINT.is_some(), false),
@@ -574,8 +523,6 @@ mod tests {
         assert_ne!(first, second);
     }
 
-    /// A collector on the loopback interface, which answers each request with 204 and reports
-    /// its body.
     fn collector() -> (String, mpsc::Receiver<String>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/v1/ping", listener.local_addr().unwrap());
@@ -658,7 +605,6 @@ mod tests {
             "the launch that told them sends nothing"
         );
 
-        // The next launch.
         f.worker.shared.noticed_here.store(false, Ordering::SeqCst);
         f.worker.tick(DAY + 2).unwrap();
         let body: serde_json::Value =

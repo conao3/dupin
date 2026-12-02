@@ -1,5 +1,3 @@
-//! `dupin ext install` as the `dupin` executable runs it, against directories of its own.
-
 use dupin_spawn::Command;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
@@ -29,7 +27,6 @@ impl Dirs {
         self.path("data").join("dupin").join("storage")
     }
 
-    /// A package named `name` in a folder of its own, ready to install.
     fn package(&self, name: &str) -> PathBuf {
         let folder = self.0.path().join("packages").join(name);
         std::fs::create_dir_all(&folder).unwrap();

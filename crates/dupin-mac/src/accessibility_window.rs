@@ -5,7 +5,6 @@ use objc2_foundation::NSRect;
 
 use crate::accessibility::{self, read_frame};
 
-// The launcher waits for two messages before it can open on the chosen display.
 const MESSAGING_TIMEOUT_SECONDS: f32 = 0.020;
 const STOP_ON_ERROR: u32 = 1;
 
@@ -39,7 +38,6 @@ pub(crate) fn frame(pid: i32) -> Option<NSRect> {
 }
 
 fn timed(element: CFRetained<CFType>) -> Option<CFRetained<CFType>> {
-    // Bound calls to the foreground app without changing the process-wide timeout.
     accessibility::set_timeout(&element, MESSAGING_TIMEOUT_SECONDS).then_some(element)
 }
 

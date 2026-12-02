@@ -4,7 +4,6 @@ use std::ptr::{self, NonNull};
 use dupin_core::SystemCommand;
 
 const TYPE_APPLICATION_BUNDLE_ID: u32 = 0x6275_6e64;
-// Finder replies after it empties the Trash. Large deletions can outlast the default timeout.
 const EMPTY_TRASH_REPLY_TIMEOUT_TICKS: c_long = 5 * 60 * 60;
 
 pub fn run(command: SystemCommand) -> Result<(), String> {
@@ -62,7 +61,6 @@ fn sleep_displays() -> Result<(), String> {
         .map_err(|error| error.to_string())?;
     let stderr = String::from_utf8_lossy(&output.stderr);
     let stderr = stderr.trim();
-    // pmset reports some display sleep failures on stderr with a zero exit status.
     if !stderr.is_empty() {
         return Err(stderr.into());
     }
@@ -122,7 +120,6 @@ fn toggle_dark_mode() -> Result<(), String> {
     Ok(())
 }
 
-// AEDataModel.h packs AEDesc to two-byte alignment.
 #[repr(C, packed(2))]
 struct Descriptor {
     kind: u32,
@@ -179,7 +176,6 @@ impl Drop for Descriptor {
 }
 
 fn loginwindow(id: [u8; 4]) -> Result<(), String> {
-    // The reserved system process number targets this GUI session's loginwindow.
     let mut psn = [0u8; 8];
     psn[4..].copy_from_slice(&1u32.to_ne_bytes());
     let target = Descriptor::address(u32::from_be_bytes(*b"psn "), &psn)?;
@@ -211,7 +207,6 @@ fn send_event(
         );
         event_status(name, i32::from(status))?;
         let Some(timeout) = reply_timeout_ticks else {
-            // The session can end before loginwindow could send a reply.
             return event_status(
                 name,
                 AESendMessage(&event, ptr::null_mut(), NO_REPLY | CAN_INTERACT, DEFAULT_TIMEOUT),
@@ -220,7 +215,7 @@ fn send_event(
         let mut reply = Descriptor::empty();
         let status = AESendMessage(&event, &mut reply, WAIT_REPLY | CAN_INTERACT, timeout);
         if status != 0 {
-            // Apple Event Manager only transfers reply ownership on a successful send.
+            // SAFETY: Apple Event Manager only transfers reply ownership on a successful send.
             std::mem::forget(reply);
             return event_status(name, status);
         }

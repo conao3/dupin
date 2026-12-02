@@ -1,6 +1,3 @@
-//! Thumbnails of extension images, decoded and scaled down with ImageIO or resvg. Call it off the
-//! panel's thread.
-
 use std::io::Read;
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
@@ -15,20 +12,11 @@ use objc2_image_io::{
 
 use crate::clipboard::image::{dimension, encode};
 
-/// The largest encoded image read, as large as a copied image clipboard history reads.
 const MAX_SOURCE_BYTES: usize = 64 * 1024 * 1024;
-/// SVG parsing is more CPU-intensive than reading a raster header. Bound its input separately.
 const MAX_SVG_BYTES: usize = 1024 * 1024;
-/// A conservative upper bound on SVG `<` delimiters before invoking the renderer.
 const MAX_SVG_MARKUP_DELIMITERS: usize = 20_000;
-/// The most pixels an image may have: ImageIO may decode a PNG whole before scaling it down, so
-/// this bounds what one thumbnail holds in memory while it is made.
 const MAX_SOURCE_PIXELS: u64 = 64 * 1024 * 1024;
 
-/// The image in `data` as PNG, scaled down to fit `fit` pixels (width, height), keeping its aspect
-/// ratio and its orientation, never scaled up. Raster images may be PNG, TIFF, HEIC, HEIF, JPEG,
-/// GIF or WebP; SVG is rendered without external resources. `None` when it can't be decoded or is
-/// larger than [`MAX_SOURCE_BYTES`], or when a raster image exceeds [`MAX_SOURCE_PIXELS`].
 pub fn from_bytes(data: &[u8], fit: (u32, u32)) -> Option<Vec<u8>> {
     if data.is_empty() || data.len() > MAX_SOURCE_BYTES || fit.0 == 0 || fit.1 == 0 {
         return None;
@@ -77,8 +65,6 @@ pub fn from_bytes(data: &[u8], fit: (u32, u32)) -> Option<Vec<u8>> {
     }
 }
 
-/// Rasterizes a vector image directly at its display size, so its declared dimensions never
-/// cause an unbounded pixel allocation. SVG references cannot read files or load embedded data.
 fn svg_thumbnail(data: &str, fit: (u32, u32)) -> Option<Vec<u8>> {
     if data.contains("<!DOCTYPE") {
         return None;
@@ -90,8 +76,6 @@ fn svg_thumbnail(data: &str, fit: (u32, u32)) -> Option<Vec<u8>> {
         },
         ..Default::default()
     };
-    // Shape-only SVGs are common for icons. Avoid scanning the system font directories on their
-    // first render; load fonts once, only when the document contains text.
     if data.contains("<text") {
         static FONTS: OnceLock<Arc<resvg::usvg::fontdb::Database>> = OnceLock::new();
         let fonts = FONTS.get_or_init(|| {
@@ -117,8 +101,6 @@ fn svg_thumbnail(data: &str, fit: (u32, u32)) -> Option<Vec<u8>> {
     pixmap.encode_png().ok()
 }
 
-/// An ImageIO source for an explicitly allowed extension image type. Check the file signature
-/// before asking ImageIO to inspect it, then confirm the type ImageIO found.
 fn image_source(data: &[u8]) -> Option<CFRetained<CGImageSource>> {
     let allowed: &[&str] = match ImageFormat::detect(data)? {
         ImageFormat::Png => &["public.png"],
@@ -141,8 +123,6 @@ fn image_source(data: &[u8]) -> Option<CFRetained<CGImageSource>> {
     (allowed.contains(&found.as_str()) && unsafe { source.count() } > 0).then_some(source)
 }
 
-/// As [`from_bytes`], for the image in the regular file at `path`, which is read only when it
-/// is no larger than [`MAX_SOURCE_BYTES`].
 pub fn from_file(path: &Path, fit: (u32, u32)) -> Option<Vec<u8>> {
     let file = std::fs::File::open(path).ok()?;
     let metadata = file.metadata().ok()?;
@@ -194,7 +174,6 @@ mod tests {
         encode(&image, kind).unwrap()
     }
 
-    /// The width and height a PNG's header states.
     fn size(png: &[u8]) -> (u32, u32) {
         let header = png.strip_prefix(b"\x89PNG\r\n\x1a\n").expect("a PNG");
         let number = |at: usize| u32::from_be_bytes(header[at..at + 4].try_into().unwrap());

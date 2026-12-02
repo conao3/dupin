@@ -18,7 +18,6 @@ impl SearchState {
 }
 
 impl Session {
-    /// Search the current query again after a provider's underlying data changes.
     pub fn refresh(&mut self) -> Vec<Effect> {
         let held = self.search.selection_held;
         let selected = self
@@ -93,7 +92,6 @@ impl Session {
 
     pub(super) fn restore_selection(&mut self, selected: Option<(CommandId, String)>, show_fallback: bool) {
         let selection = self.search.refresh_selection.clone().or(selected);
-        // A chosen result must remain actionable when newer candidates fill the visible slots.
         if self.search.selection_held
             && let Some((origin, id)) = &selection
             && !self

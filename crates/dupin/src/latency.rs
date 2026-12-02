@@ -1,13 +1,3 @@
-//! `DUPIN_LATENCY=<file>` in a headless run: for each edit of the query, the time from the edit
-//! reaching the session to the first frame encoded after every provider for it has delivered,
-//! split into stages, as one JSON line. `scripts/latency.nu` drives the runs and reads the lines.
-//!
-//! Stages, which add up to `total_ms`:
-//! - `dispatch_ms`: from the edit to the searches it starts being handed to their workers.
-//! - `provider_ms`: from there to the last provider's final delivery leaving its worker.
-//! - `merge_ms`: from there to the session holding the finished, ranked results.
-//! - `layout_ms`: from there to the next frame being built, laid out and encoded.
-
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::File;
@@ -23,26 +13,17 @@ struct Probe {
 }
 
 struct Sample {
-    /// The headless clock when the edit arrived, so the driver can tell which scripted key it was.
     t: f64,
     query: String,
     command: String,
     edited: Instant,
     dispatched: Option<Instant>,
     pending: BTreeMap<CommandId, u64>,
-    /// The extension package behind each searched provider an extension answers, or whose
-    /// rows came from a package's catalogue, since a built-in's command ID stays the same
-    /// whether its port answers it or the feature says the port hasn't loaded.
     packages: BTreeMap<String, String>,
     providers: BTreeMap<String, f64>,
     last_provider: Option<Instant>,
     done: Option<Instant>,
-    /// Rows per provider in the finished results; with `pending`'s providers, what lets the
-    /// driver tell which feature answered.
     shown: BTreeMap<String, usize>,
-    /// The packages whose kind actions the finished results' rows carry, such as a package's
-    /// default actions on app rows, so the driver can tell a package that is on from one that
-    /// isn't when it answers no provider of its own.
     composed: BTreeSet<String>,
 }
 
@@ -51,7 +32,6 @@ thread_local! {
 }
 
 fn open() -> Option<Probe> {
-    // Lines carry query text, which a real panel must never write anywhere.
     if !rune::tooling::is_headless() {
         return None;
     }
@@ -76,7 +56,6 @@ fn ms(from: Instant, to: Instant) -> f64 {
     to.saturating_duration_since(from).as_secs_f64() * 1000.0
 }
 
-/// The query field's text changed and is about to reach the session.
 pub fn edit_started(t: f64, query: &str) {
     with(|probe| {
         if let Some(stale) = probe.sample.take() {
@@ -99,21 +78,16 @@ pub fn edit_started(t: f64, query: &str) {
     });
 }
 
-/// The extension package a provider's row came from, for a provider that shows rows from
-/// packages' catalogues without a package answering it.
 pub type RowPackage<'a> = &'a dyn Fn(&CommandId, &Item) -> Option<String>;
 
-/// The package of the extension with this ID, as the broker names it.
 pub type Package<'a> = &'a dyn Fn(&str) -> Option<String>;
 
-/// How the probe learns which package a row came from and which package an extension is.
 #[derive(Clone, Copy)]
 pub struct Packages<'a> {
     pub row: RowPackage<'a>,
     pub extension: Package<'a>,
 }
 
-/// The session took the edit and its searches have started.
 pub fn edit_applied(session: &Session, packages: Packages<'_>) {
     with(|probe| {
         let Some(sample) = &mut probe.sample else { return };
@@ -127,7 +101,6 @@ pub fn edit_applied(session: &Session, packages: Packages<'_>) {
     });
 }
 
-/// `package` is the extension package that answers `provider`, if one does.
 pub fn search_started(provider: &CommandId, generation: u64, package: Option<&str>) {
     with(|probe| {
         if let Some(sample) = &mut probe.sample
@@ -143,8 +116,6 @@ pub fn search_started(provider: &CommandId, generation: u64, package: Option<&st
     });
 }
 
-/// A delivery from `provider`'s worker, sent at `sent`, reached the session. `pending` says
-/// whether the provider still owes results for a generation.
 pub fn delivered(provider: &CommandId, sent: Instant, pending: impl Fn(u64) -> bool) {
     with(|probe| {
         let Some(sample) = &mut probe.sample else { return };
@@ -164,7 +135,6 @@ pub fn delivered(provider: &CommandId, sent: Instant, pending: impl Fn(u64) -> b
     });
 }
 
-/// Every provider for the current query has finished and the session has merged them.
 pub fn results_done(session: &Session, packages: Packages<'_>) {
     with(|probe| {
         if let Some(sample) = &mut probe.sample
@@ -181,8 +151,6 @@ impl Sample {
         self.done = Some(at);
         self.shown.clear();
         self.composed.clear();
-        // A row Dupin shows in place of a ported feature's package is cheap enough to pass any
-        // budget, so a scenario whose package is off, missing or failing must not count it.
         for (origin, item) in session.origins().iter().zip(session.items()) {
             if crate::features::answered_by_feature(origin.as_str(), &item.id) {
                 *self.shown.entry(origin.as_str().to_owned()).or_default() += 1;
@@ -206,7 +174,6 @@ impl Sample {
     }
 }
 
-/// `App::on_frame_encoded`.
 pub fn frame(f: &rune::FrameEncoded) {
     with(|probe| {
         if probe
@@ -222,7 +189,6 @@ pub fn frame(f: &rune::FrameEncoded) {
 }
 
 impl Probe {
-    /// `drawn` is None for an edit that the next one replaced before its results were drawn.
     fn write(&mut self, sample: &Sample, drawn: Option<Instant>) {
         let line = match (drawn, sample.dispatched, sample.done) {
             (Some(drawn), Some(dispatched), Some(done)) => {

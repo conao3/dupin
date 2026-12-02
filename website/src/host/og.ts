@@ -8,26 +8,19 @@ export const ogWidth = 1200;
 export const ogHeight = 630;
 
 export type OgCard = {
-	// The large line: the wordmark on the home page, the page title elsewhere.
 	title: string;
-	// The smaller line: the tagline on the home page, the docs section elsewhere.
 	subtitle?: string;
-	// Set on the home page, where the title is the wordmark and sits at its largest.
 	wordmark?: boolean;
 };
 
 const escapeHtml = (value: string) =>
 	value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
-// The image's path on the site: the page's own path under /og/, so each card can be told apart
-// and the file name never has to be guessed.
 export function ogPath(pathname: string): string {
 	const page = pathname.replace(/^\/|\/$|\.html$/g, '') || 'index';
 	return `/og/${page}.png`;
 }
 
-// The card as markup in Takumi's CSS subset. The background and frame match the app's dark
-// palette, and the logo is the one the favicon uses.
 function markup({ title, subtitle, wordmark }: OgCard): string {
 	const titleSize = wordmark ? 112 : title.length > 28 ? 72 : 88;
 	return `<div style="display:flex;flex-direction:column;justify-content:space-between;width:${ogWidth}px;height:${ogHeight}px;padding:64px 68px 48px;background:radial-gradient(circle at 85% 10%, rgba(82,121,96,0.45), rgba(17,19,24,0) 90%), #111318;color:#f4f1ea;font-family:Inter">
@@ -43,7 +36,6 @@ ${subtitle ? `<div style="margin-top:${wordmark ? 20 : 24}px;font-size:${wordmar
 
 const hostDir = import.meta.dirname;
 
-// The font and logo are read once and shared by every card.
 const resources = (async () => {
 	const [font, logo] = await Promise.all([
 		readFile(path.join(hostDir, 'fonts/InterVariable.ttf')),
@@ -68,9 +60,6 @@ export type OgImage = { path: string; url: string; png: Buffer };
 
 const images = new Map<string, Promise<OgImage>>();
 
-// Link previews are cached by address, so the address carries a hash of the card's pixels: a
-// changed card is a new address, and an unchanged one keeps the old. A page and the route that
-// serves its image share one render.
 export function ogImage(pathname: string, card: OgCard): Promise<OgImage> {
 	const key = JSON.stringify([pathname, card]);
 	let image = images.get(key);

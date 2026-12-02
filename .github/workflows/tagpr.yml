@@ -25,9 +25,6 @@ jobs:
       tag: ${{ steps.tagpr.outputs.tag }}
       pull_request: ${{ steps.tagpr.outputs.pull_request }}
     steps:
-      # GITHUB_TOKEN's pushes and pull requests start no workflows, so a release pull request
-      # tagpr opened with it would get no CI and could never merge. The App's token starts them,
-      # so until the repository has the App's secrets, this skips tagpr and says why.
       - name: Check for the release App's secrets
         id: credentials
         env:
@@ -54,7 +51,6 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-          # tagpr pushes the tag with whatever credentials checkout left behind, ahead of its own.
           persist-credentials: false
       - id: tagpr
         if: steps.credentials.outputs.ready == 'true'
@@ -62,7 +58,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
 
-  # No workflow runs on a tag push, so package the release here.
   release:
     needs: tagpr
     if: needs.tagpr.outputs.tag != ''

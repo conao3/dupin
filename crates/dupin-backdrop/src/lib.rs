@@ -1,7 +1,3 @@
-//! Draws the backdrop shader behind a view's content. The view places an effect slot tagged
-//! [`MARK`] there; this compositor paints the module its app hands it into that slot, and
-//! animates only while the app says the backdrop is live.
-
 use std::sync::Arc;
 
 use rune::compose::{Compositor, DeviceKey, Frame};
@@ -10,11 +6,8 @@ use rune::runtime::Runtime;
 
 pub const MARK: u32 = 1;
 const UNIFORM_FLOATS: usize = 28;
-/// What `Backdrop::keystroke` reads before the first keystroke and under Reduce Motion: long ago.
 pub const NO_KEYSTROKE: f32 = 1.0e4;
 
-/// What the shader sees besides the slot. The slot's effect data carries the accent and whether
-/// the theme is dark.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Inputs {
     pub time: f32,
@@ -22,20 +15,15 @@ pub struct Inputs {
     pub query: f32,
     pub searching: f32,
     pub mode: f32,
-    /// The query field's height in points.
     pub field: f32,
 }
 
-/// What an app's state gives the backdrop for one frame.
 pub struct Scene {
     pub module: Arc<str>,
     pub inputs: Inputs,
-    /// Whether the shader should keep animating: the app shows the backdrop and motion is allowed.
     pub live: bool,
 }
 
-/// Reads the frame's [`Scene`] from the runtime, given whether motion is reduced; `None` draws
-/// nothing.
 pub type Read<S> = fn(&Runtime<S>, bool) -> Option<Scene>;
 
 pub struct Backdrop<S: 'static> {
@@ -64,19 +52,13 @@ struct Gpu {
     program: Option<Program>,
 }
 
-/// One module and its pipelines, one per target format: isolated layers draw into other formats
-/// than the window's.
 struct Program {
     source: Arc<str>,
-    /// Always set until the program drops.
     module: Option<wgpu::ShaderModule>,
     pipes: Vec<(wgpu::TextureFormat, wgpu::RenderPipeline)>,
 }
 
 impl Drop for Program {
-    /// The module holds Rune's parse of the user's shader, which drops recursively: a long
-    /// `else if` chain is deep, so drop it on the deep stack too, with the pipelines, which can
-    /// hold the last reference to it.
     fn drop(&mut self) {
         let module = self.module.take();
         let pipes = std::mem::take(&mut self.pipes);
@@ -135,8 +117,6 @@ impl Gpu {
         {
             return;
         }
-        // Rune parses the module here and translates it when the pipeline is made: on the main
-        // thread, naga's recursion overflows on deep expressions `dupin_shader::compile` passes.
         let module = dupin_shader::deep(|| {
             device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("backdrop"),
@@ -218,7 +198,6 @@ impl Gpu {
     }
 }
 
-/// The uniform buffer `DupinUniforms` in the entry point reads, in its field order.
 fn uniforms(site: &EffectSite<'_>, inputs: Inputs) -> [f32; UNIFORM_FLOATS] {
     let i = site.instance;
     let mut u = [0f32; UNIFORM_FLOATS];

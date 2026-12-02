@@ -1,4 +1,3 @@
-//! Local control messages are data and never launcher actions.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::io::{self, Read, Write};
@@ -34,7 +33,6 @@ pub enum Command {
     SnapshotsOpen {
         id: Option<String>,
     },
-    /// The saved content of one snapshot, as the Snapshots window shows it.
     SnapshotsRead {
         id: String,
     },
@@ -43,43 +41,30 @@ pub enum Command {
         base: Box<dupin_core::Config>,
         desired: Box<dupin_core::Config>,
     },
-    /// Deletes the stored data of a package `dupin ext remove` removed, which the running
-    /// launcher may hold open.
     ExtensionDataDelete {
         package: String,
     },
-    /// Turns sync on or off, joins a vault, or reports its status.
     Sync {
         action: SyncAction,
     },
-    /// What Settings saved over a read-only config.toml, as TOML, which the running launcher
-    /// holds open.
     ConfigOverlay {},
-    /// The installed extensions list, which the running launcher holds open.
     ExtensionLockGet {},
-    /// Replaces the installed extensions list the running launcher holds open.
     ExtensionLockSet {
         lock: Box<dupin_extension_install::Lock>,
     },
-    /// Forgets the grants of a package `dupin ext` removed or installed afresh, which the
-    /// running launcher holds open.
     ExtensionGrantsForget {
         package: String,
     },
-    /// The scopes the running launcher grants each package, for `dupin ext list`.
     ExtensionGrantsList {
         packages: Vec<String>,
     },
-    /// Whether the running launcher sends the usage ping, and if not, why.
     TelemetryStatus {},
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SyncAction {
     Status {},
-    /// Runs a full pass now.
     Now {},
-    /// Creates a vault in the folder. Without a passphrase one is generated and returned once.
     On {
         folder: Option<String>,
         passphrase: Option<String>,
@@ -290,7 +275,6 @@ fn connect() -> io::Result<UnixStream> {
     stream.set_write_timeout(Some(Duration::from_secs(5)))?;
     Ok(stream)
 }
-/// A command sent to the running launcher whose reply has not been read yet.
 pub struct Pending {
     stream: UnixStream,
     id: u64,
@@ -309,8 +293,6 @@ pub fn send(command: Command) -> Result<Pending, String> {
     })
 }
 impl Pending {
-    /// Closing the connection is how the host learns a caller gave up: it cancels the command,
-    /// so a picker left on screen goes away with its caller.
     pub fn abort_handle(&self) -> Result<impl FnOnce() + Send + 'static, String> {
         let stream = self.stream.try_clone().map_err(|e| e.to_string())?;
         Ok(move || {
@@ -336,23 +318,13 @@ pub struct Server {
     _directory_lock: DirectoryLock,
 }
 
-/// The file in the control directory whose lock says a server owns the directory.
 const LOCK_FILE: &str = "control.lock";
 
-/// A server's hold on its control directory: a POSIX record lock on its lock file, which no
-/// other process can take while this one lives. An `flock` would do the same, but it belongs to
-/// the open file, and a child another thread is spawning starts with a copy of this process's
-/// descriptors, close-on-exec ones included, until its exec completes: closing ours then left
-/// the lock held by that copy, and a launcher started meanwhile found the directory owned. A
-/// record lock belongs to this process alone, so it ends when this process lets go of it.
 struct DirectoryLock {
     file: Option<std::fs::File>,
     directory: PathBuf,
 }
 
-/// The control directories this process's servers hold. Record locks never turn this process
-/// away from its own, and closing any descriptor for the lock file releases them, so a second
-/// server here is refused before it opens the file.
 fn held_here() -> &'static std::sync::Mutex<std::collections::HashSet<PathBuf>> {
     static HELD: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<PathBuf>>> =
         std::sync::OnceLock::new();
@@ -412,7 +384,6 @@ impl DirectoryLock {
 
 impl Drop for DirectoryLock {
     fn drop(&mut self) {
-        // Closed before another server here may open the file, whose close would end this lock.
         drop(self.file.take());
         held_here()
             .lock()
@@ -429,8 +400,6 @@ impl Server {
             .parent()
             .ok_or_else(|| io::Error::other("missing control directory"))?;
         owned(parent, true)?;
-        // A full accept queue can also return ECONNREFUSED. Hold the lock until
-        // shutdown and unlink finish so another starter cannot mistake us for a stale socket.
         let directory = DirectoryLock::take(parent)?;
         let listener = match UnixListener::bind(&path) {
             Ok(listener) => listener,
@@ -665,7 +634,6 @@ mod tests {
             .is_err()
         );
     }
-    /// Removes a test's control directory, with the lock file a server there left.
     fn remove_control_dir(dir: &std::path::Path) {
         match std::fs::remove_file(dir.join(LOCK_FILE)) {
             Ok(()) => {}
@@ -683,8 +651,6 @@ mod tests {
             .env("TMPDIR", tmp)
             .spawn()
             .unwrap();
-        // Waited for however long a busy machine takes to start it; one that hung would hang the
-        // test for the harness to report.
         let status = child.wait().unwrap();
         assert!(status.success(), "child failed: {status}");
     }
@@ -747,8 +713,6 @@ mod tests {
         let (mut forked_read, forked_write) = io::pipe().unwrap();
         let (go_read, go_write) = io::pipe().unwrap();
         let (child_write, child_read) = (forked_write.as_raw_fd(), go_read.as_raw_fd());
-        // A forked child holds a copy of every descriptor this process has, as a child being
-        // spawned with fork does until its exec completes; this one keeps them until told.
         // SAFETY: the child makes only async-signal-safe calls on descriptors it was given.
         let child = unsafe { libc::fork() };
         assert!(child >= 0, "{}", io::Error::last_os_error());
@@ -761,8 +725,6 @@ mod tests {
                 libc::_exit(0);
             }
         }
-        // Lets the child go on and exit, even when an assertion below fails: a child left
-        // waiting would keep the test run's output open.
         let release = DropGuard::new(go_write, |mut pipe| {
             let _ = pipe.write(&[1]);
         });
@@ -810,8 +772,6 @@ mod tests {
     fn simultaneous_stale_restarts_leave_one_live_listener() {
         let dir = std::env::temp_dir().join(format!("dupin-control-race-{}", std::process::id()));
         std::fs::DirBuilder::new().mode(0o700).create(&dir).unwrap();
-        // Left by a server that exited, as a stale socket is: one this process bound would stay
-        // listening in any child another test forks until that child execs.
         subprocess("exit", &dir, "/unused-race");
         let path = dir.join("control.sock");
         let barrier = Arc::new(std::sync::Barrier::new(4));
@@ -830,7 +790,6 @@ mod tests {
             }
         }
         assert_eq!(servers.len(), 1);
-        // A record lock never refuses the process holding it, so another process checks it.
         subprocess("refused", &dir, "/unused-race");
 
         let mut client = UnixStream::connect(&path).unwrap();

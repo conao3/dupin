@@ -1,17 +1,11 @@
-//! File-name rules for operations that create or rename entries: which names are valid, and
-//! which names to try, in order, so a new entry never replaces an existing one.
-
-/// The longest name, in UTF-16 code units, that APFS and HFS+ volumes accept.
 const NAME_MAX: usize = 255;
 
-/// Why a proposed name can't be used.
 pub fn problem(name: &str) -> Option<&'static str> {
     if name.trim().is_empty() {
         Some("Enter a name.")
     } else if name == "." || name == ".." {
         Some("This name is reserved.")
     } else if name.contains('/') || name.contains(':') {
-        // POSIX names can't hold "/"; Finder shows a stored ":" as "/", so it is refused too.
         Some("A name can't contain “/” or “:”.")
     } else if name.contains('\0') {
         Some("A name can't contain a null character.")
@@ -22,21 +16,16 @@ pub fn problem(name: &str) -> Option<&'static str> {
     }
 }
 
-/// The byte length of `name` before its extension: what Finder selects when renaming.
-/// `extension` is false for folders, whose dots belong to the name.
 pub fn stem_len(name: &str, extension: bool) -> usize {
     split(name, extension).0.len()
 }
 
-/// Names for a duplicate of `name`, best first: "report copy.pdf", "report copy 2.pdf", …
-/// Duplicating a copy continues its numbering instead of stacking another "copy".
 pub fn duplicate_names(name: &str, extension: bool) -> impl Iterator<Item = String> + use<> {
     let (stem, ext) = split(name, extension);
     let base = format!("{} copy", strip_copy(stem));
     numbered(base, ext.to_owned())
 }
 
-/// Names for a zip archive of `name`, best first: "report.pdf.zip", "report.pdf 2.zip", …
 pub fn archive_names(name: &str) -> impl Iterator<Item = String> + use<> {
     numbered(name.to_owned(), ".zip".to_owned())
 }
@@ -45,8 +34,6 @@ fn numbered(stem: String, ext: String) -> impl Iterator<Item = String> {
     std::iter::once(format!("{stem}{ext}")).chain((2u64..).map(move |n| format!("{stem} {n}{ext}")))
 }
 
-/// `name` as stem and extension (with its dot). A leading dot marks a hidden file, not an
-/// extension, and an extension with spaces is part of the name ("Notes v1. final").
 fn split(name: &str, extension: bool) -> (&str, &str) {
     if !extension {
         return (name, "");
@@ -57,7 +44,6 @@ fn split(name: &str, extension: bool) -> (&str, &str) {
     }
 }
 
-/// "report copy" and "report copy 3" back to "report".
 fn strip_copy(stem: &str) -> &str {
     let numbered = stem
         .rsplit_once(' ')

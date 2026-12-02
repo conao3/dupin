@@ -654,7 +654,6 @@ fn a_link_too_long_to_read_goes_with_everything_after_it() {
 fn a_cut_keeps_no_word_or_link_it_cuts_into() {
     let filler = "word ".repeat(10);
     let kept = filler.trim_end();
-    // Each cut lands between words inside what follows the filler.
     for text in [
         format!("{filler}https://calendar.example/r?token=Secret2&to={MEET} tail"),
         format!("{filler}[calendar.example/r?token=Secret2 (weekly)](<{MEET}> \"a long title of words\")"),
@@ -663,7 +662,6 @@ fn a_cut_keeps_no_word_or_link_it_cuts_into() {
         let cut = Meeting::cut_whole(&text, text.len() - 8);
         assert_eq!(cut.trim_end(), kept, "{text}");
     }
-    // A `[` in the title of a link read whole doesn't open one.
     let text = format!("{filler}[Q&A]({MEET} \"see [a\") and more words");
     assert_eq!(
         Meeting::cut_whole(&text, text.len() - 3).trim_end(),

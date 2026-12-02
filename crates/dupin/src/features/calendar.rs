@@ -11,7 +11,6 @@ use super::{Bundled, Capability, Feature, PermissionUse};
 use crate::commands::{Configure, Providers, id, presentation};
 
 pub(crate) const CALENDAR: &str = "calendar.events";
-/// The bundled extension, in extensions/calendar, that lists and searches the events.
 pub(crate) const PACKAGE: &str = "calendar";
 
 pub(super) const FEATURE: Feature = Feature {
@@ -59,16 +58,11 @@ fn configure(config: &Config, commands: &mut Configure) -> Result<(), CommandErr
 
 fn start(providers: &mut Providers) {
     let port = providers.port(CALENDAR);
-    // A recording's fixture events need no access, so it never asks macOS for any.
     let access = providers.prompts.clone().filter(|_| !crate::recording::active());
     providers.add(CALENDAR, Arc::new(CalendarSearch { access, port }));
 }
 
-/// Calendar search: the bundled extension's answer, once macOS allows Dupin to read calendars.
-/// The access is Dupin's, not the extension's, so Dupin asks for it on first use and explains
-/// a refusal itself, as it does for every feature.
 struct CalendarSearch {
-    /// `None` in a headless run or a recording, whose fixture events need no access.
     access: Option<Prompts>,
     port: Arc<Port>,
 }

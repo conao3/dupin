@@ -1,7 +1,3 @@
-//! The helper process: Dupin's own executable, started with [`crate::FLAG`]. It reads
-//! messages on standard input, a Unix socket whose other end Dupin holds, and compiles and runs
-//! packages there with `dupin-js-runtime`.
-
 use std::io;
 use std::os::fd::FromRawFd;
 use std::os::unix::net::UnixStream;
@@ -22,7 +18,6 @@ unsafe extern "C" {
     fn tzset();
 }
 
-/// Serves Dupin until it closes the socket, then exits.
 pub fn serve() -> ! {
     // SAFETY: Dupin starts the helper with the socket as standard input, and nothing else in
     // this process owns descriptor 0.
@@ -45,8 +40,6 @@ fn run(socket: UnixStream) -> io::Result<()> {
             .name("extension-host-reader".into())
             .spawn(move || read(socket, &cancelled, &messages, &replies))?
     };
-    // The C library reads the time zone on first use, which the sandbox would deny, leaving
-    // every local-time `Date` method in UTC.
     // SAFETY: no other thread of this process reads or sets the time zone.
     unsafe { tzset() };
     if let Err(reason) = sandbox::enter() {
@@ -66,8 +59,6 @@ fn run(socket: UnixStream) -> io::Result<()> {
     let mut next = None;
     let mut ran = false;
     loop {
-        // Made while no call waits, so that making it isn't part of the next call's latency. A
-        // helper that never ran a package, such as one that compiles, never needs one.
         if ran && next.is_none() {
             next = Engine::new().ok();
         }
@@ -169,12 +160,10 @@ fn run(socket: UnixStream) -> io::Result<()> {
             answered: taken,
         };
         wire::write(&mut writer, &done, &[])?;
-        // Freed once the answer is on its way, which is as much of a call's cost as making it.
         drop(spent);
     }
 }
 
-/// The processor time this process has used, across all its threads.
 fn used() -> Duration {
     let mut time = libc::timespec {
         tv_sec: 0,
@@ -187,16 +176,10 @@ fn used() -> Duration {
     Duration::new(time.tv_sec as u64, time.tv_nsec as u32)
 }
 
-/// The bytecode of packages Dupin ran here, by the name Dupin gives each compile, so that a later
-/// run names its package instead of sending it again. Only bytes Dupin sent go in, under names
-/// only Dupin chooses, and they go with this process, so holding them lets no guest reach
-/// anything it couldn't already reach here. Each run still loads them into an engine of its own.
 #[derive(Default)]
 struct Held(wire::Held<Package>);
 
 impl Held {
-    /// The package a run names: the one it carries, which is then held if it is named, or the
-    /// one held under its name.
     fn package(
         &mut self,
         name: Option<u64>,
@@ -225,12 +208,10 @@ impl Held {
     }
 }
 
-/// Carries one run's host requests to Dupin and its replies back.
 struct HelperBridge<'a> {
     id: u64,
     writer: &'a mut UnixStream,
     replies: &'a mpsc::Receiver<(u64, u32, Vec<u8>)>,
-    /// The requests whose replies the runtime took, which `done` tells Dupin.
     taken: &'a mut Vec<u32>,
 }
 
@@ -255,7 +236,6 @@ impl Bridge for HelperBridge<'_> {
                     self.taken.push(call);
                     return Some(Reply { call, json });
                 }
-                // A reply to a run that has ended, which nothing waits for any more.
                 Ok(_) | Err(mpsc::RecvTimeoutError::Timeout) => {}
                 Err(mpsc::RecvTimeoutError::Disconnected) => return None,
             }
@@ -268,9 +248,6 @@ impl Bridge for HelperBridge<'_> {
 
 const TICK: Duration = Duration::from_millis(5);
 
-/// Forwards runs to the main loop and replies to the running call's bridge, and applies `cancel`
-/// at once so a running call sees it. When Dupin goes away, so does the helper, even with a
-/// call still running.
 fn read(
     socket: UnixStream,
     cancelled: &AtomicU64,

@@ -5,37 +5,25 @@ use dupin_js_runtime::Diagnostic;
 use crate::DECLARATIONS;
 use crate::manifest::read_package;
 
-/// Where `dupin ext new` puts [`DECLARATIONS`] in a package, and where `dupin ext types` keeps
-/// them current.
 pub const DECLARATIONS_FILE: &str = "dupin.d.ts";
 
-/// How a package's `dupin.d.ts` compares with the one this Dupin ships.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Types {
-    /// The same text as this Dupin's.
     Current,
-    /// The package has none.
     Missing,
-    /// Different text, describing the API version it declares, if it declares one.
     Different(Option<u32>),
 }
 
 impl Types {
-    /// Whether the package's declarations may lack what this Dupin's describe: they differ, and
-    /// don't declare a newer API than this Dupin's. `apiVersion` stays put while the API grows,
-    /// so a copy of the same version can still be missing parts of it.
     pub fn is_outdated(self) -> bool {
         matches!(self, Self::Different(version) if version.is_none_or(|version| version <= api_version()))
     }
 }
 
-/// The API version this Dupin's declarations describe, which the host's `dupin` module exports.
 pub fn api_version() -> u32 {
     declared_api_version(DECLARATIONS).expect("sdk/dupin.d.ts declares apiVersion")
 }
 
-/// Compares the package's `dupin.d.ts` with this Dupin's. It doesn't judge `package.json`, which
-/// the launcher's own check has the last word on.
 pub fn check_types(dir: &Path) -> Result<Types, Diagnostic> {
     match std::fs::read(dir.join(DECLARATIONS_FILE)) {
         Ok(bytes) if bytes == DECLARATIONS.as_bytes() => Ok(Types::Current),
@@ -49,16 +37,11 @@ pub fn check_types(dir: &Path) -> Result<Types, Diagnostic> {
     }
 }
 
-/// [`check_types`] for `dupin ext types`, which first makes sure `dir` is a package, so a
-/// mistyped folder isn't reported as one missing its declarations.
 pub fn package_types(dir: &Path) -> Result<Types, Diagnostic> {
     read_package(dir)?;
     check_types(dir)
 }
 
-/// Writes this Dupin's declarations to the package's `dupin.d.ts`, returning how the file
-/// compared before. The new file is created fresh beside it and renamed over the entry, so no
-/// symlink is followed out of the package, and a failed write leaves the old file whole.
 pub fn update_types(dir: &Path) -> Result<Types, Diagnostic> {
     use std::io::Write;
 

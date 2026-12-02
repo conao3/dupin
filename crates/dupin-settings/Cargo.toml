@@ -10,10 +10,7 @@ license.workspace = true
 
 [dependencies]
 dupin-core = { workspace = true }
-rune = { workspace = true, features = [
-	# The icons are SVG.
-	"svg",
-] }
+rune = { workspace = true, features = ["svg"] }
 rune-kit = { workspace = true }
 rune-theme-opencode = { workspace = true }
 

@@ -38,7 +38,6 @@ fn snowflake(lp: vec2f, jitter: f32) -> f32 {
 
 fn snow_layer(uv: vec2f, t: f32, speed: f32, density: f32, scale: f32, seed: f32) -> f32 {
     var q = uv * scale + seed;
-    // Flakes fall down the screen, which runs down in y here.
     q.y -= (t % 100.0) * speed;
     let cell = floor(q);
     let h = snow_hash(cell);

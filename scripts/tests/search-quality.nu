@@ -31,8 +31,6 @@ def results [cases: list<record>]: nothing -> record {
 }
 
 def main [] {
-
-    # Keystrokes until first, the cost of a case never first, and dropping out of the 8 rows.
     let first = case one "ard" [5 2 1] | metrics
     assert equal [$first.keystrokes $first.cost $first.final_rank $first.dropped_out] [3 3 1 false]
     let never = case two "ar" [2 null] | metrics
@@ -56,7 +54,6 @@ def main [] {
         | str ends-with "never first in 1 of 3 cases; 1 drops out of the visible rows."
     )
 
-    # The report reads a pull request's results with a token that can comment.
     let good = results [
         (case one "ard" [5 2 1])
     ]
@@ -73,7 +70,6 @@ def main [] {
     assert error { $good | update commit "main; rm -rf /" | checked-results }
     assert error { $good | update fixtures "x" | checked-results }
 
-    # More keystrokes or a lower rank after any keystroke regresses; fewer, with none lower, improves.
     let main = [
         (case same "ard" [5 2 1])
         (case slower "ard" [5 2 1])

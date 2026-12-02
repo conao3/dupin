@@ -1,4 +1,3 @@
-/* Docs pages, which are rendered on the server only, so their components' styles never reach the client bundle. */
 .docs {
 	max-width: 1240px;
 	margin: 0 auto;
@@ -19,8 +18,6 @@
 	font-size: 14px;
 }
 
-/* Use native open/closed behavior, including in browsers without ::details-content. A closed
-   list keeps its toggle if scripts are disabled and the viewport grows after it was closed. */
 @media (min-width: 821px) {
 	.docs-toc[open] > summary {
 		display: none;
@@ -75,7 +72,6 @@
 .docs-content {
 	line-height: 1.65;
 	color: var(--fg-muted);
-	/* Long translated words, URLs and inline code must not widen the page. */
 	overflow-wrap: anywhere;
 }
 
@@ -205,8 +201,6 @@
 	border-radius: var(--radius-sm);
 }
 
-/* Only authored display quotes use the subset font. :lang(ja) also matches every descendant
-   when translation changes the document language, compounding an em size at every level. */
 .docs-content .japanese-quote {
 	font-family:
 		'Shippori Mincho B1', 'Hiragino Mincho ProN', 'Yu Mincho', YuMincho, 'Noto Serif CJK JP', serif;
@@ -288,7 +282,6 @@
 		padding: 0 8px 12px;
 	}
 }
-/* The not-found page, which are rendered on the server only, so their components' styles never reach the client bundle. */
 .not-found {
 	max-width: 720px;
 	margin: 0 auto;
@@ -301,7 +294,6 @@
 	color: var(--accent);
 }
 
-/* The components a page in docs/ draws in place of its fallback (src/docs/components.ts). */
 .docs-content .doc-loop,
 .docs-content .doc-handoff,
 .docs-content .doc-ways,
@@ -312,11 +304,9 @@
 	border: 1px solid var(--border);
 	border-radius: var(--radius-lg);
 	background: var(--bg-elev);
-	/* A diagram stacks by its own width, so it does in a narrow column beside a screen too. */
 	container-type: inline-size;
 }
 
-/* A diagram and the real panel showing the same idea, side by side where there is room. */
 .docs-content .doc-pair {
 	display: grid;
 	grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
@@ -436,13 +426,11 @@
 	margin: 28px 0;
 }
 
-/* Narrower than Settings' page at its smallest, the stage scrolls sideways rather than squeeze it. */
 .docs-content .doc-appearance .stage {
 	overflow-x: auto;
 	border-radius: var(--radius);
 }
 
-/* Rune lays its accessibility mirror over the canvas's positioned parent. */
 .docs-content .doc-appearance .frame {
 	position: relative;
 	min-width: 540px;
@@ -454,7 +442,6 @@
 	width: 100%;
 }
 
-/* Until its first frame the live page is laid out over the screenshot, unseen. */
 .docs-content .doc-appearance:not([data-live]) canvas {
 	position: absolute;
 	top: 0;
@@ -483,16 +470,10 @@
 	margin: 28px 0;
 }
 
-/* The panel's room is kept from the start, as tall as the page's screenshot of it (or, for the
-   backdrop picker, its five rows), so neither swapping the screenshot for the panel nor the list
-   growing and shrinking as you type moves the page below. */
 .docs-content .doc-launcher-stage {
 	position: relative;
-	/* A definite width prevents min-height and aspect-ratio from imposing a 680px minimum. */
 	width: 100%;
 	max-width: 680px;
-	/* Rune lays the panel out in CSS pixels, so it keeps its height on a narrow page: its tallest,
-	   the field over five rows (crates/dupin-web's ROWS), is room the ratio can't shrink below. */
 	min-height: 337px;
 	margin: 0 auto;
 	aspect-ratio: 680 / 493;
@@ -711,7 +692,6 @@
 		max-width: none;
 	}
 
-	/* Scroll containers clip on paper; wrap their contents instead. */
 	.docs-content pre {
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
@@ -745,7 +725,6 @@
 		grid-template-columns: 1fr;
 	}
 
-	/* A GPU canvas may print blank. The screenshot remains useful without a running demo. */
 	.docs-content [data-demo-panel] {
 		display: none !important;
 	}

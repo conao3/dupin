@@ -8,7 +8,6 @@ use rune::{AppHandle, ImageCache, Tx, Waker};
 
 use super::Ui;
 
-/// Icons kept decoded: enough for a full file result list and the apps around it.
 const ICON_CAP: usize = 512;
 
 pub const ICON_SIZE: f32 = 32.0;
@@ -18,7 +17,6 @@ impl Ui {
         s.icon_cache = Some(ImageCache::new(waker));
     }
 
-    /// Hand `delivery` to the session; returns whether it changed the results.
     fn deliver(&mut self, origin: CommandId, delivery: Delivery, sent: Instant, tx: &mut Tx) -> bool {
         let delivered = self.session.deliver_from(origin.clone(), delivery);
         if delivered {
@@ -60,9 +58,6 @@ impl Ui {
             {
                 self.action_screen = None;
             }
-            // The list keeps its offset when its rows change, so one scrolled for the results
-            // these replace would hide the selected row. Revealing it slows the frame that
-            // draws the results, so the first row of a list at its top asks for none.
             if self.session.selected() != 0 || self.list_offset.get() > 0.0 {
                 self.reveal_selection(tx);
             }
@@ -113,8 +108,6 @@ impl Ui {
         }
     }
 
-    /// The package whose catalogue a web alias row came from; Dupin's own provider shows it,
-    /// so no package answers the command itself.
     pub(super) fn row_package(&self, origin: &CommandId, item: &dupin_core::Item) -> Option<String> {
         if origin.as_str() != crate::features::web::WEB_KEYWORDS {
             return None;
@@ -130,12 +123,6 @@ impl Ui {
         self.deadlines.clear();
     }
 
-    /// In a headless run, waits for every search and extension action still running to answer
-    /// and hands over what each delivers, so the frame shows the answer to the keys before it
-    /// rather than whatever came back in the time a script left, or in the time a busy machine
-    /// let it run. What bounds each there is what runs it: a guest stops at its deadline in the
-    /// processor time its replaying host counts, and native providers answer from the scratch
-    /// home.
     fn settle_headless(&mut self, tx: &mut Tx) -> bool {
         let Some(delivered) = headless_deliveries() else {
             return false;
@@ -162,7 +149,6 @@ impl Ui {
         changed
     }
 
-    /// Hands over what headless searches and actions delivered while no frame waited for them.
     fn take_headless_deliveries(&mut self, tx: &mut Tx) {
         let Some(delivered) = headless_deliveries() else {
             return;
@@ -187,8 +173,6 @@ impl Ui {
         }
     }
 
-    /// Carries out on the UI what an action running on another thread with `me` returns, once
-    /// it does: in a headless run through the frame that waits for it, as a search's answer is.
     pub(super) fn on_acted(&mut self) -> Acting {
         if headless_deliveries().is_some() {
             self.headless_acting += 1;
@@ -218,9 +202,6 @@ impl Ui {
         changed
     }
 
-    /// Ask for the icons of the rows on screen or near it, and the selected row's preview.
-    /// Handles live in `icons`, which the cache needs to keep them, and which is trimmed to
-    /// those rows when it grows too big. Returns whether it asked for anything.
     pub(super) fn fetch_icons(&mut self) -> bool {
         let Some(cache) = &self.icon_cache else {
             return false;
@@ -260,7 +241,6 @@ impl Ui {
             let image = match icon {
                 dupin_core::Icon::File(path) => cache.app_icon(path, ICON_SIZE),
                 dupin_core::Icon::Image(path) => cache.file(path, ICON_SIZE, 2.0),
-                // Drawn in the colour of the row's text, which only the view knows.
                 dupin_core::Icon::Symbol(_) => continue,
                 dupin_core::Icon::Host(image) => {
                     if let Some(package) = self.extension_package(&image.extension) {
@@ -280,7 +260,6 @@ impl Ui {
         asked
     }
 
-    /// The rows the list shows now changed, by scrolling or a new answer.
     pub(crate) fn rows_in_view(&mut self, rows: std::ops::Range<usize>) -> bool {
         if self.visible_rows == rows {
             return false;
@@ -289,7 +268,6 @@ impl Ui {
         self.fetch_icons()
     }
 
-    /// A thumbnail the worker made, or failed to.
     pub(super) fn thumbnail_made(
         &mut self,
         image: dupin_core::HostImage,
@@ -331,7 +309,6 @@ pub(super) fn spawn_searcher(me: AppHandle<Ui>, origin: CommandId, provider: Arc
     })
 }
 
-/// What a search or an action running on another thread hands the UI.
 enum Handed {
     Delivered(CommandId, Box<Delivery>, Instant),
     Acted(Acted),
@@ -341,8 +318,6 @@ type Acted = Box<dyn FnOnce(&mut Ui, &mut Tx) + Send>;
 
 type Deliveries = (Mutex<mpsc::Sender<Handed>>, Mutex<mpsc::Receiver<Handed>>);
 
-/// Where an action that [`Ui::on_acted`] counted hands its result; dropped without one, as by
-/// a thread that panicked, it hands over nothing, so no frame waits for it.
 #[must_use]
 pub(super) struct Acting(Option<AppHandle<Ui>>);
 
@@ -371,8 +346,6 @@ impl Drop for Acting {
     }
 }
 
-/// Where a headless run's searches and actions deliver, which a frame can wait on from the UI thread while
-/// an update it queued couldn't be run until that frame ends. None with a window.
 fn headless_deliveries() -> Option<&'static Deliveries> {
     static CHANNEL: OnceLock<Deliveries> = OnceLock::new();
     rune::tooling::is_headless().then(|| {

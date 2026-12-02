@@ -1,15 +1,3 @@
-//! The installed extensions list `dupin ext install` keeps, in encrypted storage: one record per
-//! package upserted under its name, in the `extensions` namespace for a package installed from
-//! Git and in `extensions-local` for one copied from a folder, whose path means nothing on
-//! another Mac ([sync design](../../../../docs/design/sync.md#extensions)). A record holds the
-//! source, so neither is written in the clear.
-//!
-//! The running launcher owns both namespaces for its lifetime, through [`shared`], and checks
-//! installed folders against them. `dupin ext` opens them only while the launcher isn't
-//! running; while it is, they are busy and the command asks the launcher over the control
-//! socket instead. Every call blocks on the disk, and on the Keychain the first time, so it
-//! runs on the extensions watcher's thread, a control worker or the command itself.
-
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use dupin_extension_install::{Entry, Lock, LockStore, MAX_PACKAGES};
@@ -18,11 +6,8 @@ use serde_json::Value;
 
 pub const GIT_NAMESPACE: &str = "extensions";
 pub const LOCAL_NAMESPACE: &str = "extensions-local";
-/// What Settings calls the store when it can't be opened.
 const NAME: &str = "Installed extensions list";
 
-/// Each namespace stays small enough that the whole list crosses the control socket in one
-/// frame. Writes refuse rather than evict: an entry evicted would let its folder run unchecked.
 const LIMITS: Limits = Limits {
     max_age: None,
     max_entries: MAX_PACKAGES,
@@ -30,10 +15,8 @@ const LIMITS: Limits = Limits {
     max_item_bytes: 16 * 1024,
 };
 
-/// Why the list couldn't be read or written.
 #[derive(Debug)]
 pub enum Failure {
-    /// Another process has it open: the launcher, or another `dupin ext` command.
     Busy,
     Other(String),
 }
@@ -75,12 +58,9 @@ impl Open {
 pub struct Installed {
     storage: Option<Arc<Storage>>,
     open: Mutex<Option<Open>>,
-    /// Whether Settings hears whether it opened: only the launcher's own list is shown.
     reports: bool,
 }
 
-/// The launcher's list, over the data directory's storage; none in unit tests and headless
-/// runs, whose extensions folder holds no installed packages, or without a data directory.
 pub fn shared() -> Option<&'static Installed> {
     static INSTALLED: OnceLock<Option<Installed>> = OnceLock::new();
     INSTALLED
@@ -117,8 +97,6 @@ impl Installed {
         })
     }
 
-    /// Replaces the list with `lock`, writing only the entries that changed. An entry written
-    /// before a later one failed stays written, and is what the next read finds.
     pub fn write(&self, lock: &Lock) -> Result<(), Failure> {
         lock.validate()
             .map_err(|error| Failure::Other(error.to_string()))?;
@@ -163,9 +141,6 @@ impl Installed {
         Ok(())
     }
 
-    /// Both namespaces, opened and read on first use, and again after that failed, as a
-    /// Keychain that was locked may have been unlocked since. With nothing ever installed and
-    /// `create` false, it opens nothing, so no key is read.
     fn namespaces<'a>(
         &self,
         open: &'a mut Option<Open>,
@@ -219,8 +194,6 @@ fn read(storage: &Storage) -> Result<Open, Failure> {
                     .as_object_mut()
                     .and_then(|data| data.remove("name"))
                     .and_then(|name| name.as_str().map(str::to_owned));
-                // A record is stored under its package's name, so one naming another was moved
-                // or forged and is left out.
                 let Some(name) = name.filter(|name| store.key_id(name) == record.id) else {
                     crate::log::warn("installed extensions: left out an entry saved under another name");
                     continue;
@@ -266,12 +239,8 @@ impl LockStore for Installed {
     }
 }
 
-/// Asks the running launcher, as [`crate::control::exchange`] does; tests answer for it.
 pub type Launcher = Box<dyn Fn(crate::control::Command) -> Result<Value, String> + Send + Sync>;
 
-/// The list as `dupin ext` reaches it: opened for each read or write and closed again, so the
-/// launcher, if it starts meanwhile, can take it; or, while the launcher has it, through the
-/// launcher.
 pub struct Command {
     pub storage: Option<Arc<Storage>>,
     pub launcher: Launcher,
@@ -314,7 +283,6 @@ fn from_launcher(problem: String) -> dupin_extension_install::Error {
     .hint("If another `dupin ext` command is running, wait for it to finish and try again.")
 }
 
-/// What the launcher answers a `dupin ext` command that found `installed` busy.
 pub fn answer(installed: Option<&Installed>, command: &crate::control::Command) -> Result<Value, String> {
     let installed = installed.ok_or("this Dupin keeps no installed extensions list")?;
     match command {

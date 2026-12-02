@@ -4,7 +4,6 @@ mod website
 set lazy
 set positional-arguments
 
-# The flake checks that need the Rust builds: `ci-build` builds them, `ci-check` the rest.
 rust_checks := "lint-and-test hawk dupin bundled-extension-scopes"
 system := `nix eval --impure --raw --expr builtins.currentSystem`
 

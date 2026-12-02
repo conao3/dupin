@@ -1,7 +1,3 @@
-//! The Mac's sound devices, through CoreAudio's property API: the devices that can be the
-//! default output or input, and setting the default, an output's volume and its mute. No
-//! macOS access guards any of it.
-
 use std::ffi::c_void;
 use std::mem::size_of;
 use std::ptr::{NonNull, null};
@@ -29,11 +25,9 @@ use objc2_core_audio::{
 };
 use objc2_core_foundation::{CFRetained, CFString};
 
-/// The audio service's backend: every device CoreAudio lists that isn't hidden.
 pub struct SoundDevices;
 
 const SYSTEM: AudioObjectID = kAudioObjectSystemObject as AudioObjectID;
-/// More devices than any Mac has, so a broken answer can't make Dupin allocate without bound.
 const MAX_DEVICE_IDS: usize = 1024;
 
 fn address(
@@ -70,7 +64,6 @@ fn settable(object: AudioObjectID, address: &AudioObjectPropertyAddress) -> bool
     status == 0 && settable != 0
 }
 
-/// A property whose value is one plain `T`, such as a `u32` or an `f32`.
 fn get<T: Copy + Default>(object: AudioObjectID, address: &AudioObjectPropertyAddress) -> Option<T> {
     read(object, address, T::default())
 }
@@ -110,7 +103,6 @@ fn set<T: Copy>(object: AudioObjectID, address: &AudioObjectPropertyAddress, val
     }
 }
 
-/// A property whose value is a `CFString` the caller owns, such as a device's name or UID.
 fn string(object: AudioObjectID, selector: AudioObjectPropertySelector) -> Option<String> {
     let raw = read::<*const CFString>(object, &global(selector), null())?;
     // SAFETY: these properties return a +1 reference, which the `CFRetained` now owns.
@@ -175,8 +167,6 @@ fn default_selector(direction: Direction) -> AudioObjectPropertySelector {
     }
 }
 
-/// Whether the device has streams for `direction` and may be its default, as the devices
-/// Sound settings lists can.
 fn serves(device: AudioObjectID, direction: Direction) -> bool {
     let streams = address(
         kAudioDevicePropertyStreams,
@@ -214,7 +204,6 @@ const TRANSPORTS: [(u32, Transport); 15] = [
         kAudioDeviceTransportTypeContinuityCaptureWireless,
         Transport::Continuity,
     ),
-    // Older macOS reports Continuity Capture under this one code.
     (
         objc2_core_audio::kAudioDeviceTransportTypeContinuityCapture,
         Transport::Continuity,
@@ -227,22 +216,14 @@ fn transport(device: AudioObjectID) -> Transport {
         .map_or(Transport::Other, |(_, transport)| *transport)
 }
 
-/// The virtual main volume (`kAudioHardwareServiceDeviceProperty_VirtualMainVolume`), a
-/// `Float32` from 0 to 1: the control the menu bar's slider sets. It is one value even for a
-/// device whose volume controls are only per channel, as AirPods' are, and setting it keeps the
-/// channels' balance, where setting them one by one would reset it.
 const VIRTUAL_MAIN_VOLUME: AudioObjectPropertySelector = u32::from_be_bytes(*b"vmvc");
 
 fn volume(device: AudioObjectID) -> Option<f64> {
     let volume =
         get::<f32>(device, &control(device, VIRTUAL_MAIN_VOLUME)?).filter(|volume| volume.is_finite())?;
-    // A 32-bit scalar such as 0.19 widens to 0.18999995; four places is finer than any device's
-    // steps.
     Some((f64::from(volume) * 10_000.0).round() / 10_000.0)
 }
 
-/// The output's main control for `selector`, when it has one Dupin can set. A device with only
-/// per-channel mutes has none for mute: muting a stereo pair could leave other channels playing.
 fn control(
     device: AudioObjectID,
     selector: AudioObjectPropertySelector,
@@ -263,7 +244,6 @@ fn default_device(direction: Direction) -> Option<AudioObjectID> {
     get::<AudioObjectID>(SYSTEM, &global(default_selector(direction))).filter(|id| *id != 0)
 }
 
-/// The listed device with this UID, as CoreAudio numbers it now.
 fn find(direction: Direction, uid: &str) -> Result<AudioObjectID, ServiceError> {
     device_ids()?
         .into_iter()
@@ -291,8 +271,6 @@ fn gone(direction: Direction) -> ServiceError {
     ServiceError::NotFound(format!("the {noun} device went away"))
 }
 
-/// A refusal from CoreAudio as the service reports it: a device unplugged since it was found
-/// is gone, anything else a failure.
 fn refused(direction: Direction, what: &str) -> impl FnOnce(i32) -> ServiceError {
     move |status| {
         if [kAudioHardwareBadDeviceError, kAudioHardwareBadObjectError].contains(&status) {
@@ -303,13 +281,9 @@ fn refused(direction: Direction, what: &str) -> impl FnOnce(i32) -> ServiceError
     }
 }
 
-/// How long Dupin waits for CoreAudio to apply a change, which it may do after the call that
-/// asked for it returns, before reading the device back.
 const SETTLE: Duration = Duration::from_millis(500);
 const POLL: Duration = Duration::from_millis(10);
 
-/// Waits up to [`SETTLE`] for `done`; the service reads the device back either way, so a
-/// device slower than that shows as it still is.
 fn settled(done: impl Fn() -> bool) {
     let deadline = Instant::now() + SETTLE;
     while !done() && Instant::now() < deadline {
@@ -317,8 +291,6 @@ fn settled(done: impl Fn() -> bool) {
     }
 }
 
-/// Why an output found a moment ago has no control: it was unplugged in between, or it never
-/// had one.
 fn missing(id: &str, unsupported: &str) -> ServiceError {
     match find(Direction::Output, id) {
         Ok(_) => ServiceError::Unsupported(unsupported.into()),
@@ -341,8 +313,6 @@ impl Audio for SoundDevices {
             let transport = transport(device);
             let output = serves(device, Direction::Output).then(|| (volume(device), muted(device)));
             let input = serves(device, Direction::Input);
-            // A device unplugged while it was read answers nothing for what was left, so it would
-            // be listed without its volume or mute, as if it had none; it is left out instead.
             if !alive(device) {
                 continue;
             }
@@ -391,12 +361,8 @@ impl Audio for SoundDevices {
         };
         let before = self::volume(device);
         authority.check()?;
-        // CoreAudio takes a 32-bit scalar; the service has already held it to 0–1.
         #[allow(clippy::cast_possible_truncation)]
         set(device, &control, volume as f32).map_err(refused(Direction::Output, "change the volume"))?;
-        // A device may round the volume to its own steps, so for a new volume any move away
-        // from the old one, at the four places Dupin reads, means it took the change; the
-        // service reads back what it took either way.
         if let Some(before) = before.filter(|before| (before - volume).abs() >= 0.0001) {
             settled(|| self::volume(device).is_some_and(|now| (now - before).abs() >= 0.0001));
         }
@@ -419,8 +385,6 @@ impl Audio for SoundDevices {
 mod tests {
     use super::*;
 
-    /// Reads only, whatever devices the Mac has, none on a CI runner: what CoreAudio answers fits
-    /// the sizes read, and each direction has one default at most.
     #[test]
     fn listing_the_devices_reads_coreaudio_without_failing() {
         let devices = SoundDevices.devices().unwrap();

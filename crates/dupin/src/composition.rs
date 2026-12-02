@@ -1,11 +1,3 @@
-//! What `[advanced]` composes over the feature manifest: each native source's filter stages,
-//! the actions added to the kinds and the sources the main search appends. Every source and
-//! row is built from one composition, so a reload reaches them all at once.
-//!
-//! A package's filter composed onto a source runs on bounded batches of that source's titles,
-//! and only while the broker lets the package see them: Dupin's own source keeps answering
-//! whenever the package is missing, unconsented, slow or wrong.
-
 use std::collections::{BTreeMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock};
 use std::time::Duration;
@@ -21,20 +13,16 @@ use dupin_mac::kinds::Rows;
 use crate::extensions::Extension;
 use crate::features::{self, Source};
 
-/// How long a package's filter may take on one batch. It runs as the user types, so past
-/// this the source shows its own matches instead.
 const FILTER_DEADLINE: Duration = Duration::from_millis(250);
 
 pub struct Composition {
     kinds: Kinds,
     filters: Filters,
-    /// The stages of each source that matches its own candidates.
     sources: BTreeMap<&'static str, SourceFilters>,
     guests: Arc<Guests>,
 }
 
 impl Composition {
-    /// The feature manifest's composition, as with `[advanced]` absent.
     pub fn native(kinds: Kinds) -> Self {
         let filters = Filters::native();
         let sources = features::sources()
@@ -52,21 +40,16 @@ impl Composition {
         &self.kinds
     }
 
-    /// Where the packages a composed filter runs in are handed over.
     pub fn guests(&self) -> &Arc<Guests> {
         &self.guests
     }
 
-    /// The packages that run now, whose filters composed onto a source run in them and whose
-    /// kind actions the kinds compose. Whether the kinds' actions changed, which rows already
-    /// built lack.
     pub fn set_extensions(&self, extensions: Vec<Arc<Extension>>) -> bool {
         let provided = provided(&extensions);
         self.guests.set_extensions(extensions);
         self.kinds.provide(provided)
     }
 
-    /// What the source `name`, which matches its own candidates, builds its rows with.
     pub fn rows(&self, name: &str) -> Rows {
         let filters = self
             .sources
@@ -79,8 +62,6 @@ impl Composition {
         }
     }
 
-    /// Compose `advanced`, which [`check`] accepted, over the manifest's defaults: a source or
-    /// kind it no longer names goes back to them.
     pub fn apply(&self, advanced: &Advanced) -> Recomposed {
         let kinds = self.kinds.configure(&advanced.kinds);
         let mut sources = false;
@@ -122,12 +103,9 @@ impl Composition {
     }
 }
 
-/// What applying a composition changed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Recomposed {
-    /// A source's filter stages.
     pub sources: bool,
-    /// The actions configured for a kind, which rows already built lack.
     pub kinds: bool,
 }
 
@@ -144,8 +122,6 @@ fn default_stages(filters: &Filters, source: &Source) -> Option<Stages> {
     ))
 }
 
-/// Whether `advanced` names only what Dupin has, and composes each source with stages it
-/// supports, so that applying it can't silently fall back.
 pub fn check(advanced: &Advanced) -> Result<(), String> {
     let filters = Filters::native();
     let known = || {
@@ -208,13 +184,10 @@ pub fn check(advanced: &Advanced) -> Result<(), String> {
     Ok(())
 }
 
-/// The packages composed filters run in and the broker that decides what they see, which the
-/// app hands over once it has them.
 #[derive(Default)]
 pub struct Guests {
     bridge: OnceLock<Bridge>,
     extensions: RwLock<Vec<Arc<Extension>>>,
-    /// Each problem is logged once, so a failing filter doesn't log on every key.
     logged: Mutex<HashSet<String>>,
 }
 
@@ -223,7 +196,6 @@ impl Guests {
         let _ = self.bridge.set(bridge);
     }
 
-    /// The packages that run now.
     pub fn set_extensions(&self, extensions: Vec<Arc<Extension>>) {
         *self.extensions.write().unwrap_or_else(PoisonError::into_inner) = extensions;
     }
@@ -249,9 +221,7 @@ impl Guests {
     }
 }
 
-/// A package's `filters[name]`, composed onto a source whose rows are `rows`.
 struct GuestFilter {
-    /// `<package>/<filter>`, as config.toml names it.
     reference: String,
     package: String,
     filter: String,
@@ -261,8 +231,6 @@ struct GuestFilter {
 }
 
 impl GuestFilter {
-    /// What the broker must let the package see first: the titles of the source's rows, and
-    /// for a matcher what was typed.
     fn requests(&self) -> Vec<Request> {
         let mut requests = vec![Request::Rows {
             kind: self.rows,
@@ -334,7 +302,6 @@ impl BatchStage for GuestFilter {
             }
             Err(dupin_js_runtime::RunError::Cancelled) => return None,
         };
-        // Access withdrawn while it ran drops what it answered.
         if !permits.iter().all(|permit| bridge.validate(permit)) {
             return None;
         }
@@ -354,7 +321,6 @@ impl BatchStage for GuestFilter {
     }
 }
 
-/// The kind actions `extensions` provide, each package's in the order of their names.
 fn provided(extensions: &[Arc<Extension>]) -> Vec<Provided> {
     extensions
         .iter()
@@ -385,7 +351,6 @@ fn kind_name(kind: RowKind) -> KindName {
     }
 }
 
-/// The kind of row `subject` stands for, as the broker names it.
 pub(crate) fn row_kind(subject: &Subject) -> RowKind {
     match subject {
         Subject::Text(_) => RowKind::Text,
@@ -395,8 +360,6 @@ pub(crate) fn row_kind(subject: &Subject) -> RowKind {
     }
 }
 
-/// `field` of the row `subject` stands for, as a kind action receives it; none for a field it
-/// lacks, or a path that isn't UTF-8, which would reach the package as some other path.
 pub(crate) fn row_field(subject: &Subject, field: RowField) -> Option<String> {
     match (subject, field) {
         (Subject::Text(text), RowField::Text) => Some(text.clone()),
@@ -409,7 +372,6 @@ pub(crate) fn row_field(subject: &Subject, field: RowField) -> Option<String> {
     }
 }
 
-/// One line for each part of `advanced`, as Settings shows it.
 pub fn summary(advanced: &Advanced) -> Vec<String> {
     let mut lines = Vec::new();
     for (name, stages) in &advanced.sources {

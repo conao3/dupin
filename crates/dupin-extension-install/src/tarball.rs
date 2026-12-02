@@ -1,6 +1,3 @@
-//! Reading the gzip-compressed tar GitHub serves for a commit, checking every entry against the
-//! commit's tree before it is written, so the staged files are exactly the commit's blobs.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Read};
 
@@ -8,22 +5,16 @@ use crate::Error;
 use crate::tree::{MAX_TOTAL_BYTES, Stage, check_path};
 
 const BLOCK: usize = 512;
-/// Room for the headers, padding and folders around the files, which the tree already capped.
 const MAX_ARCHIVE_BYTES: u64 = MAX_TOTAL_BYTES + 8 * 1024 * 1024;
 const MAX_PAX_BYTES: u64 = 64 * 1024;
 
-/// A file of the commit, as its tree lists it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Blob {
-    /// The Git blob id, SHA-1 in hex.
     pub id: String,
     pub size: u64,
     pub executable: bool,
 }
 
-/// Writes the files of `archive` into `stage`, below its one top-level folder. Each must be a
-/// regular file of `expected` with the same size, mode and blob id, and every file of
-/// `expected` must be there.
 pub(crate) fn extract(
     archive: impl Read,
     expected: &BTreeMap<String, Blob>,
@@ -115,7 +106,6 @@ pub(crate) fn extract(
     Ok(())
 }
 
-/// The id Git gives a blob with these contents.
 fn blob_id(bytes: &[u8]) -> String {
     let mut hasher = sha1_smol::Sha1::new();
     hasher.update(format!("blob {}\0", bytes.len()).as_bytes());
@@ -127,8 +117,6 @@ fn invalid(message: &str) -> Error {
     Error::new("invalid-archive", format!("GitHub's archive {message}"))
 }
 
-/// The path below the archive's top-level folder, or `None` for that folder itself. Every
-/// entry must sit in the same one.
 fn strip_top(name: &str, top: &mut Option<String>) -> Result<Option<String>, Error> {
     let name = name.trim_end_matches('/');
     let (first, rest) = name.split_once('/').unwrap_or((name, ""));
@@ -198,7 +186,6 @@ fn verify_checksum(header: &[u8; BLOCK]) -> Result<(), Error> {
     }
 }
 
-/// The `path` and `size` an extended header sets for the entry after it.
 #[derive(Default)]
 struct Pax {
     path: Option<String>,
@@ -250,8 +237,6 @@ impl Pax {
     }
 }
 
-/// The decompressed stream, cut off past `MAX_ARCHIVE_BYTES` so a small download can't expand
-/// into an unbounded amount of work.
 struct Capped<R> {
     inner: R,
     left: u64,
@@ -276,7 +261,6 @@ impl<R: Read> Capped<R> {
         })
     }
 
-    /// The `size` bytes of an entry, and the padding after them.
     fn take_bytes(&mut self, size: u64) -> Result<Vec<u8>, Error> {
         let padded = size.div_ceil(BLOCK as u64) * BLOCK as u64;
         if padded > self.left {

@@ -1,14 +1,6 @@
-# How scripts/latency.nu measures a scenario. Everything that decides what a recorded native
-# baseline means lives here, so `fingerprint` can tell a baseline measured by another version
-# of the benchmark from one this version would measure alike.
-
 const HARNESS = path self
-
-# The clipboard history every implementation is handed, whatever its own config.
 const CLIPBOARD = path self ../fixtures/clipboard.json
 
-# Measure every scenario of `catalogue` with every implementation its feature declares, from
-# the repository root. Each result carries the `fingerprint` of the benchmark it was measured by.
 export def measure-all [
     catalogue: record
     bin: path
@@ -32,8 +24,6 @@ export def measure-all [
         error make {msg: "no scenario matches"}
     }
     let tmp = mktemp --directory
-    # Round by round rather than scenario by scenario, so whatever else the machine is doing
-    # weighs on every implementation alike.
     let measured = 1..$settings.runs | each {|run|
         $jobs | enumerate | each {|job|
             let name = $"($job.item.id) [($job.item.implementation)]"
@@ -49,17 +39,12 @@ export def measure-all [
     }
 }
 
-# What a scenario's measurement depends on besides the implementation under test: this
-# harness, the fixtures every implementation shares, the keys typed and the run's settings.
-# Two results with the same fingerprint were measured alike, so a port can be held to a native
-# result recorded at another commit only when theirs match.
 export def fingerprint [scenario: record, settings: record]: nothing -> string {
     {
-        # Comments say why, not what is measured; rewording one must not void every baseline.
         harness: (
             open --raw $HARNESS
             | lines
-            | where {|line| not ($line | str trim | str starts-with "#") }
+            | where {|line| ($line | str trim) != "" }
             | str join "\n"
             | hash sha256
         )
@@ -72,9 +57,6 @@ export def fingerprint [scenario: record, settings: record]: nothing -> string {
     | hash sha256
 }
 
-# The implementation `label` of a feature, with what it `extends` filled in: a port names only
-# what it changes, such as its extensions and the `settings` that hand the feature to them,
-# merged over the config it starts from.
 export def resolve [implementations: record, label: string]: nothing -> record {
     let own = $implementations | get $label
     if $own.extends? == null {
@@ -85,7 +67,6 @@ export def resolve [implementations: record, label: string]: nothing -> record {
     $base | merge ($own | reject extends) | upsert settings $settings
 }
 
-# One process: type the scenario, then read back the samples for the measured keypresses.
 def measure [
     bin: path
     job: record
@@ -141,8 +122,6 @@ def measure [
         }
     }
     let superseded = $matched | where superseded? == true
-    # A keypress whose results were never drawn has no latency to report; more than a few
-    # mean the gap is shorter than the scenario takes.
     if ($superseded | length) * 100 > ($matched | length) {
         error make {
             msg: $"($job.id): ($superseded | length) of ($matched | length) keypresses were typed over before their results showed; raise --gap"
@@ -177,9 +156,6 @@ def measure [
     }
 }
 
-# How many drawn keypresses, `per_pass` to a pass, did not search `provider` answered by
-# `package` (Dupin itself without one), or ended a pass without a row from it. Only the whole
-# of `typed` must show the feature's rows: a shorter query may rightly have none.
 export def unanswered [
     samples: list<record>
     provider: string
@@ -207,8 +183,6 @@ export def unanswered [
     | length
 }
 
-# The broker's declarative base turning on each of `packages`, bundled ones named
-# `bundled:<name>`, as `extension-grants.toml` beside config.toml does.
 export def enabled-grants [packages: list<string>]: nothing -> string {
     {
         version: 1
@@ -217,10 +191,6 @@ export def enabled-grants [packages: list<string>]: nothing -> string {
     | to toml
 }
 
-# How many passes, `per_pass` drawn keypresses each, ended without a row from each of
-# `packages` or one carrying a kind action it composes: a variant that turns a package on beside
-# a feature it doesn't answer, such as one adding default actions to the main search's apps, must
-# show it on, or it measures the feature without it.
 export def unenabled [samples: list<record>, packages: list<string>, per_pass: int]: nothing -> int {
     if ($packages | is-empty) {
         return 0
@@ -239,8 +209,6 @@ export def stage-names []: nothing -> list<string> {
     [dispatch_ms provider_ms merge_ms layout_ms]
 }
 
-# The scripted keys: per pass, select all and delete twice (back to the default search) and
-# type the unmeasured prefix, all in one frame, then each measured character `gap` apart.
 export def typing-script [job: record, count: int, gap: float]: nothing -> record {
     let typed = $job.typed | split chars
     let prefix = $job.prefix | split chars
@@ -269,7 +237,6 @@ export def typing-script [job: record, count: int, gap: float]: nothing -> recor
     }
 }
 
-# Nearest-rank p50, p95 and p99 of a list of milliseconds.
 export def percentiles []: list<number> -> record {
     let sorted = $in | sort
     let count = $sorted | length
@@ -286,8 +253,6 @@ export def percentiles []: list<number> -> record {
     }
 }
 
-# One scenario's runs as one result: each percentile is the median of the runs' own, which
-# keeps one disturbed run on a shared CI machine from moving the result.
 def summarize [job: record, runs: list<record>]: nothing -> record {
     let median = {|get_value|
         $runs | each $get_value | math median

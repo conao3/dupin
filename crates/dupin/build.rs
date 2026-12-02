@@ -1,6 +1,3 @@
-//! Seals the bundled extensions: the content hash of each package folder in the repository's
-//! `extensions/`, which the launcher compares a bundled folder with before trusting it.
-
 use std::path::Path;
 
 fn main() {

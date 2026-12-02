@@ -1,8 +1,3 @@
-# A separate workflow because CI's token is read-only on pull requests from forks, so CI
-# itself cannot comment. This one executes only the base repository's default-branch code, and
-# reads the pull request's measurements, and main's that it was compared with, as data
-# (scripts/latency.nu checks them before rendering). Like the comparison, it never fails a pull
-# request on latency.
 name: Latency comment
 
 on:
@@ -14,7 +9,6 @@ permissions: {}
 
 jobs:
   comment:
-    # Main's measurements are only recorded, as CI's `latency` artifacts.
     if: github.event.workflow_run.event == 'pull_request'
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 15

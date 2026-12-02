@@ -76,8 +76,6 @@ pub struct Report {
     pub memory_used_size: i64,
 }
 
-/// One invocation as the design describes it: a fresh runtime and context with
-/// heap, stack, deadline and job limits, dropped before the rows are returned.
 pub fn invoke(code: &Code, query: &str) -> Report {
     let start = Instant::now();
     let deadline = start + BUDGET;
@@ -108,7 +106,6 @@ pub fn invoke(code: &Code, query: &str) -> Report {
     let result = context.with(|ctx| {
         let started = Instant::now();
         let declared = match code {
-            // The bytecode was written by this process from trusted source.
             Code::Bytecode(bytes) => unsafe { Module::load(ctx.clone(), bytes) },
             Code::Source(source) => Module::declare(ctx.clone(), "main.js", *source),
         }
@@ -236,7 +233,6 @@ fn validate(value: &Value) -> Result<Vec<Row>, Failure> {
         .collect()
 }
 
-/// Compiles source to the bytecode a host cache would keep.
 pub fn compile(source: &str) -> Result<Vec<u8>, String> {
     let runtime = Runtime::new().map_err(|error| error.to_string())?;
     let context = Context::full(&runtime).map_err(|error| error.to_string())?;

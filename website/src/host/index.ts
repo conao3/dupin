@@ -42,7 +42,6 @@ const sponsorsCard = {
 	subtitle: 'Who keeps Dupin free and open source',
 };
 
-// The card of a docs page: its title over the section it sits in.
 const docCard = (page: DocPath, title: string): OgCard => ({
 	title,
 	subtitle: sections.find((section) => (section.pages as readonly string[]).includes(page))?.title,
@@ -55,11 +54,8 @@ const cardRoute = (pathname: string, card: OgCard): OxContentCustomHostRoute => 
 	},
 });
 
-// What a page needs of its render, which a not-found page in dev has too.
 type PageContext = Pick<OxContentCustomHostRenderContext, 'mode' | 'assets'>;
 
-// The Japanese display font is preloaded only where a page marks Japanese text, so the rest of
-// the site doesn't fetch it; its @font-face still loads lazily by unicode-range.
 function assetHead(context: PageContext, japanese: boolean): string {
 	const selfHostedAssets = japanese
 		? context.assets.selfHosted
@@ -106,7 +102,6 @@ function renderPage<Name extends PageName>(
 	);
 }
 
-// A page in the site's frame: `data` follows the body, for the client entry to read.
 function renderDocument(
 	context: PageContext,
 	page: Page,
@@ -185,7 +180,6 @@ ${data}
 
 const docsDir = (root: string) => path.join(root, '../docs');
 
-// The first paragraph after the title, as plain text, for the page's description.
 function docDescription(source: string): string {
 	const paragraph = source
 		.replace(/^# .+$/m, '')
@@ -206,7 +200,6 @@ const docsNav = (titles: ReadonlyMap<DocPath, string>) =>
 		pages: section.pages.map((page) => ({ title: titles.get(page) ?? page, href: docRoute(page) })),
 	}));
 
-// Search hits name a page by its path in docs/ without `.md`; only published ones have a route.
 const searchPages = Object.fromEntries(
 	docPaths.map((page) => [page.replace(/\.md$/, ''), docRoute(page)]),
 );
@@ -260,7 +253,6 @@ async function docsRoutes(root: string): Promise<OxContentCustomHostRoute[]> {
 			},
 		};
 	});
-	// Every image in docs/images, and any other image of the repository a published page links to.
 	const repoRoot = path.join(root, '..');
 	const docsImages = (await readdir(path.join(docsDir(root), 'images'), { recursive: true })).map(
 		(file) => `docs/images/${file.split(path.sep).join('/')}`,
@@ -302,7 +294,6 @@ async function notFound(context: PageContext) {
 			description: siteDescription,
 			pathname: '/404.html',
 			markdown: '# Page not found\n',
-			// Served at any address, so it shares the home page's card.
 			image: await ogImage('/', homeCard),
 		},
 		render(NotFound),
@@ -386,7 +377,6 @@ const staticRoutes: OxContentCustomHostRoute[] = [
 		},
 	},
 	{
-		// Cloudflare serves it for any address the site has no file for.
 		path: '/404.html',
 		render: async (context) => ({ ...(await notFound(context)), status: 404 }),
 	},

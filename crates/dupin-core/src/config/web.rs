@@ -1,7 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-/// One entry of `web_searches`. The bundled web-search extension lists the defaults and these
-/// replace them.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct WebSearch {

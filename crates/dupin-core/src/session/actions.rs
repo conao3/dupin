@@ -112,8 +112,6 @@ impl Session {
         self.activate(&item, action)
     }
 
-    /// Open a link pressed in the detail of the row with result key `key`. Only a web link
-    /// the detail itself shows opens.
     pub fn open_link(&mut self, key: &str, url: &str) -> Vec<Effect> {
         if crate::detail::web_link(url).is_none()
             || !self.select_key(key)

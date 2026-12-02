@@ -51,7 +51,6 @@ pub(super) fn page(s: &Prefs, k: &Kit) -> Vec<El> {
     body
 }
 
-/// The label that shows or hides the rows people rarely change.
 fn advanced_disclosure(s: &Prefs, k: &Kit) -> El {
     let c = &k.c;
     let glyph = if s.advanced { &CHEVRON_DOWN } else { &CHEVRON_RIGHT };
@@ -77,7 +76,6 @@ fn advanced_disclosure(s: &Prefs, k: &Kit) -> El {
         .child(icon(glyph, 16.0).color(c.icon_muted))
 }
 
-/// config.toml's path, and buttons that open it and the folder holding it.
 fn configuration_setting(k: &Kit) -> El {
     let path = crate::settings::path().map(|path| tilde(&path.display().to_string()));
     let open = Button::new("Open file")
@@ -111,7 +109,6 @@ fn shortcut_recorder(s: &Prefs, k: &Kit, kind: LauncherShortcut, key: &str, labe
         )
 }
 
-/// The panel hotkey's row, on General and in the welcome.
 pub(super) fn hotkey_setting(s: &Prefs, k: &Kit) -> El {
     let kind = LauncherShortcut::Panel;
     let locked = s.locked("hotkey");
@@ -156,7 +153,6 @@ fn selection_hotkey_setting(s: &Prefs, k: &Kit) -> El {
     )
 }
 
-/// A row recording the chord the panel's lists take as ↑ or ↓.
 fn list_key_setting(s: &Prefs, k: &Kit, key: ListKey) -> El {
     let (config_key, recorder, label, detail) = match key {
         ListKey::Up => (
@@ -287,7 +283,6 @@ fn pick_position(s: &mut Prefs, tx: &mut Tx) {
     );
 }
 
-/// The position's name in config.toml.
 fn position_id(position: Position) -> &'static str {
     match position {
         Position::Center => "center",
@@ -304,8 +299,6 @@ fn position_title(position: Position) -> &'static str {
     }
 }
 
-/// The row count recommended for the panel's display, and how many rows the configured count
-/// shows there.
 fn row_fit(s: &Prefs) -> (u8, usize) {
     let room = s
         .panel_screen
@@ -405,7 +398,6 @@ fn pick_input_source(s: &mut Prefs, tx: &mut Tx) {
         ("ascii".to_owned(), input_source_title(&InputSource::Ascii)),
         ("keep".to_owned(), input_source_title(&InputSource::Keep)),
     ];
-    // A source picked by identifier in config.toml stays pickable.
     if let InputSource::Id(_) = current {
         options.push(("id".to_owned(), input_source_title(current)));
     }
@@ -435,7 +427,6 @@ fn input_source_title(source: &InputSource) -> String {
     }
 }
 
-/// Open the shaders folder in Finder, for a user to drop a file in. Settings makes it first
 pub(super) struct LoginPreference {
     item: LoginItem,
     status: LoginStatus,
@@ -482,7 +473,6 @@ impl Prefs {
         let Some(login) = &mut self.login else {
             return;
         };
-        // System Settings can change the item between rendering the button and pressing it.
         if login_action(login.status) != Some(action) {
             return;
         }
@@ -552,8 +542,6 @@ fn automation_setting(s: &Prefs, k: &Kit) -> El {
     )
 }
 
-/// The usage ping's row, on General and in the welcome: what it sends, a link to the details and
-/// the switch that turns it off.
 pub(super) fn telemetry_setting(s: &Prefs, k: &Kit) -> El {
     use crate::telemetry::{DOCS_URL, Off, SENT};
     let locked = s.locked("telemetry");

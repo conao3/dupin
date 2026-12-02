@@ -39,7 +39,6 @@ def installable [check: string] {
     $".#checks.aarch64-darwin.($check)"
 }
 
-# Derivation names Nix would build for an installable, without building them.
 def planned [check: string] {
     let result = ^nix build --dry-run --no-link (installable $check) | complete
     $result.stderr

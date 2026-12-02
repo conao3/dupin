@@ -1,7 +1,3 @@
-//! The first-run welcome (#13), shown inside Settings: choosing a hotkey and launching at
-//! login, then a short tour of the modes. A marker file beside the history keeps it to one
-//! appearance; Show Welcome in the sidebar brings it back.
-
 use std::path::Path;
 
 use rune::{El, el, row, text};
@@ -29,8 +25,6 @@ impl Step {
     }
 }
 
-/// Whether this launch should welcome its user, recording that it has. Someone with a usage
-/// history has used Dupin before the welcome existed, and a headless run has no one to welcome.
 pub fn first_run() -> bool {
     if rune::tooling::is_headless() {
         return false;
@@ -164,7 +158,6 @@ fn or_list(words: &[String]) -> String {
     }
 }
 
-/// Skip, the step count, Back and Continue (Done on the last step).
 pub(super) fn footer(k: &Kit, step: Step) -> El {
     let finish = |s: &mut Prefs| s.show(Page::General);
     let skip = Button::new("Skip")

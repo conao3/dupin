@@ -1,5 +1,3 @@
-// The app's recordings from scripts/docs-images/images.toml, one per feature, which the home
-// page's tabs show.
 export type Recording = { src: string; poster: string; label: string };
 
 export type Feature = {

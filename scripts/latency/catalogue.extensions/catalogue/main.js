@@ -1,5 +1,3 @@
-// 5,000 rows in parts of 500, the most one answer may carry, so loading the catalogue also
-// exercises `more` and `cursor`. Every row is the same on every run.
 const ROWS = 5000;
 const PART = 500;
 

@@ -1,10 +1,8 @@
 import { apps, items as catalogue } from 'dupin';
 import type { Action, ActionEffect, Actions, CatalogueItem, RunningApp } from 'dupin';
 
-/** Asked again this often while the keyword shows the list. */
 const TTL_SECONDS = 2;
 
-/** An app, as a kind action receives it from an app row or a row here names it. */
 type Target = { path: string } | { pid: number };
 
 function target(app: RunningApp): Target {
@@ -28,7 +26,6 @@ function row(app: RunningApp): CatalogueItem {
 	if (app.active) accessories.push({ tag: 'Active' });
 	if (app.hidden) accessories.push({ tag: 'Hidden' });
 	return {
-		// A bundle ID keeps a row's ID, and a shortcut bound to it, across launches.
 		id: app.bundleId ?? String(app.pid),
 		title: app.name,
 		subtitle: app.bundleId ?? `PID ${app.pid}`,
@@ -39,7 +36,6 @@ function row(app: RunningApp): CatalogueItem {
 	};
 }
 
-/** The apps with a place in the Dock, as macOS lists them, Dupin left out. */
 export async function items() {
 	const running = await apps.running();
 	return { items: running.map(row), ttl: TTL_SECONDS };

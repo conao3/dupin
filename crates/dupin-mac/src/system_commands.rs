@@ -18,7 +18,6 @@ pub const COMMANDS: [SystemCommand; 8] = [
     SystemCommand::ToggleDarkMode,
 ];
 
-/// Each command's title, subtitle and, for one that asks first, the question its confirmation asks.
 pub fn labels(command: SystemCommand) -> (&'static str, &'static str, Option<&'static str>) {
     use SystemCommand::*;
     match command {
@@ -45,7 +44,6 @@ pub fn labels(command: SystemCommand) -> (&'static str, &'static str, Option<&'s
     }
 }
 
-/// The SF Symbol each command's row shows.
 fn symbol(command: SystemCommand) -> &'static str {
     use SystemCommand::*;
     match command {

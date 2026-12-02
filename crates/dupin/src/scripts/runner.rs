@@ -24,8 +24,6 @@ pub struct Start {
 
 type Notify = Arc<dyn Fn(RunId, bool) + Send + Sync>;
 type Signal = Arc<dyn Fn(i32, i32) + Send + Sync>;
-/// What a run's timeout and its grace after a cancel are measured on: the wall clock, unless a
-/// test moves the time itself.
 type Clock = Arc<dyn Fn() -> Instant + Send + Sync>;
 const EXIT_DRAIN: Duration = Duration::from_millis(100);
 const CANCEL_GRACE: Duration = Duration::from_secs(2);
@@ -181,7 +179,6 @@ impl Lifecycle {
                 if !leader_exited(group.pgid)? {
                     return Ok(None);
                 }
-                // The unreaped leader reserves the group ID while we kill any survivors.
                 (self.signal)(group.pgid, libc::SIGKILL);
                 group.killed = true;
             }
@@ -372,7 +369,6 @@ impl Runner {
                 let closing = lock(&slot.lifecycle.state).shutting_down;
                 drop(slot);
                 complete(if closing { Ok(()) } else { output.result(status) });
-                // A descendant can still use stderr after the shell releases its slot.
                 if let Some(mut stderr) = output.inherited_stderr
                     && set_nonblocking(stderr.as_raw_fd(), false).is_ok()
                 {
@@ -580,7 +576,6 @@ enum Capture<'a> {
     Bounded(&'a mut BoundedOutput),
 }
 
-// A contained run owns its whole process group, so survivors die with the leader.
 #[derive(Clone, Copy, Default)]
 struct Bounds {
     deadline: Option<Instant>,
@@ -728,7 +723,6 @@ fn execute(
                         if !status.success()
                             && let Some(stderr) = &mut stderr.reader
                         {
-                            // A descendant writing continuously mustn't delay the failure notice.
                             let mut pending = stderr.take(256 * 1024);
                             while let Ok(count @ 1..) = pending.read(&mut bytes) {
                                 output.feed(&bytes[..count]);
@@ -1004,8 +998,6 @@ mod tests {
             }
         }
 
-        /// Waits until `file` holds a whole line: the shell creates a redirect's file before
-        /// the command writes to it, so existing alone doesn't mean it was written.
         fn wait_for_line(&self, file: &str) {
             let started = Instant::now();
             while !fs::read_to_string(self.0.join(file)).is_ok_and(|text| text.ends_with('\n')) {
@@ -1368,8 +1360,6 @@ mod tests {
     #[test]
     fn extension_timeouts_kill_the_whole_process_group() {
         let fixture = Fixture::new("sleep 60 &\nprintf '%s\\n' $! > child\nwait\n");
-        // The run's time passes its timeout once its child has started, and never reaches the
-        // grace after which the group is killed, so the timeout's terminate alone must end it.
         let passed = Arc::new(AtomicBool::new(false));
         let start = Instant::now();
         let mut run = launch(fixture.0.join("run"), &[]);

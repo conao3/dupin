@@ -1,11 +1,3 @@
-# What scripts/search-quality.nu's cases search: a Mac's apps, the commands and web searches
-# keywords reach, aliases, and a heavy user's history. Fixtures only; nothing here is read from
-# a real Mac. See docs/development.md, "Search quality".
-
-# App names as Finder shows them, by the folder their bundles are in. The first folders are a
-# stock macOS install's (the CoreServices ones hold only the apps Dupin lists from outside the
-# app folders); /Applications adds Apple's own apps and a plausible set of third-party ones,
-# chosen for names that compete for the same few letters.
 [apps]
 "/System/Applications" = [
 	"App Store",
@@ -165,8 +157,6 @@
 	"Zotero",
 ]
 
-# The other names Spotlight knows an app by (kMDItemAlternateNames and kMDItemKeywords), which
-# the apps source matches too, a little below the name Finder shows.
 [names]
 "Books" = ["Apple Books", "iBooks"]
 "ChatGPT" = ["Codex"]
@@ -182,7 +172,6 @@
 "Visual Studio Code" = ["Code"]
 "zoom.us" = ["Zoom"]
 
-# Commands a keyword enters, as the bundled extensions and config.toml's defaults register them.
 [[commands]]
 id = "calendar.events"
 title = "Calendar"
@@ -218,7 +207,6 @@ id = "extension.dupin"
 title = "Dupin Help"
 keywords = ["help"]
 
-# Web searches, by alias: the bundled web-search package's, then ones a user added.
 [web]
 g = "Google"
 gh = "GitHub"
@@ -231,16 +219,11 @@ crates = "crates.io"
 mdn = "MDN"
 az = "Amazon"
 
-# [aliases] in config.toml: the user's own shorthands for apps.
 [aliases]
 vs = "Visual Studio Code"
 term = "Ghostty"
 ob = "Obsidian"
 
-# Picks: `times` opens of `app` after typing `query`, the latest `days` ago and each earlier one
-# `every_hours` (3 by default) before the next. A case runs with `base` unless it names others.
-
-# A heavy user's month: the apps they open many times a day and the few letters they type.
 [[history.base]]
 app = "Slack"
 query = "sl"
@@ -377,15 +360,12 @@ query = "chr"
 times = 15
 days = 10
 
-# A habit given up four months ago: Terminal before Ghostty.
 [[history.base]]
 app = "Terminal"
 query = "ter"
 times = 200
 days = 120
 
-# The report of #300: apps opened often enough that frecency alone lifts them, Ardia opened
-# from `a` a few times, and picks made for `ar`, `ard` and `ardi` while Ardia was off screen.
 [[history.issue-300]]
 app = "Music"
 times = 400
@@ -500,7 +480,6 @@ app = "AirDrop & Continuity"
 query = "ardi"
 times = 1
 
-# Picks of a longer name for the whole of a shorter one it starts.
 [[history.pages-creator]]
 app = "Pages Creator Studio"
 query = "pages"
@@ -511,7 +490,6 @@ app = "Notion Calendar"
 query = "notion"
 times = 50
 
-# Picks for one query that point at different apps over time.
 [[history.stale-pick]]
 app = "Spark"
 query = "ar"
@@ -528,28 +506,24 @@ app = "Spark"
 query = "ar"
 times = 10
 
-# A pick for a longer query: `safari` typed in full once, yesterday.
 [[history.longer-query]]
 app = "Safari Technology Preview"
 query = "safari"
 times = 1
 days = 1
 
-# A pick for exactly the query, a week ago, of an app that matches it only loosely.
 [[history.same-query]]
 app = "Microsoft Teams"
 query = "te"
 times = 5
 days = 7
 
-# The same pick, five months ago.
 [[history.old-same-query]]
 app = "Microsoft Teams"
 query = "te"
 times = 5
 days = 150
 
-# A habit given up four months ago, and what replaced it, picked for the same letter.
 [[history.old-habit]]
 app = "Safari"
 query = "s"

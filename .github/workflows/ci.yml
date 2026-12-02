@@ -8,20 +8,14 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  # On main a run that started finishes, so every merge that waits gets checked; a newer push
-  # still replaces a queued run there, and supersedes a running one on a pull request.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
-  # setup-nix's Hestia cache checks for evicted packs up front.
   actions: read
 
 jobs:
-  # Formatting, secrets, Nushell and the pnpm pin are quick, so every pull request runs them.
-  # The flake only targets aarch64-darwin, so even these evaluate on macOS.
   check:
-    # Apple silicon (M4); Dupin targets nothing else. Labels: docs.blacksmith.sh, "Instance Types".
     runs-on: blacksmith-12vcpu-macos-26
     timeout-minutes: 20
     steps:
@@ -33,14 +27,6 @@ jobs:
       - run: nix profile install --inputs-from . nixpkgs#just
       - run: just ci-check
 
-  # A pull request that only touches prose (docs/, experiments/, the top-level Markdown files) or
-  # website/ cannot change the app or the collector: no Nix build reads them (package.nix's
-  # filesets name what the Rust builds see) and neither do CI's scripts, so the Rust jobs and
-  # telemetry skip. telemetry/ alone skips the Rust jobs, except the collector's ping schema,
-  # which dupin-telemetry's test holds to the Rust type. Skipped jobs still satisfy required
-  # checks, which paths-ignore would not. Any other path, CI's own files included, runs both. The
-  # `ci:full` label runs everything; it is read from the API, not the event, so re-running the
-  # jobs after adding it is enough.
   changes:
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 15
@@ -89,7 +75,6 @@ jobs:
           let telemetry = $paths == null or ($paths | any {|path| not ($path | prose) })
           $"app=($app)\ntelemetry=($telemetry)\n" | save --append $env.GITHUB_OUTPUT
 
-  # The collector Worker in telemetry/: its tests, type check and build, which need no Mac.
   telemetry:
     needs: changes
     if: needs.changes.outputs.telemetry == 'true'
@@ -124,7 +109,6 @@ jobs:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
         run: just cache-push
 
-      # The bundle is already in the store.
       - run: just bundle-archive "$RUNNER_TEMP/Dupin.app.tar.gz"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -132,8 +116,6 @@ jobs:
           path: ${{ runner.temp }}/Dupin.app.tar.gz
           if-no-files-found: error
 
-      # Size is informational (scripts/size.nu), so none of its steps can fail the build. Main's
-      # `size` artifacts are what pull requests compare with; size-comment.yml comments with it.
       - name: Measure the app's size
         continue-on-error: true
         run: just size-measure --commit "$GITHUB_SHA" --out "$RUNNER_TEMP/size/size.json"
@@ -153,10 +135,6 @@ jobs:
           just size-report "$RUNNER_TEMP/size/size.json" --repo "$GITHUB_REPOSITORY" --commit "$HEAD"
           >> "$GITHUB_STEP_SUMMARY"
 
-  # The extension host confines itself with sandbox_init, which macOS refuses inside the Nix
-  # build sandbox, so lint-and-test skips the tests that start it. They run here natively, where
-  # DUPIN_REQUIRE_EXTENSION_HOST turns any such skip into a failure. Every crate with such a test
-  # runs, found by skip_inside_a_sandbox!, so a crate that gains one can't stay untested.
   extension-host:
     needs: changes
     if: needs.changes.outputs.app == 'true'
@@ -174,16 +152,11 @@ jobs:
       - name: Test the extension host outside the Nix sandbox
         run: nix develop --command just extension-host-test
 
-  # Keypress latency, and the bundled extensions' parity with native (latency.yml).
   latency:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     uses: ./.github/workflows/latency.yml
 
-  # How many keystrokes the main search needs before the row each case wants is first
-  # (scripts/search-quality.nu). Main's runs are the baseline pull requests are compared with, in
-  # the summary and in the comment search-quality-comment.yml keeps. A regression never fails
-  # the job; the benchmark itself failing, such as a case the corpus can't answer, does.
   search-quality:
     needs: changes
     if: needs.changes.outputs.app == 'true'
@@ -220,8 +193,6 @@ jobs:
           just search-quality-report "$RUNNER_TEMP/search-quality/results.json"
           --repo "$GITHUB_REPOSITORY" --commit "$HEAD" >> "$GITHUB_STEP_SUMMARY"
 
-  # Drives the built app. It needs only build's Dupin.app, so it runs beside latency, the longest
-  # job, instead of after it.
   e2e-tests:
     needs: [changes, build]
     if: needs.changes.outputs.app == 'true'
@@ -236,10 +207,6 @@ jobs:
         with:
           artifact: Dupin.app
 
-  # Required, along with check. A job whose needs failed is skipped, and a skipped job satisfies
-  # a required check, so e2e runs whenever the app could have changed and fails itself unless the
-  # build, the extension host tests, the latency parity check, the search-quality benchmark and
-  # the E2E tests all passed.
   e2e:
     needs: [changes, build, extension-host, latency, search-quality, e2e-tests]
     if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}

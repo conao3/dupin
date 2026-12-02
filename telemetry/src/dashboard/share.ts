@@ -23,7 +23,6 @@ export function shareGroups(day: PublicDailyRollup, dimension: ShareDimension): 
 	return groups.toSorted((left, right) => right.users - left.users);
 }
 
-// Each installation sends at most one ping per UTC day with one platform, version and channel, so a day's groups are disjoint and the daily active count minus the listed groups is the unlisted remainder. Sampling can make that difference negative, which is clamped to zero.
 export function shareView(
 	days: readonly PublicDailyRollup[],
 	dimension: ShareDimension,

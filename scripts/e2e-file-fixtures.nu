@@ -10,8 +10,6 @@ export def viewer-running []: nothing -> bool {
     }
 }
 
-# The runners keep Spotlight to filesystem-only search, which on some VMs finds nothing on the
-# boot data volume for the VM's whole life, so the documents get a volume of their own.
 export def documents [out: path]: nothing -> string {
     $out | path join fixtures documents
 }

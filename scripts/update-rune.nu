@@ -1,14 +1,5 @@
 #!/usr/bin/env nu
 
-# Bring Cargo.lock and nix/cargo-vendor.nix in step with the Rune rev Cargo.toml pins.
-#
-# Cargo.toml pins every Rune crate at one rev, but Cargo.lock and Rune's source hash in
-# nix/cargo-vendor.nix only follow when someone refreshes them. autofix.ci runs this on every
-# pull request, so a Renovate PR that only rewrites the revs comes back buildable, and so does
-# one where someone adds a patch for a crate Rune newly patches.
-# When the lock and the hash already match the pinned rev, it changes nothing and reaches no
-# network.
-
 const RUNE = "https://github.com/anomalyco/rune"
 const VENDOR = "nix/cargo-vendor.nix"
 
@@ -25,8 +16,6 @@ def main []: nothing -> nothing {
             "rune"
             ...($lock | unlock-specs $patched)
         ]
-        # Renovate exempts Rune from the release age, so a rev that needs a crate published
-        # since is exempt from .cargo/config.toml's too.
         CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow ^cargo update ...($specs | each {|spec| [--package $spec] } | flatten)
 
         let lock = open --raw Cargo.lock | from toml
@@ -49,7 +38,6 @@ def main []: nothing -> nothing {
     }
 }
 
-# The one rev Cargo.toml pins Rune's crates at, in its dependencies and its patches.
 export def pinned-rev []: record -> string {
     let manifest = $in
     let revs = [
@@ -73,7 +61,6 @@ export def pinned-rev []: record -> string {
     }
 }
 
-# The crates Cargo.toml patches from Rune.
 export def patched-crates []: record -> list<string> {
     $in.patch?.crates-io?
     | default {}
@@ -82,22 +69,16 @@ export def patched-crates []: record -> list<string> {
     | get name
 }
 
-# Whether Cargo.lock takes every Rune package at `rev`, every crate in `patched` among them.
 export def in-step [rev: string, patched: list<string>]: record -> bool {
     let lock = $in
     ($lock | locked-revs) == [$rev] and ($lock | unapplied-patches $patched | is-empty)
 }
 
-# The crates in `patched` Cargo.lock takes no package of from Rune. Cargo files such a patch
-# under `[[patch.unused]]` and keeps the crate locked where it was.
 export def unapplied-patches [patched: list<string>]: record -> list<string> {
     let from_rune = $in.package | where {|package| $package | from-rune } | get name
     $patched | where {|name| $name not-in $from_rune }
 }
 
-# Package specs for `cargo update` that unlock every crate in `patched` Cargo.lock takes from
-# elsewhere. `cargo update --package rune` leaves those locked, so a newly patched crate never
-# moves.
 export def unlock-specs [patched: list<string>]: record -> list<string> {
     let lock = $in
     let unapplied = $lock | unapplied-patches $patched
@@ -110,7 +91,6 @@ def from-rune []: record -> bool {
     $in.source? | default "" | str starts-with $"git+($RUNE)?"
 }
 
-# The revs Cargo.lock has Rune's packages at.
 export def locked-revs []: record -> list<string> {
     $in.package
     | get --optional source
@@ -120,14 +100,12 @@ export def locked-revs []: record -> list<string> {
     | uniq
 }
 
-# The rev nix/cargo-vendor.nix holds Rune's hash for, or null without one.
 export def hashed-rev []: string -> any {
     $in
     | parse --regex ((entry-pattern '(?<rev>[0-9a-f]+)') + '"sha256-[^"]+"')
     | get --optional 0.rev
 }
 
-# nix/cargo-vendor.nix with Rune's entry in outputHashes keyed to `rev` and holding `hash`.
 export def with-hash [rev: string, hash: string]: string -> string {
     let vendor = $in
     let entry = $'"git+($RUNE)?rev=($rev)#($rev)" =(char newline)      "($hash)";'
@@ -138,7 +116,6 @@ export def with-hash [rev: string, hash: string]: string -> string {
     $vendor | str replace --regex $pattern $entry
 }
 
-# Matches an outputHashes key for Rune at `rev` (a regex) and the `=` after it.
 def entry-pattern [rev: string]: nothing -> string {
     '"git\+' + ($RUNE | escape-regex) + '\?rev=' + $rev + '#[0-9a-f]+"\s*=\s*'
 }
@@ -147,8 +124,6 @@ def escape-regex []: string -> string {
     $in | str replace --all --regex '([.?*+^$()\[\]{}|\\])' '\$1'
 }
 
-# The hash of Rune's source at `rev`, as crane fetches it for nix/cargo-vendor.nix: building
-# crane's own fetch with an empty hash makes Nix report the one it got.
 def source-hash [rev: string]: nothing -> string {
     let expr = $'
         let

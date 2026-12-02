@@ -2,25 +2,23 @@ use std::path::{Path, PathBuf};
 
 use crate::Error;
 
-/// Where a package comes from, as `dupin ext install` takes it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Source {
-    /// `github:owner/repo[@ref]`.
     GitHub {
         owner: String,
         repo: String,
         rev: Option<String>,
     },
-    /// An `https://`, `ssh://` or `file://` URL, or scp-style `user@host:path`, with `@ref`.
-    Git { url: String, rev: Option<String> },
-    /// A folder on this Mac, copied as it is now.
+    Git {
+        url: String,
+        rev: Option<String>,
+    },
     Path(PathBuf),
 }
 
 const SPEC_HINT: &str = "Use `github:owner/repo`, `github:owner/repo@v1.0.0`, an https:// or ssh:// Git URL, or a folder path such as `./word-count`.";
 
 impl Source {
-    /// Reads `spec`; a relative folder path resolves against `cwd`.
     pub(crate) fn parse(spec: &str, cwd: &Path) -> Result<Self, Error> {
         let invalid = |message: &str| Error::new("invalid-source", message.to_owned()).hint(SPEC_HINT);
         if spec.is_empty() || spec.chars().any(char::is_control) {
@@ -85,12 +83,9 @@ impl Source {
                 .ok_or_else(|| invalid("starts with `~/`, but HOME isn't set"))?,
             None => cwd.join(spec),
         };
-        // One folder keeps one locator however it was spelt, so reinstalling it isn't taken
-        // for another source.
         Ok(Self::Path(path.components().collect()))
     }
 
-    /// The source without its ref, as the lock file records it.
     pub(crate) fn locator(&self) -> String {
         match self {
             Self::GitHub { owner, repo, .. } => format!("github:{owner}/{repo}"),
@@ -118,14 +113,12 @@ pub(crate) fn github_name(name: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_'))
 }
 
-/// `user@host:path`, which Git reads as SSH, as long as no `/` comes before the colon.
 fn scp_colon(spec: &str) -> Option<usize> {
     let colon = spec.find(':')?;
     let host = &spec[..colon];
     (host.contains('@') && !host.contains('/') && colon + 1 < spec.len()).then_some(colon)
 }
 
-/// Splits a trailing `@ref` off `spec`, looking only past `path_start` so `user@host` stays.
 fn split_rev(spec: &str, path_start: usize) -> Result<(String, Option<String>), Error> {
     let Some(at) = spec[path_start..].rfind('@').map(|at| at + path_start) else {
         return Ok((spec.to_owned(), None));

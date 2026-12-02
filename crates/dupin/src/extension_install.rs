@@ -1,10 +1,3 @@
-//! `dupin ext search|install|list|update|remove|sync`: `dupin-extension-install` pointed at
-//! Dupin's directories and at the keywords the launcher already routes.
-//!
-//! The installed extensions list and the grants are in encrypted storage, which only one
-//! process at a time may hold open. While the launcher runs it holds them, and a command asks
-//! it over the control socket to read or change them; otherwise the command opens them itself.
-
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -27,7 +20,6 @@ pub enum Command {
     Sync,
 }
 
-/// Asks the running launcher, as [`crate::control::exchange`] does; tests answer for it.
 pub(crate) type Launcher<'a> = &'a dyn Fn(crate::control::Command) -> Result<Value, String>;
 
 pub fn run(command: Command, json: bool) -> Result<Value, Diagnostic> {
@@ -118,9 +110,6 @@ pub fn run(command: Command, json: bool) -> Result<Value, Diagnostic> {
     Ok(Value::Null)
 }
 
-/// The scopes granted to each listed package for the revision installed in its folder, as the
-/// launcher grants them while it holds the grants, or as a broker over them here would. Grants
-/// that can't be read grant nothing.
 fn granted(
     storage: Option<&Arc<Storage>>,
     extensions: &Path,
@@ -177,8 +166,6 @@ fn granted(
         .collect()
 }
 
-/// Uninstalling forgets the user's decisions, and so does installing a name afresh, since the
-/// decisions left under it were about another package. A running launcher forgets them itself.
 fn forget_grants(
     storage: Option<&Arc<Storage>>,
     name: &str,
@@ -199,9 +186,6 @@ fn forget_grants(
     }
 }
 
-/// `dupin ext eject NAME`: copies the bundled package into the extensions folder. The copy
-/// starts afresh, as a name installed afresh does: a changed copy ejected before and deleted
-/// left its decisions and stored data under the same name, and they were about other code.
 pub fn eject(name: &str) -> Result<PathBuf, Diagnostic> {
     let bundled = crate::extensions::bundled::directory()
         .ok_or_else(|| Diagnostic::new("no-bundled", "this build of Dupin has no bundled extensions"))?;
@@ -220,10 +204,6 @@ pub fn eject(name: &str) -> Result<PathBuf, Diagnostic> {
     )
 }
 
-/// [`eject`] from the bundled packages in `bundled` to the extensions folder `user`,
-/// forgetting `name`'s decisions and data in `storage`, or through `launcher` while it holds
-/// them. A copy whose earlier decisions or data can't be forgotten is removed again, so it
-/// never runs with them.
 pub(crate) fn eject_into(
     bundled: &Path,
     user: &Path,
@@ -248,9 +228,6 @@ pub(crate) fn eject_into(
     Ok(copy)
 }
 
-/// Uninstalling deletes what the package stored, and so does installing a name afresh, since a
-/// package's namespace is named after its package name; revoking its `storage` in Settings
-/// keeps it. A running launcher that has the package's data open deletes it itself.
 fn delete_data(storage: Option<&Arc<Storage>>, name: &str, launcher: Launcher<'_>) -> Result<(), Diagnostic> {
     let (Some(storage), Ok(id)) = (storage, PackageId::new(name)) else {
         return Ok(());
@@ -268,8 +245,6 @@ fn delete_data(storage: Option<&Arc<Storage>>, name: &str, launcher: Launcher<'_
     }
 }
 
-/// Who already answers a keyword in the launcher: a bundled extension, or a command of the
-/// effective configuration.
 fn routed_keywords(bundled: Vec<(PathBuf, String, Option<String>)>) -> impl Fn(&str) -> Option<String> {
     let (config, ..) = crate::settings::load(&crate::settings::Paths::discover());
     let commands = crate::commands::configured(&config).ok();
@@ -389,7 +364,6 @@ fn list_line(listed: &Listed, granted: &[String]) -> String {
     )
 }
 
-/// How a package is reached: its keyword, or for a shader pack, which has none, the backdrop.
 fn reach(keyword: Option<&str>) -> String {
     match keyword {
         Some(keyword) => format!("keyword `{keyword}`"),
@@ -453,16 +427,12 @@ fn short(commit: &str) -> &str {
     commit.get(..12).unwrap_or(commit)
 }
 
-/// What `dupin ext search` says before any listing: nobody has looked at these packages.
 const UNREVIEWED: &str = "Unreviewed: anyone can tag a GitHub repository `dupin-extension`, and nobody \
                           checks these before they are listed. Read a package before you install it; \
                           nothing it requests is granted until you agree.";
 
-/// How many scopes a listing names before it counts the rest.
 const SHOWN_SCOPES: usize = 8;
 
-/// `dupin ext search [QUERY]`: lists, and never installs, the repositories tagged
-/// `dupin-extension` that match `query`.
 pub fn search(query: Option<&str>, json: bool) -> Result<Value, Diagnostic> {
     let found = GitHub::default().search(query).map_err(diagnostic)?;
     if json {

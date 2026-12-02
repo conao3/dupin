@@ -1,6 +1,3 @@
-//! The app's side of the broker bridge: where the grants live, which services back each
-//! capability, and what macOS allows, read without ever prompting.
-
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -20,33 +17,23 @@ use serde_json::Value;
 use crate::scripts::catalog::Catalog;
 use crate::scripts::runner::Runner;
 
-/// The declarative base beside config.toml, which Home Manager writes. The user's own grants
-/// are in encrypted storage ([`super::grants`]).
 pub const BASE_FILE: &str = "extension-grants.toml";
 
 pub fn base_path() -> Option<PathBuf> {
     Some(crate::settings::path()?.parent()?.join(BASE_FILE))
 }
 
-/// The root of every `dupin-storage` namespace, in Dupin's data directory.
 pub fn storage_path() -> Option<PathBuf> {
     crate::store::data_dir().map(|dir| dir.join("storage"))
 }
 
-/// The launcher's one encrypted storage, under the data key in the user's Keychain, which is
-/// read only when a namespace is first opened. Extensions' namespaces and the built-ins' own,
-/// such as stored snippets and usage history, and sync share it, so the device's clock, ID and
-/// key have one owner, as a second root over the same folder would not.
 pub fn shared_storage() -> Option<Arc<dupin_storage::Storage>> {
     static STORAGE: OnceLock<Option<Arc<dupin_storage::Storage>>> = OnceLock::new();
     STORAGE
         .get_or_init(|| {
             let root = storage_path()?;
-            // Tests run the `dupin` executable, which must never reach the user's Keychain; a
-            // release build ignores the variable.
             let storage = match std::env::var_os(DEBUG_KEY_FILE_ENV).filter(|_| cfg!(debug_assertions)) {
                 Some(path) => dupin_storage::Storage::new(root, dupin_storage::FileKey::new(path)),
-                // A recording must neither read nor add the Keychain's data key.
                 None if crate::recording::active() => {
                     dupin_storage::Storage::new(root, dupin_storage::MemoryKey::random())
                 }
@@ -56,7 +43,6 @@ pub fn shared_storage() -> Option<Arc<dupin_storage::Storage>> {
                 Some(uuid) => storage.with_hardware_id(uuid.as_bytes()),
                 None => storage,
             };
-            // A recording shows the clipboard fixture's history, as a headless run does.
             if crate::recording::active() {
                 crate::clipboard::seed_fixture(&storage);
             }
@@ -65,28 +51,17 @@ pub fn shared_storage() -> Option<Arc<dupin_storage::Storage>> {
         .clone()
 }
 
-/// Names a key file a debug build uses instead of the Keychain.
 pub const DEBUG_KEY_FILE_ENV: &str = "DUPIN_DEBUG_STORAGE_KEY_FILE";
 
-/// What the platform services need from the launcher.
 pub struct Platform {
     pub scripts: Arc<RwLock<Catalog>>,
     pub runner: Runner,
     pub prompts: Prompts,
-    /// Clipboard history's settings, whose ignored apps and limits every extension follows.
     pub clipboard: Arc<RwLock<dupin_core::config::Clipboard>>,
-    /// The app the panel opened over, whose focused window the `windows` capability moves.
     pub front: Arc<dupin_mac::window_management::Front>,
-    /// What the `calculator` capability works out with, the exchange rates included.
     pub calculator: crate::calculator::Calculator,
 }
 
-/// The bridge the launcher's guest calls go through, with the user's grants and the services
-/// that act on the Mac. Tests and headless runs get one that keeps grants in memory
-/// and reaches no service of the Mac's but a headless run's fixture calendar, as the built-in
-/// Calendar search reads it, and fixed definitions, as the bundled Dictionary renders them; a
-/// headless render may still declare a base beside its own config, and one `dupin ext render`
-/// starts answers from the fixture it renders.
 pub fn open(platform: Platform) -> Bridge {
     if cfg!(test) {
         return Bridge::new(
@@ -122,7 +97,6 @@ pub fn open(platform: Platform) -> Bridge {
     let services = Services {
         http: Box::new(HttpService::new(HttpConfig {
             limits: Limits {
-                // A guest receives the body whole, inside a 16 MiB heap.
                 max_response_bytes: 2 * 1024 * 1024,
                 ..Limits::default()
             },
@@ -149,7 +123,6 @@ pub fn open(platform: Platform) -> Bridge {
                 "extension storage needs XDG_DATA_HOME or HOME",
             )),
         },
-        // A recording never watches the real pasteboard, whose copies are the user's.
         clipboard: match crate::recording::active() {
             true => Box::new(services::Unavailable("a recording has no clipboard to watch")),
             false => Box::new(Pasteboard {
@@ -162,7 +135,6 @@ pub fn open(platform: Platform) -> Bridge {
         ))),
         calculator: Box::new(platform.calculator),
         snippets: Box::new(crate::snippets::library()),
-        // Nor reads the calendars of the Mac that records it: it shows the headless fixtures.
         calendar: Box::new(Calendars(calendar::Calendar::new(
             match crate::recording::active() {
                 true => dupin_mac::EventStore::fixtures(),
@@ -175,26 +147,22 @@ pub fn open(platform: Platform) -> Bridge {
         context: Box::new(Context(context::Service::new(
             dupin_mac::window_management::Context(platform.front),
         ))),
-        // A recording never lists the apps running on the Mac that records it.
         apps: match crate::recording::active() {
             true => Box::new(services::Unavailable("a recording lists no running apps")),
             false => Box::new(RunningApps(apps::Service::new(
                 dupin_mac::running_apps::RunningApps,
             ))),
         },
-        // Nor does it name the sound devices of the Mac that records it.
         audio: match crate::recording::active() {
             true => Box::new(services::Unavailable("a recording lists no sound devices")),
             false => Box::new(audio::Service::new(dupin_mac::audio::SoundDevices)),
         },
-        // Nor reads the contacts of the Mac that records it.
         contacts: match crate::recording::active() {
             true => Box::new(services::Unavailable("a recording reads no contacts")),
             false => Box::new(Contacts(contacts::Service::new(dupin_mac::ContactStore::new(
                 platform.prompts,
             )))),
         },
-        // A recording never lists the devices paired with the Mac that records it.
         bluetooth: match crate::recording::active() {
             true => Box::new(services::Unavailable("a recording lists no Bluetooth devices")),
             false => Box::new(PairedDevices(bluetooth::Service::new(
@@ -212,9 +180,6 @@ pub fn open(platform: Platform) -> Bridge {
     bridge
 }
 
-/// Reads the user's grants into `bridge` on a thread of its own, since that reads the Keychain,
-/// unless they are read or being read; until they are, extensions are granted nothing. Call it
-/// once the bridge's listener is set, so what reading them changes reaches the app.
 pub fn read_grants(bridge: &Bridge) {
     static READING: AtomicBool = AtomicBool::new(false);
     if bridge.grants_read() || READING.swap(true, Ordering::AcqRel) {
@@ -236,11 +201,6 @@ pub fn read_grants(bridge: &Bridge) {
     }
 }
 
-/// Reports what macOS allows for each permission an extension scope can need, as the Settings
-/// → Permissions row for it reads it, reads the declared base again if it changed, and tries
-/// the user's grants again while they couldn't be read, as a locked Keychain may have been
-/// unlocked since. Reading what macOS allows never prompts, so this runs at startup, when the panel shows and when
-/// Settings regains focus.
 pub fn refresh_os_access(bridge: &Bridge, prompts: &Prompts) {
     bridge.reload();
     read_grants(bridge);
@@ -255,21 +215,16 @@ pub fn refresh_os_access(bridge: &Bridge, prompts: &Prompts) {
     }
 }
 
-/// What a recording reports for `permission` in place of macOS's answer: its calendar is the
-/// fixtures', which need no access of the Mac's.
 fn recording_access(permission: OsPermission, recording: bool) -> Option<OsAccess> {
     (recording && permission == OsPermission::Calendars).then_some(OsAccess::Allowed)
 }
 
-/// The broker's view of the Settings → Permissions row `permission` joins.
 pub fn os_access(permission: OsPermission, prompts: &Prompts) -> OsAccess {
     prompts
         .status(dupin_mac::privacy::Permission::of(permission))
         .os_access()
 }
 
-/// Asks macOS to trust Dupin with Accessibility, which pasting or arranging windows for an
-/// extension needs, on a deliberate press. macOS shows its prompt only while it hasn't been asked.
 pub fn request_accessibility() {
     if cfg!(test) || rune::tooling::is_headless() {
         return;
@@ -279,8 +234,6 @@ pub fn request_accessibility() {
     }
 }
 
-/// Asks macOS for Bluetooth access, which an extension's `bluetooth` scopes need, on a
-/// deliberate press. macOS shows its prompt only while it hasn't been asked.
 pub fn request_bluetooth() {
     if cfg!(test) || rune::tooling::is_headless() {
         return;
@@ -292,8 +245,6 @@ fn encoded(value: impl serde::Serialize) -> Result<Value, Failure> {
     serde_json::to_value(value).map_err(|error| Failure::new("failed", error.to_string()))
 }
 
-/// The general pasteboard, read only while macOS allows it and never from an ignored app's
-/// copy. It is opened on first use, since opening it keeps the clipboard monitor running.
 struct Pasteboard {
     settings: Arc<RwLock<dupin_core::config::Clipboard>>,
     service: OnceLock<clipboard::Clipboard<dupin_mac::clipboard::GeneralPasteboard>>,
@@ -317,7 +268,6 @@ impl Pasteboard {
 
 impl services::Clipboard for Pasteboard {
     fn read(&self) -> Result<Option<Value>, Failure> {
-        // The broker has already required the activation this read needs.
         let clip = self.service().read(Trigger::Activation).map_err(Failure::from)?;
         clip.map(|clip| encoded(clip.content)).transpose()
     }
@@ -360,8 +310,6 @@ impl services::Clipboard for Pasteboard {
 
 struct Dictionaries(dictionary::Dictionary<dupin_mac::SystemDictionary>);
 
-/// Fixed definitions in Dictionary Services' layout, for renders and tests that must not
-/// depend on the dictionaries this Mac has.
 fn fixed_dictionary() -> Box<dyn services::Dictionary> {
     Box::new(Dictionaries(dictionary::Dictionary::new(
         dupin_mac::SystemDictionary::fixtures(),
@@ -473,14 +421,11 @@ impl services::Context for Context {
     }
 }
 
-/// Executable profiles and `@script:` targets, run as script commands are: through the
-/// script catalogue and the runner's process groups and extension slots.
 struct Programs {
     scripts: Arc<RwLock<Catalog>>,
     runner: Runner,
 }
 
-/// Looks a script up under the catalogue's lock only for as long as the lookup takes.
 struct Lookup<'a>(&'a RwLock<Catalog>);
 
 impl exec::Scripts for Lookup<'_> {
@@ -511,9 +456,6 @@ mod tests {
     use super::*;
     use crate::extensions::{ACTION_DEADLINE, load_folder};
 
-    /// The Processes example signals a child this test started, through the broker and
-    /// the runner the launcher uses, and refuses launchd, Dupin and a PID that now runs another
-    /// program before running anything that signals.
     #[test]
     fn processes_signal_only_the_process_the_row_showed() {
         dupin_extension_host::skip_inside_a_sandbox!();
@@ -534,7 +476,6 @@ mod tests {
             extension.capabilities.clone(),
         );
         bridge.set_enabled(&extension.package, true).unwrap();
-        // Each program is the user's to allow, as the panel asks before it first runs.
         for entry in bridge.scopes(&extension.package) {
             bridge
                 .allow(&extension.package, &extension.revision, &entry.scope, None)

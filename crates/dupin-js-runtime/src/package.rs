@@ -5,15 +5,9 @@ use crate::Diagnostic;
 use crate::typescript::is_typescript;
 
 const MAX_SOURCE_FILES: usize = 256;
-/// Every module of a package together, as read from disk.
 const MAX_SOURCE_BYTES: usize = 4 * 1024 * 1024;
 const MAX_FOLDER_DEPTH: usize = 8;
 
-/// The modules of the package in `root` whose entry is `entry`, as names relative to it
-/// (`lib/util.js`) and their canonical paths: its JavaScript files and, when the entry is
-/// TypeScript, its TypeScript files. A package with a JavaScript entry may keep the TypeScript
-/// its bundle was built from beside it. A file or folder that resolves outside `root` is an
-/// error, so a symlink cannot bring outside code into the package.
 pub fn source_files(root: &Path, entry: &str) -> Result<Vec<(String, PathBuf)>, Diagnostic> {
     let canonical_root = root.canonicalize().map_err(|error| {
         Diagnostic::new("package-unreadable", format!("Couldn't read the folder: {error}"))
@@ -106,9 +100,6 @@ fn display_prefix(prefix: &str) -> String {
     }
 }
 
-/// The regular file `name` names in the package in `root`, by its canonical path. A path that
-/// leads out of the folder, as through a symlink, or to anything but a file is an error, as a
-/// module's would be, so a file the manifest names never brings in anything from outside.
 pub fn package_file(root: &Path, name: &str) -> Result<PathBuf, Diagnostic> {
     let unreadable = |error: std::io::Error| {
         Diagnostic::new("package-unreadable", format!("`{name}` can't be read: {error}"))
@@ -130,20 +121,14 @@ pub fn package_file(root: &Path, name: &str) -> Result<PathBuf, Diagnostic> {
     Ok(file)
 }
 
-/// Whether the loader reads a file of this name as part of the package's code, whatever its
-/// entry. TypeScript files are read too when the entry is TypeScript.
 pub fn is_source_name(name: &str) -> bool {
     name.ends_with(".js") || name.ends_with(".mjs")
 }
 
-/// Whether the file `name` can be a package's entry: JavaScript, or TypeScript other than a
-/// declaration file.
 pub fn is_module(name: &str) -> bool {
     is_source_name(name) || is_typescript(name)
 }
 
-/// A package's modules, read from its folder within the package limits. Dupin reads it and
-/// hands it to the extension host, which alone parses and compiles it.
 #[derive(Clone, Debug)]
 pub struct Sources {
     entry: String,
@@ -151,8 +136,6 @@ pub struct Sources {
 }
 
 impl Sources {
-    /// Reads every module [`source_files`] finds in `root`. `entry` is the module that exports
-    /// `search`, relative to `root`.
     pub fn read(root: &Path, entry: &str) -> Result<Self, Diagnostic> {
         let entry = entry.trim_prefix("./");
         let files = source_files(root, entry)?;
@@ -183,7 +166,6 @@ impl Sources {
         })
     }
 
-    /// Sources that crossed a process boundary, held to the limits [`Sources::read`] applies.
     pub fn new(entry: String, files: Vec<(String, Vec<u8>)>) -> Result<Self, Diagnostic> {
         if files.len() > MAX_SOURCE_FILES {
             return Err(too_many_files());
@@ -210,7 +192,6 @@ impl Sources {
         &self.entry
     }
 
-    /// Each file's name, relative to the package folder, and its text.
     pub fn files(&self) -> impl Iterator<Item = (&str, &str)> {
         self.files
             .iter()
@@ -253,9 +234,6 @@ fn not_utf8(name: &str) -> Diagnostic {
         .hint("Save the file as UTF-8.")
 }
 
-/// Resolves `specifier`, imported by the module `base`, to a module name: the host module, or a
-/// package file found by a relative path. Paths are resolved by name alone, never on disk, so
-/// only files [`source_files`] accepted can load.
 pub(crate) fn resolve(
     exists: &dyn Fn(&str) -> bool,
     base: &str,
@@ -264,7 +242,6 @@ pub(crate) fn resolve(
     if specifier == crate::HOST_MODULE {
         return Ok(specifier.into());
     }
-    // The host itself imports the entry by its package name.
     if base.is_empty() && exists(specifier) {
         return Ok(specifier.into());
     }

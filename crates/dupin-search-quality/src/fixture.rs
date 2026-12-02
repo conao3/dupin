@@ -1,37 +1,26 @@
-//! What the benchmark searches and what it looks for: `scripts/search-quality/corpus.toml`
-//! and `scripts/search-quality/cases.toml`.
-
 use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-/// The time every case runs at, in Unix seconds; the ages of picks count back from it.
 pub const NOW: u64 = 1_800_000_000;
 const HOUR: u64 = 60 * 60;
 const DAY: u64 = 24 * HOUR;
 
-/// The history a case runs with when it names none.
 const BASE: &str = "base";
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Corpus {
-    /// App names, by the folder their bundles are in.
     apps: BTreeMap<String, Vec<String>>,
-    /// The other names Spotlight knows an app by, by the name Finder shows.
     #[serde(default)]
     names: BTreeMap<String, Vec<String>>,
-    /// Commands a keyword enters.
     #[serde(default)]
     pub commands: Vec<Command>,
-    /// Web searches' names, by alias.
     #[serde(default)]
     pub web: BTreeMap<String, String>,
-    /// Apps, by the alias in `[aliases]` that reaches them.
     #[serde(default)]
     pub aliases: BTreeMap<String, String>,
-    /// Picks, by the name of the history they make up. `base` is a heavy user's.
     #[serde(default)]
     history: BTreeMap<String, Vec<Picks>>,
 }
@@ -44,8 +33,6 @@ pub struct Command {
     pub keywords: Vec<String>,
 }
 
-/// `times` picks of `app` after typing `query`, the latest `days` ago and each earlier one
-/// `every_hours` before the next.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Picks {
@@ -69,13 +56,10 @@ pub struct Cases {
     pub cases: Vec<Case>,
 }
 
-/// What a person wants, the history they have, and what they type for it, one character at a
-/// time.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Case {
     pub id: String,
-    /// The row wanted: `app:<name>`, `command:<id>`, `web:<alias>` or `system:<title>`.
     pub intent: String,
     pub query: String,
     #[serde(default = "base")]
@@ -88,10 +72,8 @@ fn base() -> Vec<String> {
     vec![BASE.into()]
 }
 
-/// One app: where its bundle is, the name Finder shows, and its other names.
 pub type App = (PathBuf, String, Vec<String>);
 
-/// A pick: when, the ID of what was opened, and the query typed for it.
 pub type Pick = (u64, String, String);
 
 impl Corpus {
@@ -123,7 +105,6 @@ impl Corpus {
         Ok(())
     }
 
-    /// Every app, in the order the folders and names are listed.
     pub fn apps(&self) -> Vec<App> {
         self.apps
             .iter()
@@ -136,7 +117,6 @@ impl Corpus {
             .collect()
     }
 
-    /// The ID the row for the app called `name` has: its bundle's path.
     pub fn app_path(&self, name: &str) -> Result<PathBuf, String> {
         self.apps
             .iter()
@@ -145,7 +125,6 @@ impl Corpus {
             .ok_or_else(|| format!("corpus: no app is called {name}"))
     }
 
-    /// The picks of the histories `names`, oldest first.
     pub fn picks(&self, names: &[String]) -> Result<Vec<Pick>, String> {
         let mut picks = Vec::new();
         for name in names {

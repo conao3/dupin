@@ -5,21 +5,13 @@
 	import Clip from './Clip.svelte';
 	import TryIt from './TryIt.svelte';
 
-	// A tab per feature over Liquid Glass. Only the one shown is in the page, so the rest load when
-	// picked.
 	const tabs = features;
 
-	// The tabs scripts/docs-glass.nu has recorded over real Liquid Glass; the others are headless
-	// recordings over Flow.
 	const captured: Record<string, unknown> = glass.clips;
 
-	// Every tab's clip is in the page at once, stacked in one cell, so a switch never waits on a
-	// request or a new element. The picked tab is `tab`; `shown` is the one on screen, which
-	// follows it once its first frame can be drawn, so the clip before it stays up until then.
 	let tab = $state('apps');
 	let shown = $state('apps');
 	let ready = $state<Record<string, boolean>>({});
-	// Left until the page is idle, so the clips behind the first one load after it.
 	let idle = $state(false);
 
 	$effect(() => {
@@ -38,9 +30,6 @@
 
 	const standIn = $derived(shown !== 'live' && !(`home/${shown}` in captured));
 
-	// The first tab is the launcher itself, built for the browser, so it's seen before the
-	// recordings; the page still opens on a recording, and the wasm loads only once the tab is
-	// picked, so the page opens as light as the recordings make it.
 	const ids = ['live', ...tabs.map((choice) => choice.id)];
 	let live = $state<HTMLElement>();
 	let started = false;
@@ -55,8 +44,6 @@
 		}
 	};
 
-	// Arrow keys, Home and End move between the tabs and pick the one they land on, as WAI-ARIA's
-	// tabs do.
 	const roving = (ids: string[], current: string, select: (id: string) => void) => (event: KeyboardEvent) => {
 		const at = ids.indexOf(current);
 		const next = {
@@ -220,9 +207,6 @@
 		color: var(--accent);
 	}
 
-	/* As tall as the tallest recording, so switching never moves the page. Every slot shares one
-	   cell, so on a narrow page, where the live panel needs more room than the ratio gives, the
-	   stage grows to hold it whichever tab shows. */
 	.stage {
 		position: relative;
 		display: grid;
@@ -235,7 +219,6 @@
 		grid-area: 1 / 1;
 		z-index: 1;
 		opacity: 0;
-		/* The clip leaving stays up, under the one arriving, until that has faded in. */
 		transition: opacity 0s linear 0.25s;
 	}
 

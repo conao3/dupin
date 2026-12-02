@@ -1,15 +1,9 @@
-//! A result shown as a page of its own: a title, labeled metadata and a Markdown body that the
-//! host parses once into a bounded document and renders itself.
-
 use std::ops::Range;
 
 use pulldown_cmark::{Event, Parser, Tag, TagEnd};
 
-/// Markdown past this many bytes is dropped before parsing.
 const MAX_MARKDOWN_BYTES: usize = 32 * 1024;
-/// Blocks past this many are dropped, so a document stays cheap to lay out.
 const MAX_BLOCKS: usize = 512;
-/// Lists nested deeper than this are flattened into their deepest allowed item.
 const MAX_LIST_DEPTH: usize = 3;
 const MAX_METADATA: usize = 12;
 const MAX_LINK_BYTES: usize = 2048;
@@ -17,7 +11,6 @@ const MAX_LINK_BYTES: usize = 2048;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Detail {
     pub title: String,
-    /// Shown large above the metadata.
     pub image: Option<crate::HostImage>,
     pub metadata: Vec<Metadata>,
     pub body: Document,
@@ -44,7 +37,6 @@ impl Detail {
         self
     }
 
-    /// The bytes of text the detail holds, for budgets on what is kept in memory.
     pub(crate) fn text_bytes(&self) -> usize {
         fn blocks(list: &[Block]) -> usize {
             list.iter()
@@ -72,7 +64,6 @@ impl Detail {
             + blocks(&self.body.blocks)
     }
 
-    /// Add a labeled value above the body; values past [`MAX_METADATA`] are dropped.
     pub fn with_metadata(mut self, label: impl Into<String>, value: impl Into<String>) -> Self {
         let value = value.into();
         if self.metadata.len() < MAX_METADATA && !value.trim().is_empty() {
@@ -88,19 +79,16 @@ impl Detail {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Document {
     pub blocks: Vec<Block>,
-    /// The source passed a size or block limit and its end is missing.
     pub truncated: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Block {
-    /// Levels 1 to 6, as in Markdown.
     Heading {
         level: u8,
         text: Inline,
     },
     Paragraph(Inline),
-    /// `start` is the first number of an ordered list.
     List {
         start: Option<u64>,
         items: Vec<Vec<Block>>,
@@ -108,7 +96,6 @@ pub enum Block {
     Code(String),
 }
 
-/// Text with styled byte ranges. Ranges are sorted and never overlap.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Inline {
     pub text: String,
@@ -126,7 +113,6 @@ pub struct Style {
     pub strong: bool,
     pub emphasis: bool,
     pub code: bool,
-    /// An http or https URL that the host opens when the range is pressed.
     pub link: Option<String>,
 }
 
@@ -149,7 +135,6 @@ impl Inline {
         }
     }
 
-    /// Each link's whole range, even where its styling changes partway through.
     pub fn links(&self) -> Vec<(Range<usize>, &str)> {
         let mut links: Vec<(Range<usize>, &str)> = Vec::new();
         for run in &self.runs {
@@ -184,7 +169,6 @@ impl Document {
         builder.finish()
     }
 
-    /// Whether `url` is the target of one of the document's links.
     pub(crate) fn links_to(&self, url: &str) -> bool {
         fn search(blocks: &[Block], url: &str) -> bool {
             blocks.iter().any(|block| match block {
@@ -203,7 +187,6 @@ impl Document {
 struct Builder {
     root: Vec<Block>,
     lists: Vec<(Option<u64>, Vec<Vec<Block>>)>,
-    /// Lists opened past [`MAX_LIST_DEPTH`], whose items join the deepest open item.
     overflow: usize,
     inline: Option<Inline>,
     heading: Option<u8>,
@@ -357,7 +340,6 @@ impl Builder {
     }
 }
 
-/// `url` if it is an http or https URL with a host, the only links a detail makes pressable.
 pub(crate) fn web_link(url: &str) -> Option<&str> {
     let (scheme, rest) = url.split_once("://")?;
     let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
@@ -368,7 +350,6 @@ pub(crate) fn web_link(url: &str) -> Option<&str> {
     .then_some(url)
 }
 
-/// `text` with every ASCII punctuation character escaped, so Markdown shows it as written.
 pub fn escape_markdown(text: &str) -> String {
     let mut escaped = String::with_capacity(text.len());
     for c in text.chars() {

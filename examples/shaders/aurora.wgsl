@@ -52,7 +52,6 @@ fn fbm(p: vec2f) -> f32 {
     return v;
 }
 
-// Additive light over the glass: premultiplied, the color is `c` itself.
 fn glow(c: vec3f) -> vec4f {
     let a = clamp(max(max(c.r, c.g), c.b), 0.0, 1.0);
     return vec4f(c / max(a, 1e-4), a);

@@ -33,7 +33,6 @@ pub(super) fn action_header(s: &Ui, t: &ResolvedTheme, accent: Color) -> El {
         .child(back_label(back, t))
 }
 
-/// A confirmation takes nothing typed, so its header names the row in the field's place.
 fn confirmation_header(s: &Ui, t: &ResolvedTheme) -> El {
     let screen = s.action_screen.as_ref().unwrap();
     let icon = item_icon(s, screen.item.icon.as_ref(), false, t.text);

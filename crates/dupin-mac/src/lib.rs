@@ -1,6 +1,3 @@
-//! The macOS side of Dupin: the providers that need the system (installed apps, Spotlight)
-//! and the actions that hand results to it (NSWorkspace).
-
 pub mod accessibility;
 mod accessibility_window;
 pub mod apps;

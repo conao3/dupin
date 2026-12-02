@@ -1,13 +1,3 @@
-//! What Settings saves over a read-only config.toml, such as one Nix manages: encrypted storage,
-//! one record per top-level key, in `settings` for the keys every Mac shares and `settings-local`
-//! for the rest, as the [sync design](../../../../docs/design/sync.md#settings) assigns them.
-//! While sync is on, `settings` is sealed under the vault key and syncs; `settings-local` never
-//! leaves the Mac.
-//!
-//! One `Overlay` per process owns both namespaces once it opens them. In the launcher that is the
-//! one [`shared`] returns; another process, such as `dupin ext install`, then finds them
-//! [`Error::Busy`] and asks the launcher for its configuration instead.
-
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
@@ -39,22 +29,17 @@ pub struct Overlay {
 struct Open {
     shared: Arc<Store>,
     local: Arc<Store>,
-    /// Every stored key, with whether it sits in `settings`, as this process last read or wrote it.
     stored: BTreeMap<String, (bool, toml::Value)>,
 }
 
 type Listener = Box<dyn Fn() + Send + Sync>;
 
-/// Told when sync brought another Mac's shared settings, so the configuration is read again.
 static LISTENER: OnceLock<Listener> = OnceLock::new();
 
-/// Calls `listener` whenever sync changed the stored shared settings.
 pub fn on_synced(listener: impl Fn() + Send + Sync + 'static) {
     let _ = LISTENER.set(Box::new(listener));
 }
 
-/// The launcher's overlay over the data directory's storage; none in a headless run or a test,
-/// which never read the user's Keychain.
 pub fn shared() -> Option<Arc<Overlay>> {
     static OVERLAY: OnceLock<Option<Arc<Overlay>>> = OnceLock::new();
     OVERLAY
@@ -75,8 +60,6 @@ impl Overlay {
         }
     }
 
-    /// The stored keys as TOML, or `None` while there are none. With nothing ever stored it opens
-    /// nothing, so the key is first read when Settings saves over a read-only config.toml.
     pub fn read(&self) -> Result<Option<String>, Error> {
         let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
         if open.is_none() && !self.storage.exists(SHARED) && !self.storage.exists(LOCAL) {
@@ -96,8 +79,6 @@ impl Overlay {
             .map_err(|error| Error::Corrupt(format!("the stored settings ({error})")))
     }
 
-    /// Stores `overlay` in place of what is stored, writing only the keys that changed and
-    /// moving a key to the namespace its classification names.
     pub fn write(&self, overlay: &toml::Table) -> Result<(), Error> {
         let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
         let open = self.opened(&mut open)?;
@@ -143,7 +124,6 @@ impl Overlay {
         Ok(())
     }
 
-    /// Closes both namespaces and opens them again, under the key sync now calls for.
     fn reopen(&self) {
         let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
         if open.take().is_some()
@@ -153,7 +133,6 @@ impl Overlay {
         }
     }
 
-    /// Reads both namespaces again after sync changed the shared one, then says so.
     fn resynced(&self) {
         {
             let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
@@ -173,8 +152,6 @@ impl Overlay {
         }
     }
 
-    /// Both namespaces, opened and read on first use, and again after a failure, as a Keychain
-    /// that was locked may have been unlocked since.
     fn opened<'a>(&self, open: &'a mut Option<Open>) -> Result<&'a mut Open, Error> {
         if open.is_none() {
             let shared = crate::synced::open(&self.storage, SHARED, LIMITS)?;
@@ -210,7 +187,6 @@ fn shared_overlay() -> Option<Arc<Overlay>> {
     shared()
 }
 
-/// Every stored key, with whether it sits in `settings`.
 fn read_both(shared: &Store, local: &Store) -> Result<BTreeMap<String, (bool, toml::Value)>, Error> {
     let mut stored = BTreeMap::new();
     for (namespace, in_shared) in [(shared, true), (local, false)] {
@@ -228,8 +204,6 @@ fn entries(namespace: &Store) -> Result<Vec<(String, toml::Value)>, Error> {
         let page = namespace.list(before.as_ref(), 200)?;
         for record in page.records {
             match serde_json::from_value::<Entry>(record.data) {
-                // A record is stored under its key, so a body naming another key was moved or
-                // forged and is left out.
                 Ok(entry) if namespace.key_id(&entry.key) == record.id => {
                     entries.push((entry.key, entry.value))
                 }

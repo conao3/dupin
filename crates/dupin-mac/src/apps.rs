@@ -1,6 +1,3 @@
-//! Installed apps: `.app` bundles in the standard folders, fuzzy-matched by every name the
-//! system knows them by.
-
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -16,11 +13,8 @@ use crate::kinds::Rows;
 
 pub type AppsWatcher = crate::watcher::PathWatcher;
 
-/// How deep to look for bundles below a root: `/Applications/Utilities/X.app` is depth 2.
 const MAX_DEPTH: usize = 2;
 
-/// Apps people launch that macOS keeps outside the app folders. Named one by one: the folders
-/// they are in also hold dozens of agents and helpers that are not for launching.
 const SYSTEM_BUNDLES: &[&str] = &[
     "/System/Library/CoreServices/Finder.app",
     "/System/Library/CoreServices/Applications/Archive Utility.app",
@@ -33,27 +27,17 @@ const SYSTEM_BUNDLES: &[&str] = &[
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct App {
-    /// The name Finder shows: localized, without `.app`.
     name: String,
-    /// Other names that should find the app: the file name when it differs from `name`, and
-    /// Spotlight's alternate names and keywords (ChatGPT.app answers to "Codex", its former
-    /// name; System Settings to "System Preferences").
     aliases: Vec<String>,
     path: PathBuf,
-    /// The bundle behind a symlink (Safari lives in a Cryptex and /Applications links to
-    /// it): Finder draws an alias badge on the link's icon but not on the bundle's.
     icon: PathBuf,
 }
 
 pub struct AppsProvider {
     roots: Vec<PathBuf>,
-    /// Bundles listed alongside the ones in `roots`, when they exist.
     bundles: Vec<PathBuf>,
     index: Mutex<Option<(u64, Vec<App>)>>,
     revision: AtomicU64,
-    /// Each bundle's names, kept while its modification time stays the same: reading them
-    /// from the system costs about half a millisecond a bundle, too much to repeat for every
-    /// app on each rescan.
     names: Mutex<HashMap<PathBuf, (Option<SystemTime>, Names)>>,
     pinned: RwLock<Vec<PathBuf>>,
     rows: Rows,
@@ -62,8 +46,6 @@ pub struct AppsProvider {
 type Names = (String, Vec<String>);
 
 impl AppsProvider {
-    /// `/Applications`, `/System/Applications` and `~/Applications`, with their subfolders
-    /// (`Utilities` among them), and [`SYSTEM_BUNDLES`].
     pub fn standard(rows: Rows) -> Self {
         let mut roots = vec![
             PathBuf::from("/Applications"),
@@ -78,7 +60,6 @@ impl AppsProvider {
         }
     }
 
-    /// The bundles in `roots` and their subfolders only.
     pub fn with_roots(roots: Vec<PathBuf>, rows: Rows) -> Self {
         AppsProvider {
             rows,
@@ -91,12 +72,10 @@ impl AppsProvider {
         }
     }
 
-    /// The bundles pinned to the top of the empty-query list, in the order they were pinned.
     pub fn pinned(&self) -> Vec<PathBuf> {
         self.pinned.read().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
-    /// Replace the pinned bundles, returning whether they changed.
     pub fn set_pinned(&self, pinned: Vec<PathBuf>) -> bool {
         let mut current = self.pinned.write().unwrap_or_else(|e| e.into_inner());
         if *current == pinned {
@@ -106,8 +85,6 @@ impl AppsProvider {
         true
     }
 
-    /// These bundles only, each with the name Finder shows and the names Spotlight adds,
-    /// without scanning or reading the system's: fixture apps in place of the Mac's.
     pub fn fixed(apps: impl IntoIterator<Item = (PathBuf, String, Vec<String>)>, rows: Rows) -> Self {
         let apps = apps
             .into_iter()
@@ -129,8 +106,6 @@ impl AppsProvider {
         provider
     }
 
-    /// Watch the application folders and invalidate the cached list when an app changes.
-    /// Bundle writes are debounced before the cached list is rebuilt.
     pub fn watch(
         self: &Arc<Self>,
         changed: impl Fn() + Send + Sync + 'static,
@@ -149,7 +124,6 @@ impl AppsProvider {
         self.revision.fetch_add(1, Ordering::Release);
     }
 
-    /// Scan before the first search so it doesn't wait for the disk.
     pub fn warm(&self) {
         drop(self.apps());
     }
@@ -211,9 +185,6 @@ impl App {
         }
     }
 
-    /// Take the displayed name and the extra names the system reports, keeping the file name
-    /// as an alias when it differs. Names lose a trailing `.app`, and duplicates (ignoring
-    /// case) and empty names are dropped.
     fn with_names(self, display: &str, extra: Vec<String>) -> App {
         let clean = |n: &str| n.trim().trim_end_matches(".app").trim().to_owned();
         let display = clean(display);
@@ -237,13 +208,8 @@ impl App {
     }
 }
 
-/// A match on an alias ranks below the same match on the displayed name.
 const ALIAS_PENALTY: i32 = 8;
 
-/// Best matches first; equal scores keep the shorter, then alphabetical, name. Sorted by
-/// title or by a package's sorter instead, the rows carry no score, so the usage history keeps
-/// that order. An app matched through an alias shows the alias in its subtitle, since its
-/// title doesn't contain the query. A package's matcher sees every name and alias in one batch.
 fn rank(apps: &[App], query: &str, limit: usize, rows: &Rows) -> Vec<Item> {
     let stages = rows.filters.current();
     let matcher = &*stages.matcher;
@@ -319,14 +285,6 @@ fn rank(apps: &[App], query: &str, limit: usize, rows: &Rows) -> Vec<Item> {
         .collect()
 }
 
-/// Every `.app` under `roots`, then each of `bundles` that exists, one entry per bundle on
-/// disk: paths that resolve to the same bundle count once. Distinct bundles stay apart even
-/// when they share a name or a bundle identifier, since hiding one would leave it unreachable;
-/// the folder in each row's subtitle tells them apart.
-///
-/// Of the paths reaching one bundle, the one in the earliest root is kept (`bundles` come after
-/// every root), and there the bundle itself over a link to it. The kept path is the row's ID,
-/// which the usage history and `app:` aliases (through Launch Services) are keyed by.
 fn scan(roots: &[PathBuf], bundles: &[PathBuf]) -> Vec<App> {
     let mut found = Vec::new();
     for (root_index, root) in roots.iter().enumerate() {
@@ -370,8 +328,6 @@ fn is_bundle(path: &Path) -> bool {
     path.extension().is_some_and(|extension| extension == "app")
 }
 
-/// Each bundle found, with the index of the root it is under and whether its entry is a
-/// symlink.
 fn walk(dir: &Path, depth: usize, root: usize, out: &mut Vec<(usize, bool, App)>) {
     let Ok(entries) = fs::read_dir(dir) else { return };
     let mut entries: Vec<_> = entries.flatten().collect();
@@ -379,7 +335,6 @@ fn walk(dir: &Path, depth: usize, root: usize, out: &mut Vec<(usize, bool, App)>
     for entry in entries {
         let path = entry.path();
         let Ok(kind) = entry.file_type() else { continue };
-        // Bundles are directories; follow symlinks too (Xcode-select style links into /Applications).
         let is_dir = kind.is_dir() || (kind.is_symlink() && path.is_dir());
         if !is_dir {
             continue;
@@ -478,7 +433,6 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
-    /// A bundle at `root/path` with `bundle_id` in its `Info.plist`.
     fn bundle(root: &Path, path: &str, bundle_id: &str) -> PathBuf {
         let bundle = root.join(path);
         fs::create_dir_all(bundle.join("Contents")).unwrap();
@@ -706,8 +660,6 @@ mod tests {
     fn a_batch_stage_matches_names_and_aliases_and_the_native_one_stands_in_when_it_cannot() {
         use dupin_core::filter::{BatchStage, Hit, Stages};
 
-        /// Finds names ending in the query, and orders by length, longest first; `None` when
-        /// told to fail.
         struct Suffix(bool);
         impl BatchStage for Suffix {
             fn name(&self) -> &str {

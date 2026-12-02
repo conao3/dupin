@@ -1,6 +1,3 @@
-//! The sealing the folder's own files use: the vault header's wrapped key and check, and the
-//! device descriptors. Records and blobs are sealed by `dupin-storage`.
-
 use chacha20poly1305::aead::{AeadInOut, KeyInit};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 use hkdf::Hkdf;
@@ -22,7 +19,6 @@ pub fn length_prefixed(parts: &[&[u8]]) -> Vec<u8> {
     out
 }
 
-/// A key for one purpose of one vault epoch.
 pub fn derive(vault: &VaultKey, purpose: &str) -> Zeroizing<[u8; 32]> {
     let hkdf = Hkdf::<Sha256>::new(Some(SALT), vault.key().as_bytes());
     let id = vault.id();
@@ -44,7 +40,6 @@ pub fn random<const N: usize>() -> [u8; N] {
     bytes
 }
 
-/// Seals under a fresh random nonce; the ciphertext has its tag appended.
 pub fn seal(key: &[u8; 32], aad: &[u8], plaintext: &[u8]) -> ([u8; NONCE_LEN], Vec<u8>) {
     let nonce = random::<NONCE_LEN>();
     let mut buffer = Zeroizing::new(Vec::with_capacity(plaintext.len() + TAG_LEN));
@@ -55,7 +50,6 @@ pub fn seal(key: &[u8; 32], aad: &[u8], plaintext: &[u8]) -> ([u8; NONCE_LEN], V
     (nonce, std::mem::take(&mut *buffer))
 }
 
-/// Opens with the AEAD's constant-time tag check; `None` when anything was altered.
 pub fn open(
     key: &[u8; 32],
     nonce: &[u8; NONCE_LEN],

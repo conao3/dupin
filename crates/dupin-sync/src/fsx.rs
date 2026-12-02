@@ -1,7 +1,3 @@
-//! File operations inside the sync folder that never follow a symbolic link. Anyone with write
-//! access to the folder can plant one, so every path is resolved one component at a time from
-//! an open directory with `O_NOFOLLOW`, and a link is treated as a file that isn't there.
-
 use std::ffi::{CStr, CString};
 use std::io::{self, Read, Write};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
@@ -9,8 +5,6 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-/// `SF_DATALESS`: an iCloud Drive file whose contents are not on this Mac yet. Reading it would
-/// block on a download.
 #[cfg(target_os = "macos")]
 const SF_DATALESS: u32 = 0x4000_0000;
 
@@ -18,7 +12,6 @@ const SF_DATALESS: u32 = 0x4000_0000;
 pub enum Kind {
     File,
     Dir,
-    /// A link, device, socket or anything else Dupin never reads through.
     Other,
 }
 
@@ -28,20 +21,16 @@ pub struct Entry {
     pub kind: Kind,
     pub len: u64,
     pub modified: SystemTime,
-    /// The contents have not been downloaded.
     pub dataless: bool,
 }
 
-/// What reading a file found.
 #[derive(Debug)]
 pub enum Contents {
     Bytes(Vec<u8>),
     Missing,
-    /// Not downloaded yet, or larger than the caller accepts.
     Unavailable,
 }
 
-/// An open directory inside the folder.
 #[derive(Debug)]
 pub struct Dir {
     fd: OwnedFd,
@@ -70,8 +59,6 @@ fn is_link_or_not_dir(error: &io::Error) -> bool {
 }
 
 impl Dir {
-    /// Opens the folder itself. Its own path may pass through links the user chose; the folder
-    /// must be a directory, not a link to one.
     pub fn open_root(path: &Path) -> io::Result<Self> {
         let path = CString::new(path.as_os_str().as_bytes())
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "a NUL in the path"))?;
@@ -92,7 +79,6 @@ impl Dir {
         self.fd.as_raw_fd()
     }
 
-    /// A subdirectory, or `None` when it is missing, a link or not a directory.
     pub fn open_dir(&self, name: &str) -> io::Result<Option<Dir>> {
         let name = cstr(name)?;
         // SAFETY: A valid directory descriptor and NUL-terminated name.
@@ -116,8 +102,6 @@ impl Dir {
         }))
     }
 
-    /// A subdirectory, created `0700` if missing. A link or a file in its place is an error,
-    /// never followed or replaced.
     pub fn create_dir(&self, name: &str) -> io::Result<Dir> {
         let c_name = cstr(name)?;
         // SAFETY: A valid directory descriptor and NUL-terminated name.
@@ -138,10 +122,7 @@ impl Dir {
         })
     }
 
-    /// Every entry, without following links: a link is listed as [`Kind::Other`].
     pub fn entries(&self) -> io::Result<Vec<Entry>> {
-        // A plain `dup` would clear close-on-exec, and a program another thread spawned while the
-        // listing ran would keep the folder open after Dupin let it go.
         // SAFETY: duplicating a valid descriptor; `fdopendir` takes ownership of the duplicate.
         let dup = check(unsafe { libc::fcntl(self.raw(), libc::F_DUPFD_CLOEXEC, 0) })?;
         // SAFETY: As above.
@@ -199,8 +180,6 @@ impl Dir {
         Ok(Some(entry_from(name.to_owned(), &stat)))
     }
 
-    /// Reads a regular file of at most `max` bytes. A link, a file still being downloaded or
-    /// one larger than `max` is not read.
     pub fn read(&self, name: &str, max: u64) -> io::Result<Contents> {
         let c_name = cstr(name)?;
         // SAFETY: A valid directory descriptor and name.
@@ -239,8 +218,6 @@ impl Dir {
         Ok(Contents::Bytes(bytes))
     }
 
-    /// Writes `bytes` to `name` in one step: staged in `staging`, which must be on the same
-    /// volume, flushed, then renamed over `name`. A link at `name` is replaced, never followed.
     pub fn write_atomic(&self, name: &str, bytes: &[u8], staging: &Dir) -> io::Result<()> {
         let target = cstr(name)?;
         let mut random = [0u8; 16];
@@ -272,8 +249,6 @@ impl Dir {
         self.sync()
     }
 
-    /// Creates `name` with `bytes` only if nothing is there: staged, then linked into place,
-    /// which fails if the name exists.
     pub fn create_new(&self, name: &str, bytes: &[u8], staging: &Dir) -> io::Result<()> {
         let target = cstr(name)?;
         let mut random = [0u8; 16];
@@ -303,7 +278,6 @@ impl Dir {
         self.sync()
     }
 
-    /// Removes a file or a link (never what it points to). A missing name is not an error.
     pub fn remove(&self, name: &str) -> io::Result<()> {
         let c_name = cstr(name)?;
         // SAFETY: A valid directory descriptor and name.
@@ -317,7 +291,6 @@ impl Dir {
         Ok(())
     }
 
-    /// Removes a directory and everything in it, never following a link out of it.
     pub fn remove_tree(&self, name: &str) -> io::Result<()> {
         if let Some(dir) = self.open_dir(name)? {
             for entry in dir.entries()? {
@@ -346,7 +319,6 @@ impl Dir {
         check(unsafe { libc::fsync(self.raw()) }).map(drop)
     }
 
-    /// The file system's type name, such as `apfs`, `smbfs` or `nfs`.
     #[cfg(target_os = "macos")]
     pub fn fs_type(&self) -> io::Result<String> {
         // SAFETY: A zeroed `statfs` is a valid out value.
@@ -414,7 +386,6 @@ pub fn unhex<const N: usize>(text: &str) -> Option<[u8; N]> {
     Some(out)
 }
 
-/// Whether `name` is exactly `<2N lowercase hex digits><suffix>`: the folder's name grammar.
 pub fn id_name<const N: usize>(name: &str, suffix: &str) -> Option<[u8; N]> {
     unhex::<N>(name.strip_suffix(suffix)?)
 }

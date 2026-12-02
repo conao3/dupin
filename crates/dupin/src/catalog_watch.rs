@@ -18,14 +18,11 @@ enum Event {
     Stop,
 }
 
-/// Runs scans and delivers updates on a worker. Dropping the watch lets an in-progress scan finish.
 pub(crate) struct Watch {
     events: mpsc::Sender<Event>,
 }
 
 impl Watch {
-    /// `scan` adds to its last argument the files within the trees its result was read from,
-    /// so an in-place write to one is seen even if FSEvents never reports it.
     pub(crate) fn start<T>(
         directory: PathBuf,
         depth: Depth,
@@ -62,7 +59,6 @@ impl Watch {
                         ) {
                             Ok(next) => {
                                 watcher.replace(next);
-                                // A link may have moved between discovery and stream startup.
                                 if discover(&directory, depth) != requested {
                                     let _ = worker_events.send(Event::Changed { root_moved: false });
                                 }

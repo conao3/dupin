@@ -1,18 +1,11 @@
 use serde::{Deserialize, Serialize};
 
-/// The keyboard input source the panel switches to when it shows, and switches back from when
-/// it hides, as Alfred's "Force Keyboard" does. In config.toml: `"ascii"`, `"keep"`, or an
-/// input source identifier such as `"com.apple.keylayout.ABC"`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(from = "String", into = "String")]
 pub enum InputSource {
-    /// The most recently used source that types ASCII, so a Japanese input method doesn't hold
-    /// the query in composition.
     #[default]
     Ascii,
-    /// Leave the input source alone.
     Keep,
-    /// A specific source.
     Id(String),
 }
 
@@ -36,47 +29,31 @@ impl From<InputSource> for String {
     }
 }
 
-/// Where the panel opens. Results grow away from the field: downwards from it, or upwards at
-/// the bottom.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Position {
-    /// The field at the display's vertical center.
     #[default]
     Center,
-    /// The field near the top, about where Spotlight puts it.
     Top,
-    /// The field near the bottom, as far from it as `Top` is from the top, with the results
-    /// above it and the best match next to it, as fzf and Telescope lay out.
     Bottom,
 }
 
 impl Position {
-    /// Whether the panel's lists run upwards from the field.
     pub fn grows_up(self) -> bool {
         self == Position::Bottom
     }
 }
 
-/// How many result rows the panel shows before its list scrolls. In config.toml: `"auto"` or a
-/// count from [`Rows::MIN`] to [`Rows::MAX`]. A count never takes the list past the display's
-/// edge: on a display without room for it, the panel shows as many rows as fit.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(try_from = "RowsValue", into = "RowsValue")]
 pub enum Rows {
-    /// As many as the room on the list's side of the field holds, from 416 to 832 points.
     #[default]
     Auto,
-    /// This many rows, from [`Rows::MIN`] to [`Rows::MAX`].
     Count(u8),
 }
 
 impl Rows {
-    /// The fewest rows a count asks for, and the fewest a display ever leaves it: fewer leave
-    /// a form or a script's output too little room.
     pub const MIN: u8 = 3;
-    /// The most rows a count asks for: as many as the tallest automatic list holds at the
-    /// default row height.
     pub const MAX: u8 = 16;
 }
 

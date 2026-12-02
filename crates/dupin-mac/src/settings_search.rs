@@ -89,7 +89,6 @@ fn valid_identifier(id: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_'))
 }
 
-/// What Snapshots' rows show, here and in its own keyword's list.
 pub const SNAPSHOTS_SYMBOL: &str = "camera.viewfinder";
 
 fn rank(panes: &[Pane], query: &str, limit: usize) -> Vec<Item> {

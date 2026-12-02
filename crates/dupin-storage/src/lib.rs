@@ -1,10 +1,3 @@
-//! Host-owned encrypted storage: each owner (a native feature now, an extension package
-//! later) gets a namespace of JSON records and content-addressed blobs, sealed at rest with
-//! XChaCha20-Poly1305 under a key from a [`KeyProvider`], and pruned to its [`Limits`].
-//!
-//! Every call blocks on file IO, so call it from a worker thread, never the UI thread. See
-//! `docs/features/storage.md` for the on-disk format and the threat model.
-
 mod crypto;
 mod device;
 mod error;
@@ -24,9 +17,7 @@ pub use store::{
 };
 pub use sweeper::Sweeper;
 
-/// The largest page [`Store::list`] returns.
 pub(crate) const MAX_PAGE: usize = 200;
-/// The most blobs one record may reference.
 pub const MAX_BLOBS_PER_RECORD: usize = 64;
 
 fn hex(bytes: &[u8]) -> String {
@@ -56,8 +47,6 @@ fn unhex<const N: usize>(text: &str) -> Option<[u8; N]> {
     Some(out)
 }
 
-/// A namespace names one directory, so it is kept to a safe, portable file name. The broker
-/// maps an extension's package ID onto one.
 pub(crate) fn validate_namespace(namespace: &str) -> Result<(), Error> {
     let bytes = namespace.as_bytes();
     let valid = (1..=64).contains(&bytes.len())

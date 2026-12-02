@@ -11,15 +11,12 @@
 	let active = $state(-1);
 	let input = $state<HTMLInputElement>();
 	let latest = 0;
-	// Decided on mount, as the server cannot know the visitor's platform.
 	let hint = $state('');
 
 	onMount(() => {
 		hint = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
 	});
 
-	// ox-content indexes every page in docs/ at its path without `.md`; only the published ones,
-	// which `pages` maps to their routes, are shown.
 	async function find(value: string) {
 		const asked = ++latest;
 		const results = value.trim() ? await search(value, { limit: 40 }) : [];
@@ -38,7 +35,6 @@
 	function onWindowKeydown(event: KeyboardEvent) {
 		if (event.key.toLowerCase() !== 'k' || event.altKey || event.shiftKey) return;
 		if (!(event.metaKey || event.ctrlKey)) return;
-		// Leave the shortcut alone in any other text field, where it may mean something else.
 		const target = event.target;
 		const elsewhere =
 			target instanceof HTMLElement &&

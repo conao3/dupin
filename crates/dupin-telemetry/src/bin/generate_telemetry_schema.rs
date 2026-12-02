@@ -1,5 +1,3 @@
-//! Writes the collector's ping schema module to each path given.
-
 use std::{env, fs, io};
 
 fn main() -> io::Result<()> {

@@ -115,8 +115,6 @@ fn a_view_that_never_returns_ends_by_its_deadline_and_the_next_one_answers() {
 
 const FORGING_ENV: &str = "DUPIN_EXTENSION_HOST_FORGING";
 
-/// Not a test: a subverted helper that answers each view with a page Dupin may not show and
-/// each action with an effect Dupin may not carry out.
 #[test]
 fn forging_helper_entry() {
     use std::os::fd::FromRawFd;

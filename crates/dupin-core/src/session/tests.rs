@@ -1170,10 +1170,8 @@ fn backspace_on_an_empty_query_leaves_file_mode() {
     let mut s = session();
     s.intent(Intent::Space);
     s.set_query("a");
-    // Deleting the last character is the field's job...
     assert_eq!(s.intent(Intent::Backspace), None);
     s.set_query("");
-    // ...and the next Backspace, on an empty query, leaves the mode.
     assert_eq!(s.intent(Intent::Backspace), Some(vec![]));
     assert_eq!(s.command_id(), &app_command());
 }
@@ -1194,7 +1192,6 @@ fn results_replace_on_first_batch_and_append_after() {
     }));
     assert!(s.deliver(Delivery::Done { generation: g1 }));
     let g2 = searched(&s.set_query("sa")).1;
-    // The old rows stay until the new search answers.
     assert_eq!(s.items().len(), 1);
     assert_eq!(s.results(), Results::Searching { replaced: false });
     s.deliver(Delivery::Batch {
@@ -1374,7 +1371,6 @@ fn in_is_only_a_keyword_on_its_own_in_the_apps_search() {
     s.set_query("");
     s.intent(Intent::Space);
     s.set_query("in");
-    // In file search, "in " is an ordinary query.
     assert_eq!(s.intent(Intent::Space), None);
     assert_eq!(s.command_id(), &files_command());
 }
@@ -1431,7 +1427,6 @@ fn opening_a_result_teaches_the_history_and_asks_to_save_it() {
             Effect::SaveHistory
         ]
     );
-    // The next time "s" is typed, the item picked for it comes first.
     let g = searched(&s.set_query("s")).1;
     s.deliver(Delivery::Batch {
         generation: g,
@@ -2108,7 +2103,6 @@ fn view_search(effects: &[Effect]) -> (CommandId, u64, String, Option<Page>) {
         .unwrap_or_else(|| panic!("expected a search, got {effects:?}"))
 }
 
-/// A dictionary search showing two rows, the second of which pushes `view`, selected.
 fn pushable_session(view: &str) -> (Session, u64) {
     let mut s = session();
     let generation = searched(&s.set_query("define word")[1..]).1;
@@ -2660,7 +2654,6 @@ fn listed(effects: &[Effect]) -> (u64, String, Option<PathBuf>) {
     }
 }
 
-/// File search for "doc", with the folder `/x/docs` selected below a file.
 fn searching_docs() -> Session {
     let mut s = session();
     s.intent(Intent::Space);

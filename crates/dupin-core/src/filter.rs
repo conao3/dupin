@@ -1,27 +1,17 @@
-//! Filters: the stages a source's candidates pass through before they show. A matcher picks
-//! the candidates a query finds and where it found them, and a sorter orders the matches
-//! before the source builds their rows. A source that matches through an index of its own,
-//! such as Spotlight, takes neither.
-
 use std::collections::BTreeMap;
 use std::sync::{Arc, PoisonError, RwLock};
 
 use crate::fuzzy::{self, Match};
 
-/// The matcher every native source that takes one starts with.
 pub const FUZZY: &str = "builtin.fuzzy";
-/// Matches a text, or a word in it, that starts with the query.
 const PREFIX: &str = "builtin.prefix";
 
-/// Decides whether a query finds a text, how well, and which characters it matched.
 pub trait Matcher: Send + Sync + 'static {
-    /// The name configuration addresses it by.
     fn name(&self) -> &'static str;
 
     fn score(&self, query: &str, text: &str) -> Option<Match>;
 }
 
-/// Dupin's fuzzy matcher, which ranks prefixes, word starts and runs above scattered letters.
 struct Fuzzy;
 
 impl Matcher for Fuzzy {
@@ -34,8 +24,6 @@ impl Matcher for Fuzzy {
     }
 }
 
-/// Case-insensitive prefixes of the text or of one of its words. A prefix of the whole text
-/// ranks above a word's, and a shorter text above a longer one.
 struct Prefix;
 
 const WHOLE_PREFIX: i32 = 64;
@@ -51,8 +39,6 @@ impl Matcher for Prefix {
             return None;
         }
         let text: Vec<char> = text.chars().collect();
-        // Lowercased as the query is, each lowered character remembering the one it came from,
-        // since lowering can turn one character into two.
         let (lower, from): (Vec<char>, Vec<usize>) = text
             .iter()
             .enumerate()
@@ -77,20 +63,16 @@ impl Matcher for Prefix {
     }
 }
 
-/// How a source orders its matches.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Sorter {
-    /// Best matches first, and the usage history moves what was picked up.
     #[default]
     Relevance,
-    /// By title, ignoring case; the usage history leaves the order alone.
     Title,
 }
 
 impl Sorter {
     pub const ALL: [Self; 2] = [Self::Relevance, Self::Title];
 
-    /// The name configuration addresses it by.
     pub fn name(self) -> &'static str {
         match self {
             Self::Relevance => "builtin.relevance",
@@ -103,34 +85,24 @@ impl Sorter {
     }
 }
 
-/// A candidate a batch stage kept, by its index in the batch.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Hit {
     pub index: usize,
     pub score: Option<i32>,
-    /// Character indices in the candidate that matched.
     pub positions: Vec<usize>,
 }
 
-/// A matcher or sorter that takes a whole batch of a source's candidates in one call, as a
-/// package's does.
 pub trait BatchStage: Send + Sync + 'static {
-    /// The name configuration addresses it by.
     fn name(&self) -> &str;
 
-    /// For a matcher, the hits `query` finds among `titles`; for a sorter, every one of them
-    /// in its order. None when it can't run now, so the source runs its own stage instead.
     fn run(&self, query: &str, titles: &[&str]) -> Option<Vec<Hit>>;
 }
 
-/// A source's filter stages.
 #[derive(Clone)]
 pub struct Stages {
     pub matcher: Arc<dyn Matcher>,
     pub sorter: Sorter,
-    /// A package's matcher composed over `matcher`, which still runs whenever it can't.
     pub batch_matcher: Option<Arc<dyn BatchStage>>,
-    /// A package's sorter composed over `sorter`, which still runs whenever it can't.
     pub batch_sorter: Option<Arc<dyn BatchStage>>,
 }
 
@@ -152,8 +124,6 @@ impl Stages {
             && name(&self.batch_sorter) == name(&other.batch_sorter)
     }
 
-    /// Each of `texts`' match for `query` by the package's matcher, or None without one or when
-    /// it can't run now.
     pub fn batch_matches(&self, query: &str, texts: &[&str]) -> Option<Vec<Option<Match>>> {
         let hits = self.batch_matcher.as_ref()?.run(query, texts)?;
         let mut matches = vec![None; texts.len()];
@@ -167,8 +137,6 @@ impl Stages {
         Some(matches)
     }
 
-    /// The order the package's sorter puts `titles` in, as indices into them, or None without
-    /// one or when it can't run now.
     pub fn batch_order(&self, titles: &[&str]) -> Option<Vec<usize>> {
         let hits = self.batch_sorter.as_ref()?.run("", titles)?;
         let mut seen = vec![false; titles.len()];
@@ -181,15 +149,11 @@ impl Stages {
         complete.then_some(order)
     }
 
-    /// Whether the source's rows keep the order the stages gave them, which usage history then
-    /// leaves alone.
     pub fn ordered(&self) -> bool {
         self.sorter == Sorter::Title || self.batch_sorter.is_some()
     }
 }
 
-/// The stages one source runs, which a configuration reload replaces for every search after
-/// it. A search reads them once, not per candidate.
 #[derive(Clone)]
 pub struct SourceFilters(Arc<RwLock<Stages>>);
 
@@ -202,7 +166,6 @@ impl SourceFilters {
         self.0.read().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
-    /// Whether `stages` differ from the ones the source ran.
     pub fn set(&self, stages: Stages) -> bool {
         let mut current = self.0.write().unwrap_or_else(PoisonError::into_inner);
         let changed = !current.same(&stages);
@@ -211,7 +174,6 @@ impl SourceFilters {
     }
 }
 
-/// The matchers a source may be composed with, by name.
 #[derive(Clone)]
 pub struct Filters {
     matchers: BTreeMap<&'static str, Arc<dyn Matcher>>,
@@ -235,13 +197,11 @@ impl Filters {
         self.matchers.get(name).cloned()
     }
 
-    /// The registered matchers' names, in order.
     pub fn matcher_names(&self) -> impl Iterator<Item = &'static str> + '_ {
         self.matchers.keys().copied()
     }
 }
 
-/// The fuzzy matcher, for a source built outside a registration.
 pub fn fuzzy() -> Arc<dyn Matcher> {
     Arc::new(Fuzzy)
 }

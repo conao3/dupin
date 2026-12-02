@@ -1,6 +1,3 @@
-//! Run a provider from the command line, through a `Searcher` as the app does:
-//! `cargo run -p dupin-mac --example search -- apps saf`, `-- files invoice` or `-- in invoice`.
-
 use std::sync::Arc;
 use std::sync::mpsc;
 use std::time::Instant;

@@ -1,6 +1,5 @@
 name: PR title
 
-# The title becomes the squash commit on main, so it is checked again whenever it is edited.
 on:
   pull_request:
     types: [opened, edited, reopened, synchronize]
@@ -11,7 +10,6 @@ concurrency:
 
 permissions:
   contents: read
-  # setup-nix's Hestia cache checks for evicted packs up front.
   actions: read
 
 jobs:

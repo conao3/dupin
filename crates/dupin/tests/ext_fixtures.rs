@@ -1,5 +1,3 @@
-//! `dupin ext test` and `dupin ext render` as an author runs them: the built executable, which
-//! starts itself as the extension host and, for `render`, as a headless launcher.
 #![cfg(target_os = "macos")]
 
 use dupin_spawn::Command;
@@ -21,7 +19,6 @@ fn json(output: &Output) -> Value {
         .unwrap_or_else(|_| panic!("not JSON: {}", String::from_utf8_lossy(&output.stdout)))
 }
 
-/// The PNG's width and height in pixels, from its header.
 fn dimensions(png: &[u8]) -> (u32, u32) {
     assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
     assert_eq!(&png[12..16], b"IHDR");
@@ -114,10 +111,6 @@ fn test_replays_fixtures_and_render_draws_the_same_bytes_every_time() {
     assert_eq!(json(&missing)["diagnostic"]["code"], "invalid-step");
 }
 
-/// Each bundled package renders from its fixtures what `dupin ext test` replays: after a
-/// fixture's last step the panel shows the first row the fixture expects there, as the built-in
-/// the package ships as shows it, and never the row Dupin shows while that package isn't
-/// available.
 #[test]
 fn render_draws_every_bundled_fixture_as_test_replays_it() {
     dupin_extension_host::skip_inside_a_sandbox!();
@@ -135,9 +128,6 @@ fn render_draws_every_bundled_fixture_as_test_replays_it() {
         .filter(|path| path.extension().is_some_and(|extension| extension == "json"))
         .collect();
     assert!(fixtures.len() > 9, "every bundled package has fixtures");
-    // A render spends most of its time in headless launchers pacing keys to the wall clock, so
-    // the renders run side by side, as many at once as there are cores, the most steps first so
-    // the longest doesn't start last.
     let steps = |fixture: &Path| {
         let stated: Value = serde_json::from_slice(&std::fs::read(fixture).unwrap()).unwrap();
         stated["steps"].as_array().map_or(0, Vec::len)
@@ -168,8 +158,6 @@ fn render_draws_every_bundled_fixture_as_test_replays_it() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
-/// What is wrong with the panel `fixture` renders to `png`, if anything: a failed render, the row
-/// Dupin shows while the package isn't available, or no first row the fixture expects there.
 fn rendered_wrong(bundled: &Path, fixture: &Path, png: &Path) -> Option<String> {
     let package = fixture.parent().unwrap().parent().unwrap();
     let output = dupin(&[
@@ -186,8 +174,6 @@ fn rendered_wrong(bundled: &Path, fixture: &Path, png: &Path) -> Option<String> 
     }
     let shown: Vec<String> = serde_json::from_value(json(&output)["shown"].clone()).unwrap();
     let stated: Value = serde_json::from_slice(&std::fs::read(fixture).unwrap()).unwrap();
-    // What the last step that lists rows expects, unless the last step's action closed the
-    // panel, which leaves it on the main search.
     let steps = stated["steps"].as_array().unwrap();
     let closes_panel = steps
         .last()
@@ -243,9 +229,6 @@ fn render_opens_views_and_fills_forms_as_the_fixture_does() {
     assert!(render("4", 1).1 == form_png, "two renders of one form differ");
 }
 
-/// A row's freshness is written by the fixture's clock and its state as a label, both by the
-/// production panel, and an action that enters a command says so to `test`, which refuses one
-/// that would hand another package its text.
 #[test]
 fn render_writes_freshness_and_state_and_test_records_an_entered_command() {
     dupin_extension_host::skip_inside_a_sandbox!();

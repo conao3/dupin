@@ -1,10 +1,3 @@
-//! The `context` capability: what Dupin noted, as the panel opened, about where the user was:
-//! the app in front, and the file its focused window shows.
-//!
-//! Both are read once per opening, never while the user types. The document comes from the
-//! Accessibility API, and only while macOS already trusts Dupin with it: the service asks
-//! nothing of macOS, and without that trust, or for an app that names no file, there is none.
-
 use serde::{Deserialize, Serialize};
 
 use crate::service::bounded;
@@ -24,16 +17,11 @@ pub struct App {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Document {
-    /// An absolute path.
     pub path: String,
 }
 
-/// Where the context comes from: what `dupin-mac` noted as the panel opened, [`Fixture`] in
-/// tests.
 pub trait Context: Send + Sync {
-    /// The app in front when the panel opened, or none while Dupin itself was.
     fn frontmost(&self) -> Option<App>;
-    /// The file the front app's focused window showed then, if Dupin could tell.
     fn document(&self) -> Option<Document>;
 }
 
@@ -54,8 +42,6 @@ impl<C: Context> Service<C> {
         })
     }
 
-    /// The document, when its path is absolute, within the size limit and free of control
-    /// characters, so a guest never receives a path it would have to second-guess.
     pub fn document(&self) -> Option<Document> {
         self.backend.document().filter(|document| {
             document.path.starts_with('/')
@@ -65,7 +51,6 @@ impl<C: Context> Service<C> {
     }
 }
 
-/// A fixed app and document.
 #[derive(Clone, Debug, Default)]
 pub struct Fixture {
     pub frontmost: Option<App>,

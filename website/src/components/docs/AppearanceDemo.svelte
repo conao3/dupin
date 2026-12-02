@@ -1,6 +1,3 @@
-<!-- Settings → Appearance, drawn by crates/dupin-web-appearance on the canvas;
-     src/client/appearance-demo.ts starts it. The screenshot shows until the page's first frame
-     does, and stays where there is no JavaScript or no GPU. -->
 <figure class="doc-appearance" data-appearance-demo>
 	<div class="stage">
 		<div class="frame">

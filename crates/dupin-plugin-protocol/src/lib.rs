@@ -1,4 +1,3 @@
-//! Experimental runtime-independent wire boundary, not a stable external SDK.
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{collections::HashSet, fmt, io};
 
@@ -11,9 +10,7 @@ pub const MAX_RESPONSE_BYTES: usize = 256 * 1024;
 pub const MAX_RESULTS: u32 = 500;
 pub const MAX_QUERY_BYTES: usize = 4096;
 pub const MAX_STATE_BYTES: usize = 8192;
-/// Encoded bytes of the context a `push` effect hands to the view it opens.
 pub const MAX_CONTEXT_BYTES: usize = 4096;
-/// Nested arrays and objects allowed on one path inside a view context.
 pub const MAX_CONTEXT_DEPTH: usize = 16;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -26,11 +23,8 @@ pub struct Request {
     pub query: String,
     pub limit: u32,
     pub state: Option<State>,
-    /// The view a `push` effect opened, or none for the command's own results. Absent on the
-    /// wire when none, so a request outside a view is exactly a version 1 request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<String>,
-    /// The context the `push` effect carried, given back unchanged with every query of its view.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context: Option<serde_json::Value>,
 }
@@ -58,8 +52,6 @@ pub enum Outcome {
         items: Vec<PluginItem>,
         state: Option<State>,
     },
-    /// One long text with its own actions, as the whole of a pushed view. Only a request for a
-    /// view may be answered this way.
     Detail {
         title: String,
         body: String,
@@ -104,7 +96,6 @@ pub struct PluginAction {
     pub effect: Effect,
 }
 
-/// What an action does when chosen. The host carries it out; there is no other operation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Effect {
@@ -114,16 +105,12 @@ pub enum Effect {
     OpenUrl {
         url: String,
     },
-    /// Open the guest's view `view` in the panel, titled `title`. The host queries the same
-    /// guest again with the view and `context`.
     Push {
         view: String,
         title: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         context: Option<serde_json::Value>,
     },
-    /// Run the JavaScript guest's `actions[action]` with `data`, because the user chose it.
-    /// Only the extension that offered it runs it.
     Run {
         action: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -317,8 +304,6 @@ fn web_url(url: &str) -> Result<(), ProtocolError> {
         Err(ProtocolError::InvalidField("effect.url"))
     }
 }
-/// Whether an `open_url` effect may carry `url`: an `http` or `https` URL with a host, at most
-/// [`MAX_URL_BYTES`] long, without whitespace or control characters.
 pub fn is_web_url(url: &str) -> bool {
     if url.is_empty() || url.len() > MAX_URL_BYTES {
         return false;

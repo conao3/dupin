@@ -1,6 +1,3 @@
-//! Keywords: every command and the keywords and aliases that reach it, with the aliases and the
-//! per-feature keyword lists editable and what conflicts shown.
-
 use std::collections::BTreeMap;
 
 use dupin_core::config::{Address, AliasTarget, HotkeyTarget, check_alias};
@@ -13,21 +10,15 @@ use super::controls::{DESCRIPTION, ROW_PX, card, note, searchable_setting_with_l
 use super::shortcut::{ShortcutKeycap, ShortcutState};
 use crate::icons;
 
-/// What the page shows and what is being typed on it.
 pub(super) struct Keywords {
-    /// The registry config.toml composes, without extensions.
     entries: Vec<KeywordEntry>,
-    /// Why each alias that reaches nothing was left out, by alias.
     problems: BTreeMap<String, String>,
     alias: TextEdit,
     target: TextEdit,
     dictionary: TextEdit,
     snippets: TextEdit,
-    /// Why the last edit on the page wasn't saved.
     pub(super) problem: Option<String>,
-    /// Each row's shortcut recorder, by the address a binding gives the row.
     pub(super) shortcuts: BTreeMap<String, ShortcutState>,
-    /// Why the chord last recorded for a command was refused, by command.
     pub(super) shortcut_problems: BTreeMap<String, String>,
 }
 
@@ -48,7 +39,6 @@ impl Keywords {
         keywords
     }
 
-    /// The keywords config.toml gives the built-in command `id`.
     pub(super) fn command_keywords(&self, id: &str) -> Vec<String> {
         self.entries
             .iter()
@@ -59,8 +49,6 @@ impl Keywords {
             .collect()
     }
 
-    /// Lists `config`'s keywords again, and puts its keyword lists in their fields where
-    /// they differ from `previous`'s, so a draft survives an unrelated edit.
     pub(super) fn reflect(&mut self, config: &Config, previous: Option<&Config>) {
         if let Ok(configured) = crate::commands::configured(config) {
             self.entries = configured.registry.entries();
@@ -87,8 +75,6 @@ impl Keywords {
     }
 }
 
-/// The shortcut of each row a `target = "dupin"` binding without a query reaches, by the
-/// row's address.
 fn command_shortcuts(config: &Config) -> BTreeMap<String, Shortcut> {
     config
         .bindings
@@ -102,7 +88,6 @@ fn command_shortcuts(config: &Config) -> BTreeMap<String, Shortcut> {
         .collect()
 }
 
-/// The key in `[bindings]` of the shortcut that reaches `address`.
 fn command_binding(config: &Config, address: &Address) -> Option<String> {
     config
         .bindings
@@ -111,7 +96,6 @@ fn command_binding(config: &Config, address: &Address) -> Option<String> {
         .map(|(accelerator, _)| accelerator.clone())
 }
 
-/// The keywords in `text`, separated by spaces or commas, each one a keyword can be.
 fn keyword_list(text: &str) -> Result<Vec<String>, String> {
     let mut keywords: Vec<String> = Vec::new();
     for keyword in text.split([' ', ',']).filter(|keyword| !keyword.is_empty()) {
@@ -181,8 +165,6 @@ impl Prefs {
         }
     }
 
-    /// Binds `next` to the row `name` addresses in config.toml, in place of the shortcut it
-    /// had, unless something else already has `next`.
     pub(super) fn change_command_shortcut(
         &mut self,
         name: &str,
@@ -265,7 +247,6 @@ pub(super) fn page(s: &Prefs, k: &Kit) -> Vec<El> {
     body
 }
 
-/// Each command, web search, app or file and what reaches it.
 fn command_rows(s: &Prefs, k: &Kit) -> Vec<El> {
     let aliases: Vec<&str> = s.config.aliases.0.keys().map(String::as_str).collect();
     let mut rows: Vec<El> = s
@@ -283,7 +264,6 @@ fn command_rows(s: &Prefs, k: &Kit) -> Vec<El> {
                     crate::features::aliases::binding_name(id.as_str()).map(str::to_owned)
                 }
                 KeywordTarget::Web(search) => Some(AliasTarget::Web(search.clone()).to_string()),
-                // An app or file is addressed as the alias that reaches it names it.
                 KeywordTarget::Path(_) => entry
                     .keywords
                     .iter()
@@ -333,7 +313,6 @@ fn command_rows(s: &Prefs, k: &Kit) -> Vec<El> {
     rows
 }
 
-/// Each system command, and the shortcut that runs it.
 fn system_rows(s: &Prefs, k: &Kit) -> Vec<El> {
     let automation = s.config.system_automation;
     crate::features::system::ROWS
@@ -359,7 +338,6 @@ fn system_rows(s: &Prefs, k: &Kit) -> Vec<El> {
         .collect()
 }
 
-/// A row: its keywords, and the shortcut that reaches it when a binding can name it.
 fn command_row<'a>(
     s: &Prefs,
     k: &Kit,
@@ -394,7 +372,6 @@ fn command_row<'a>(
     )
 }
 
-/// The keycap for the shortcut that reaches the row `name` addresses.
 fn shortcut_recorder(s: &Prefs, k: &Kit, name: &str, title: &str, locked: bool) -> El {
     let verb = match Address::parse(name) {
         Ok(Address::Row { .. }) => "Run",
@@ -412,7 +389,6 @@ fn shortcut_recorder(s: &Prefs, k: &Kit, name: &str, title: &str, locked: bool) 
         )
 }
 
-/// A keyword as a label; an alias is drawn quieter, as the user's own.
 fn tag(k: &Kit, keyword: &str, alias: bool) -> El {
     text(keyword.to_owned())
         .font(k.ty.ui_medium.lh(16.0))
@@ -423,7 +399,6 @@ fn tag(k: &Kit, keyword: &str, alias: bool) -> El {
         .fill(k.c.layer_02)
 }
 
-/// Each alias, why it reaches nothing if it doesn't, and a row to add one.
 fn alias_rows(s: &Prefs, k: &Kit) -> Vec<El> {
     let locked = s.locked("aliases");
     let installed: Vec<String> = s
@@ -510,7 +485,6 @@ fn alias_rows(s: &Prefs, k: &Kit) -> Vec<El> {
     rows
 }
 
-/// Dictionary's and snippets' keywords, edited as one line each.
 fn keyword_list_rows(s: &Prefs, k: &Kit) -> Vec<El> {
     let locked = s.locked("dictionary_keywords") || s.locked("snippet_keywords");
     let mut rows = vec![

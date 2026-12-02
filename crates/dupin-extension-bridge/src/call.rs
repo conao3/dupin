@@ -1,6 +1,3 @@
-//! One host request: decoded strictly from what the guest sent, checked by the broker, run by
-//! its service and released only while the permit still holds.
-
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -24,33 +21,24 @@ use crate::services::Failure;
 use crate::{Ask, Asker, Session, failure_for, storage};
 
 const MAX_URL_BYTES: usize = 8 * 1024;
-/// What a command's timeout leaves of its call's time, for the call to read its result.
 const EXEC_MARGIN: Duration = Duration::from_millis(250);
 const MAX_HEADERS: usize = 64;
 const MAX_HEADER_BYTES: usize = 8 * 1024;
 const MAX_BODY_BYTES: usize = 1024 * 1024;
-/// A response a guest receives whole; its heap is 16 MiB.
 const MAX_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
-/// Blobs one stored record may carry, within `MAX_ITEM_BYTES` together with its JSON.
 const MAX_BLOBS: usize = 16;
 const DEFAULT_PAGE: usize = 50;
 const MAX_PAGE: usize = 200;
-/// The stored JSON one page of records returns at most, beyond its first record; the reply
-/// must fit in the guest's heap.
 const MAX_PAGE_BYTES: u64 = 2 * 1024 * 1024;
 const MAX_WORD_CHARS: usize = 200;
 const MAX_EXPRESSION_BYTES: usize = 512;
-/// What a snippet's keyword or name may be before Dupin checks it against its own, narrower
-/// rules and answers with what is wrong.
 const MAX_SNIPPET_FIELD_BYTES: usize = 1024;
 const MAX_SNIPPET_TEXT_BYTES: usize = 128 * 1024;
 const MAX_CLIPBOARD_TEXT_BYTES: usize = 1024 * 1024;
 const MAX_INPUTS: usize = 32;
 const MAX_INPUT_BYTES: usize = 4 * 1024;
 const MAX_EVENTS: usize = 500;
-/// A calendar query's words, as the panel's query field holds them.
 const MAX_QUERY_BYTES: usize = 4 * 1024;
-/// The guest's own read limit can lower these but never raise them past the service's.
 const DEFAULT_READ_BYTES: usize = 256 * 1024;
 const MAX_READ_BYTES: usize = 2 * 1024 * 1024;
 const SCRIPT_PREFIX: &str = "@script:";
@@ -66,7 +54,6 @@ fn bounded(text: &str, name: &str, max: usize) -> Result<(), Failure> {
     Ok(())
 }
 
-/// The `link` of each event a calendar read returned.
 fn event_links(events: &Value) -> impl Iterator<Item = &str> {
     events
         .as_array()
@@ -75,8 +62,6 @@ fn event_links(events: &Value) -> impl Iterator<Item = &str> {
         .filter_map(|event| event.get("link")?.as_str())
 }
 
-/// What a contact the contacts service returned links to: the contact in Contacts, and a
-/// message, a call and a FaceTime call to each of its addresses and numbers.
 fn contact_links(contact: &Value) -> impl Iterator<Item = &str> {
     let entries = |field: &'static str| contact.get(field).and_then(Value::as_array).into_iter().flatten();
     contact
@@ -135,22 +120,16 @@ struct Put {
     data: Value,
     #[serde(default)]
     blobs: Vec<BlobArg>,
-    /// Stores the record as the one for this key, replacing the record stored for it before.
     key: Option<String>,
 }
 
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum BlobArg {
-    /// Base64, as JSON carries bytes.
     Bytes(String),
-    /// The token of the image the package's latest clipboard change carried, which the bridge
-    /// holds so the bytes never cross to the guest.
     Clip { clip: String },
 }
 
-/// What `clipboard.write` puts on the clipboard: `{ text }`, or a copy shaped as a watch
-/// delivers one, naming an image by its stored blob and files by their handles.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ClipWrite {
@@ -168,9 +147,7 @@ struct FileWrite {
     handle: String,
 }
 
-/// What a stored key may be: the guest's own name for a record.
 const MAX_KEY_BYTES: usize = 256;
-/// What a copied file's handle vouches for, in the namespace's host tags.
 const FILE_HANDLE_PURPOSE: &str = "clipboard file";
 
 #[derive(Deserialize)]
@@ -248,7 +225,6 @@ struct ContactId {
     id: String,
 }
 
-/// The app a guest names, by its process or by its bundle's absolute path.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AppArgs {
@@ -276,7 +252,6 @@ impl AppArgs {
 
 const MAX_APP_PATH_BYTES: usize = 4096;
 
-/// A sound device as a guest names it; the audio service checks the ID against its list.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DefaultArgs {
@@ -304,14 +279,12 @@ enum AudioChange {
     Muted(bool),
 }
 
-/// The paired device a guest names by its address.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DeviceArgs {
     address: String,
 }
 
-/// A frame as the guest sends it; the windows service checks its bounds.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct FrameArgs {
@@ -344,7 +317,6 @@ impl Session {
                 }
                 let record = new_record(data, blobs, |token| self.clip(token))?;
                 let (permit, namespace) = self.storage(StorageOp::Write, asker)?;
-                // A write is an effect, so the permit is checked again just before it.
                 self.release(&permit, asker)?;
                 let record = namespace.with(|store| match &key {
                     Some(key) => store.upsert_within_limits(key, record),
@@ -474,7 +446,6 @@ impl Session {
                     MAX_SNIPPET_FIELD_BYTES,
                 )?;
                 let permit = self.permit(&Request::SnippetsWrite, asker)?;
-                // Storing it is the effect, so the permit is checked again just before it.
                 self.release(&permit, asker)?;
                 self.bridge.services.snippets.save(
                     crate::services::SnippetDraft { keyword, name, text },
@@ -653,10 +624,7 @@ impl Session {
                 let DeviceArgs { address } = decode(args)?;
                 let address = bluetooth::Address::parse(&address)?;
                 let permit = self.permit(&Request::Bluetooth(BluetoothAccess::Connect), asker)?;
-                // Connecting is the effect, so the permit is checked again just before it, once
-                // any connect queued ahead of this one has finished.
                 let mut proceed = || {
-                    // `release` can wait on the broker, so the deadline is read after it.
                     self.release(&permit, asker)?;
                     if Instant::now() >= deadline {
                         return Err(Failure::new(
@@ -763,7 +731,6 @@ impl Session {
         }
     }
 
-    /// The image the package's latest clipboard change carried, by the token it came with.
     fn clip(&self, token: &str) -> Result<Arc<Vec<u8>>, Failure> {
         self.bridge
             .clips
@@ -780,9 +747,6 @@ impl Session {
             })
     }
 
-    /// The handle a watch gives the package for the copied file at `path`, while the package
-    /// may read its storage, whose key the handle derives from. Asking never records a consent
-    /// request.
     pub(crate) fn file_handle(&self, path: &str) -> Option<String> {
         let permit = {
             let state = self.bridge.lock();
@@ -800,10 +764,6 @@ impl Session {
         namespace.with(|store| Ok(handle_for(store, path))).ok()
     }
 
-    /// Hands `read` the image a row of the package names, from the package's own namespace
-    /// alone: a blob one of its records carries, or a file its clipboard watch delivered with
-    /// that handle. Drawing a row is no request of the package's, so a refusal records no
-    /// consent request; the row is drawn without its image.
     pub(crate) fn read_image<R>(
         &self,
         image: &crate::ImageRef<'_>,
@@ -930,9 +890,6 @@ impl Session {
         }))
     }
 
-    /// A `not-found` failure for a scope the user hasn't decided on whose declared folder
-    /// doesn't exist, so a package that names several likely folders, such as `~/src` and
-    /// `~/Developer`, asks only about those the user has.
     fn missing_declared(&self, name: &ScopeName) -> Result<(), Failure> {
         let key = ScopeKey::Files(name.clone());
         let declared = self
@@ -979,7 +936,6 @@ impl Session {
         let mut table = table.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let table = &mut *table;
         let table = table.get_or_insert_with(|| (generation, files::Files::new()));
-        // Handles belong to one generation: a revocation or a new pick invalidates them all.
         if table.0 != generation {
             *table = (generation, files::Files::new());
         }
@@ -1038,9 +994,6 @@ impl Session {
         Ok(value)
     }
 
-    /// The absolute path the scope is bound to, so the package can name what it lists to
-    /// Dupin's own actions and to its programs. It reveals no more than the scope's own grant,
-    /// under whichever access the scope declares.
     fn files_root(&self, args: RootArgs, asker: Asker<'_>) -> Result<Value, Failure> {
         let name = scope_name(&args.scope)?;
         self.missing_declared(&name)?;
@@ -1122,8 +1075,6 @@ impl Session {
             ),
         };
         let permit = self.permit(&request, asker)?;
-        // A command never outlives the call that ran it, so one that takes too long times out
-        // and the call carries on, rather than the call failing at its deadline.
         let timeout = deadline
             .saturating_duration_since(Instant::now())
             .saturating_sub(EXEC_MARGIN)
@@ -1164,15 +1115,12 @@ impl Session {
         Ok(result)
     }
 
-    /// The package's own namespace, open with the quota and retention the permit names.
     fn storage(&self, op: StorageOp, asker: Asker<'_>) -> Result<(Permit, Arc<storage::Namespace>), Failure> {
         let permit = self.permit(&Request::Storage { op }, asker)?;
         let store = self.open_namespace(&permit)?;
         Ok((permit, store))
     }
 
-    /// The package's namespace with the permit's limits, syncing while the package holds
-    /// `storage:sync` on this Mac and has a name every Mac knows it by.
     fn open_namespace(&self, permit: &Permit) -> Result<Arc<storage::Namespace>, Failure> {
         let storage = &self.bridge.services.storage;
         let synced = storage.synced_name(&self.package).filter(|_| {
@@ -1187,12 +1135,9 @@ impl Session {
         storage.open(&self.namespace, storage_limits(permit)?, synced.as_deref())
     }
 
-    /// Asks the broker for `request` under this call's trigger.
     pub(crate) fn permit(&self, request: &Request, asker: Asker<'_>) -> Result<Permit, Failure> {
         self.bridge.sync();
         let mut state = self.bridge.lock();
-        // Read under the lock its run's end takes, so a request that outlives its call asks
-        // nothing once that end has withdrawn what the run asked.
         if asker.ended.load(Ordering::Relaxed) {
             return Err(call_ended());
         }
@@ -1238,11 +1183,6 @@ impl Session {
         }
     }
 
-    /// Runs a service's change with the permit as its [`Authority`], which the service checks
-    /// once it has found its target, just before the OS call that makes the change: a scope
-    /// taken away while it looked the target up, which can take a while, then stops the change.
-    /// A change stopped that way fails as [`Session::release`] did. What the change answers, a
-    /// failure included, names its target, so it is released only while the permit still holds.
     fn effect<T>(
         &self,
         permit: &Permit,
@@ -1266,8 +1206,6 @@ impl Session {
         result
     }
 
-    /// Checks the permit again before a result is released or an effect performed, so a
-    /// revocation during the operation drops what it produced.
     fn release(&self, permit: &Permit, asker: Asker<'_>) -> Result<(), Failure> {
         self.bridge.sync();
         let state = self.bridge.lock();
@@ -1290,14 +1228,10 @@ impl Session {
     }
 }
 
-/// The handle of the copied file at `path` in `store`'s namespace.
 fn handle_for(store: &dupin_storage::Store, path: &str) -> String {
     store.host_tag(FILE_HANDLE_PURPOSE, path)
 }
 
-/// The record to store, refused whole when the JSON and blobs the guest sent are larger than
-/// one record may be. A clipboard image the bridge holds for the package, named by `clip`,
-/// doesn't count toward that, since it never crossed from the guest.
 fn new_record(
     data: Value,
     blobs: Vec<BlobArg>,
@@ -1356,8 +1290,6 @@ fn cursor(text: &str) -> Result<dupin_storage::Cursor, Failure> {
     text.parse().map_err(|_| Failure::invalid("not a page cursor"))
 }
 
-/// A record as the guest receives it: its ID and handles are opaque, and `createdAt` is
-/// milliseconds since the epoch.
 fn record_json(record: dupin_storage::Record) -> Value {
     let created_at = record
         .created_at()
@@ -1376,8 +1308,6 @@ fn record_json(record: dupin_storage::Record) -> Value {
     })
 }
 
-/// A page cut short where its records' JSON would pass [`MAX_PAGE_BYTES`], continuing after
-/// the last record it kept.
 fn page_json(page: dupin_storage::Page) -> Value {
     let total = page.records.len();
     let mut bytes = 0;
@@ -1420,8 +1350,6 @@ fn file_failure(error: files::FileError) -> Failure {
     Failure::new(code, error.to_string())
 }
 
-/// The profile the permit approves. Its placeholders become required one-line text inputs; a
-/// script target takes none.
 fn profile(permit: &Permit, script: bool, timeout: Duration) -> Result<exec::Profile, Failure> {
     let unavailable = |error: exec::ExecError| Failure::new("unavailable", error.to_string());
     match permit.scope() {
@@ -1447,8 +1375,6 @@ fn profile(permit: &Permit, script: bool, timeout: Duration) -> Result<exec::Pro
     }
 }
 
-/// The profile an `exec` scope declares, run with the program picked for it. Its placeholders
-/// become required one-line text inputs.
 fn timed_profile(
     scope: &Scope,
     program: &std::path::Path,
@@ -1500,7 +1426,6 @@ fn timed_profile(
     )
 }
 
-/// The input an argument template element names, as in `--count={count}`.
 pub(crate) fn placeholder(arg: &str) -> Option<String> {
     let unescaped = arg.replace("{{", "").replace("}}", "");
     let start = unescaped.find('{')?;
@@ -1508,7 +1433,6 @@ pub(crate) fn placeholder(arg: &str) -> Option<String> {
     Some(unescaped[start + 1..end].to_owned())
 }
 
-/// Runs `fetch` while a watcher cancels it once the call ends or its deadline passes.
 fn with_cancel<T>(
     cancel: &http::CancelToken,
     deadline: Instant,
@@ -1533,10 +1457,6 @@ fn with_cancel<T>(
 }
 
 impl Session {
-    /// Puts a held link in place of the link that joins each event's call, so the guest learns
-    /// whose call it is and can offer to join it, but never reads the link or its passcode.
-    /// The calendar service has taken such links out of the other fields already; they are
-    /// taken out again here, for a service, such as a fixture's, that hasn't.
     fn hold_meetings(&self, events: &mut Value) {
         for event in events.as_array_mut().into_iter().flatten() {
             for field in ["title", "location"] {

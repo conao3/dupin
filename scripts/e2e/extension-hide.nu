@@ -10,8 +10,6 @@ use driver.nu [
 ]
 use ../e2e-state.nu [has-match is-focused-query]
 
-# An extension action that hides the panel leaves its keyword, so the panel opens next on the
-# main search, as copying and Esc leave it.
 export def extension-hide-stage [out: path] {
     let log = $out | path join dupin.log
     let absent = {|r| $r.ok and $r.data?.match? == null }

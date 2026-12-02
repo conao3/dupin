@@ -8,12 +8,10 @@ use super::ResolvedTheme;
 
 pub const LIST_PAD: f32 = 6.0;
 
-/// Rows shown before the list scrolls.
 pub fn visible_rows(budget: f32, row_height: f32) -> usize {
     ((budget / row_height).floor() as usize).max(1)
 }
 
-/// A list that runs upwards from the field puts the first match next to it.
 pub fn list_order<T>(mut rows: Vec<T>, grows_up: bool) -> Vec<T> {
     if grows_up {
         rows.reverse();
@@ -21,10 +19,6 @@ pub fn list_order<T>(mut rows: Vec<T>, grows_up: bool) -> Vec<T> {
     rows
 }
 
-/// The list's rows change in place as a query is refined, and land at once there; entering or
-/// leaving a command swaps in another command's list as a new element, which fades in whichever
-/// row was selected and whatever entered it. The list it replaces goes at once: fading it out
-/// too would draw both lists under the first keys typed into the command.
 pub fn results_box(session: &Session) -> El {
     col()
         .key(format!("results-{}", session.command_id()))
@@ -43,8 +37,6 @@ pub fn windowed_results(
     configure_scroll: impl FnOnce(El) -> El,
 ) -> El {
     let height = rows.len().min(visible_rows(budget, row_height)) as f32 * row_height;
-    // Rows are keyed by item, so a list anchored to its top row would follow that row down
-    // through the next query's results, past the first row, which is selected.
     let list = col()
         .key("rows")
         .w_full()
@@ -93,7 +85,6 @@ pub fn result_row(
     )
 }
 
-/// What a text row says: its title, its subtitle beneath and its accessories at its end.
 pub struct RowLabels<'a> {
     pub title: El,
     pub subtitle: &'a str,
@@ -179,7 +170,6 @@ pub fn text_row(
     )
 }
 
-/// The title with the characters the query matched in bold.
 fn title(item: &Item, ink: Color, highlight: Color, t: &ResolvedTheme) -> El {
     matched_text(item.display_title(), &item.matched, highlight)
         .font(t.font(TextStyle::new(15.0, 500.0).lh(20.0)))
@@ -187,7 +177,6 @@ fn title(item: &Item, ink: Color, highlight: Color, t: &ResolvedTheme) -> El {
         .truncate()
 }
 
-/// `content` with the characters at `matched` in bold.
 pub fn matched_text(content: &str, matched: &[usize], highlight: Color) -> El {
     let byte_of: Vec<usize> = content
         .char_indices()
@@ -202,8 +191,6 @@ pub fn matched_text(content: &str, matched: &[usize], highlight: Color) -> El {
     rich(content, spans)
 }
 
-/// Element keys for result rows. Ids are paths, whose slashes would read as key paths in
-/// scripts and `scroll_into_view`, so rows are keyed by a hash of the id instead.
 pub fn row_key(id: &str) -> String {
     let mut h = DefaultHasher::new();
     id.hash(&mut h);

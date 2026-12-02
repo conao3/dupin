@@ -1,5 +1,3 @@
-# A `literal` edit changes a string inside a function body, so that code is generated again; the
-# others append an unused item, most of which rustc's incremental cache skips.
 const edits_by_name = [
     {name: "dupin UI, new item", file: "crates/dupin/src/ui/keys.rs"}
     {
@@ -109,7 +107,6 @@ def main [
     }
 
     let measurements = $commands | each {|command|
-        # Units only this command builds are still stale from the previous command's edits.
         cargo-run $command.args $target_dir | ignore
         $edits | each {|edit|
             let original = open --raw $edit.file

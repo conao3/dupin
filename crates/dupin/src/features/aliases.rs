@@ -1,6 +1,3 @@
-//! `[aliases]`: the user's own shorthands, registered after every built-in and configured
-//! keyword and web search, and before any extension's keyword.
-
 use std::path::{Path, PathBuf};
 
 use dupin_core::config::AliasTarget;
@@ -14,7 +11,6 @@ pub(super) const FEATURE: Feature = Feature {
     ..Feature::EMPTY
 };
 
-/// The commands an alias names by these names, beside the packages that port them.
 const COMMANDS: &[(&str, &str)] = &[
     ("files", super::files::FILES),
     ("contents", super::files::CONTENTS),
@@ -30,7 +26,6 @@ fn prepare(config: &Config, commands: &mut Configure) {
     register(config, commands, application);
 }
 
-/// The built-in command `name` names, whether or not its feature is on.
 pub(crate) fn built_in(name: &str) -> Option<&'static str> {
     COMMANDS
         .iter()
@@ -39,8 +34,6 @@ pub(crate) fn built_in(name: &str) -> Option<&'static str> {
         .or_else(|| super::ported_command(name))
 }
 
-/// The command `name` reaches among the `registered` command IDs, as an alias or a binding
-/// names it: a built-in's name or an extension's package name; or why it reaches none.
 pub(crate) fn command(name: &str, registered: &[String]) -> Result<CommandId, String> {
     let (command, off) = match built_in(name) {
         Some(command) => (command.to_owned(), format!("names `{name}`, which is off")),
@@ -55,7 +48,6 @@ pub(crate) fn command(name: &str, registered: &[String]) -> Result<CommandId, St
     Ok(id(&command))
 }
 
-/// The name an alias or a binding gives the command `id`, for a built-in or an extension.
 pub(crate) fn binding_name(id: &str) -> Option<&str> {
     COMMANDS
         .iter()
@@ -105,7 +97,6 @@ fn add(
                     .add_keyword(&command, alias)
                     .map_err(|error| error.to_string())
             }
-            // An extension's command registers once the extensions load.
             None => {
                 commands.package_aliases.push((alias.to_owned(), name.clone()));
                 Ok(())
@@ -138,7 +129,6 @@ fn add(
     }
 }
 
-/// Why an alias can't take a keyword that `holder` already has.
 fn taken(commands: &Configure, holder: KeywordHolder) -> String {
     match holder {
         KeywordHolder::Command(command) => format!("is already a keyword of {}", name(commands, command)),
@@ -217,7 +207,6 @@ mod tests {
             "{:?}",
             commands.alias_problems
         );
-        // The registry lists the shorthand with the search it reaches.
         let google = registry
             .entries()
             .into_iter()
@@ -248,7 +237,6 @@ mod tests {
             notice.contains("Some aliases in config.toml were left out: `d` is already"),
             "{notice}"
         );
-        // The built-in keywords keep their commands.
         assert_eq!(
             configured.registry.keyword("d").map(CommandId::as_str),
             Some("dictionary.lookup")
@@ -319,7 +307,6 @@ mod tests {
                 .any(|problem| problem.contains("alias `wc2` names `other`"))
         );
 
-        // Another package's keyword never takes an alias.
         let config = Config::parse("[aliases]\nwc = \"calendar\"\n[calendar]\nenabled = true").unwrap();
         let mut configured = configured(&config).unwrap();
         let added = add_extensions(&mut configured, &[Arc::new(extension("Word Count", "wc"))]);

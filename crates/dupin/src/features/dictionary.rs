@@ -9,7 +9,6 @@ use super::{Bundled, Feature};
 use crate::commands::{Configure, Providers, id, presentation};
 
 pub(crate) const DICTIONARY: &str = "dictionary.lookup";
-/// The bundled extension, in extensions/dictionary, that looks words up.
 pub(crate) const PACKAGE: &str = "dictionary";
 
 pub(super) const FEATURE: Feature = Feature {
@@ -52,7 +51,6 @@ fn start(providers: &mut Providers) {
     providers.add(DICTIONARY, Arc::new(DictionaryLookup { port }));
 }
 
-/// Dictionary: the bundled extension's answer, or why there is none.
 struct DictionaryLookup {
     port: Arc<Port>,
 }

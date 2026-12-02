@@ -43,8 +43,6 @@ impl Ui {
         }
     }
 
-    /// Reaches what a `target = "dupin"` binding addresses: shows the panel in a command or a
-    /// web search, or runs a row as choosing it does.
     fn reach_bound(&mut self, shortcut: &rune::Shortcut, address: Address, query: &str, tx: &mut Tx) {
         let keys = shortcut.keycaps().join("");
         match address {
@@ -82,8 +80,6 @@ impl Ui {
         }
     }
 
-    /// Shows the panel in `command`, or the main search without one, with `query` typed; or
-    /// hides it when it already shows just that, as the panel's own hotkey toggles it.
     fn show_bound(&mut self, command: Option<&CommandId>, query: &str, tx: &mut Tx) {
         let main = CommandId::new(crate::features::apps::APPS).expect("built-in command IDs are valid");
         let shows = match command {
@@ -108,8 +104,6 @@ impl Ui {
         self.show(tx);
     }
 
-    /// Runs a system command at once; one that asks first shows the panel with its row first,
-    /// for ↩ to ask as it always does.
     fn run_bound_system_row(&mut self, keys: &str, row: &str, tx: &mut Tx) {
         let automation = self.configuration.values.borrow().system_automation;
         if let Some(problem) = crate::features::system::unavailable(row, automation, crate::update::offered())
@@ -126,7 +120,6 @@ impl Ui {
         self.apply(vec![Effect::Run(row.action)], tx);
     }
 
-    /// Asks the package `package` for its catalogue row `row` off this thread, then runs it.
     fn find_bound_row(&mut self, keys: String, package: &str, row: String, tx: &mut Tx) {
         let Some(extension) = self.registered_extension(package) else {
             return self.show_notice(
@@ -136,7 +129,6 @@ impl Ui {
                 tx,
             );
         };
-        // The panel isn't up to note the app in front, which the row may act on.
         if !self.shown {
             self.front.capture();
         }
@@ -166,11 +158,6 @@ impl Ui {
         });
     }
 
-    /// Runs `item`'s primary action as choosing it does: the one place a shortcut's row is
-    /// either run without the panel or shown in it. A row that asks first, opens something to
-    /// choose from, or whose package waits for consent shows the panel in its package's
-    /// command with the row's title typed instead, for ↩ or the consent row to go on from there;
-    /// a row held for consent runs once it is granted.
     pub(super) fn run_bound_row(&mut self, extension: Arc<Extension>, item: Item, tx: &mut Tx) {
         let bridge = &self.extensions.bridge;
         let asking = !bridge.pending(Some(&extension.package)).is_empty()
@@ -213,7 +200,6 @@ impl Ui {
         }
     }
 
-    /// Shows the panel in `extension`'s command with `item`'s title typed.
     fn show_bound_package(&mut self, extension: &Extension, item: &Item, tx: &mut Tx) {
         match crate::features::aliases::command(&extension.id, &self.session.command_ids()) {
             Ok(command) => self.show_bound(Some(&command), item.display_title(), tx),
@@ -221,8 +207,6 @@ impl Ui {
         }
     }
 
-    /// Runs the row held for `package`'s consent, once nothing it asked for is waiting and the
-    /// user granted it recently enough that running it is still what they meant.
     pub(super) fn resume_bound_row(&mut self, package: &dupin_extension_bridge::PackageId, tx: &mut Tx) {
         let bridge = &self.extensions.bridge;
         let asking = !bridge.pending(Some(package)).is_empty() || bridge.asked_while_off(package);
@@ -236,7 +220,6 @@ impl Ui {
         }
     }
 
-    /// Forgets the row held for `package`'s consent, which the user refused.
     pub(super) fn drop_bound_row(&mut self, package: &dupin_extension_bridge::PackageId) {
         if self
             .bound_waiting
@@ -247,8 +230,6 @@ impl Ui {
         }
     }
 
-    /// Whether the command each `target = "dupin"` binding names opens now. One no built-in
-    /// answers waits quietly while the extensions are still loading, since one of them may.
     pub(super) fn bound_commands(
         &self,
         config: &Config,
@@ -265,7 +246,6 @@ impl Ui {
                     return crate::features::system::unavailable(row, automation, updates)
                         .map_or(Ok(()), |problem| Err(Some(problem)));
                 }
-                // A built-in's rows are what it found, such as clipboard entries, not commands.
                 Address::Row { command, .. } if crate::features::aliases::built_in(command).is_some() => {
                     return Err(Some(format!(
                         "names a row of `{command}`, whose rows a binding can't name"
@@ -342,7 +322,6 @@ impl Ui {
         }
     }
 
-    /// The web searches `config`'s bindings name that a web search answers now.
     pub(super) fn bound_web_searches(&self, config: &Config) -> Vec<String> {
         config
             .bindings
@@ -389,18 +368,14 @@ impl Ui {
     }
 }
 
-/// How long a row a shortcut chose waits for its package's consent before granting it no
-/// longer runs it.
 const CONSENT_WAIT_SECS: f64 = 120.0;
 
-/// A row a shortcut chose, held until its package's consent is granted.
 pub(super) struct Waiting {
     hold: Hold,
     extension: Arc<Extension>,
     item: Item,
 }
 
-/// Whose consent a held row waits for, and since when on the panel's clock.
 struct Hold {
     package: dupin_extension_bridge::PackageId,
     since: f64,
@@ -414,8 +389,6 @@ enum Resume {
 }
 
 impl Hold {
-    /// What a change to `package`'s access at `now` does to the held row, with `asking` whether
-    /// the package still waits for an answer.
     fn resumes(&self, package: &dupin_extension_bridge::PackageId, asking: bool, now: f64) -> Resume {
         if now - self.since > CONSENT_WAIT_SECS {
             Resume::Drop
@@ -427,20 +400,13 @@ impl Hold {
     }
 }
 
-/// What a shortcut does with the row it chose.
 #[derive(Debug, PartialEq, Eq)]
 enum BoundStep {
-    /// Runs it without the panel.
     Run,
-    /// Shows it in the panel, for ↩ to go on.
     ShowRow,
-    /// Shows its package's consent rows, and runs it once they are answered.
     AskConsent,
 }
 
-/// Whether choosing `action` needs nothing more of the user than the press of a shortcut: no
-/// confirmation, no list to choose from, no page to read and, with `asking`, no consent its
-/// package waits for.
 fn bound_step(confirms: bool, action: &Action, asking: bool) -> BoundStep {
     if !runs_unattended(confirms, action) {
         BoundStep::ShowRow

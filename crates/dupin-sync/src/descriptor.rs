@@ -1,6 +1,3 @@
-//! A device's descriptor, `devices/<device id>.dev`: sealed under the vault key, written only by
-//! that device. That it opens proves the device holds the same vault key as this Mac.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
@@ -12,11 +9,8 @@ use crate::seal::{self, NONCE_LEN, length_prefixed};
 const MAGIC: &[u8; 4] = b"DUPD";
 pub const FORMAT: u32 = 1;
 const FILE_FORMAT: u8 = 1;
-/// Acknowledgements for many tombstones still fit, and a tampered file can't make Dupin read
-/// much more.
 pub const MAX_DESCRIPTOR_BYTES: u64 = 8 * 1024 * 1024;
 
-/// A tombstone this device has opened and applied: its record and stamp.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Ack {
     pub id: RecordId,
@@ -58,28 +52,21 @@ impl<'de> Deserialize<'de> for Ack {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Descriptor {
     pub format: u32,
-    /// The Mac's name, such as "Work MacBook Pro".
     pub name: String,
     pub platform: String,
     pub version: String,
-    /// The key epoch the device has re-sealed to.
     pub epoch: u32,
-    /// Namespace IDs the device takes part in.
     #[serde(default)]
     pub namespaces: BTreeSet<String>,
-    /// The device's hybrid logical clock when it last finished a full import.
     pub seen_at: u64,
     #[serde(default)]
     pub acks: BTreeMap<String, BTreeSet<Ack>>,
     #[serde(default)]
     pub leaving: BTreeSet<String>,
-    /// Per namespace ID, the leaving or retired devices whose files this one has taken over.
     #[serde(default)]
     pub adopted: BTreeMap<String, BTreeSet<DeviceId>>,
-    /// Devices removed with Remove This Mac, and the clock of the device that removed them.
     #[serde(default)]
     pub retired: BTreeMap<DeviceId, u64>,
-    /// Fields a newer Dupin wrote.
     #[serde(flatten)]
     pub newer: serde_json::Map<String, serde_json::Value>,
 }
@@ -109,7 +96,6 @@ impl Descriptor {
         out
     }
 
-    /// `None` when the file was not written by `device` under this vault key, or was altered.
     pub fn open(bytes: &[u8], vault: &VaultKey, device: DeviceId) -> Option<Self> {
         let rest = bytes
             .strip_prefix(MAGIC.as_slice())?

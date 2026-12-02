@@ -14,8 +14,6 @@ use ../e2e-state.nu [has-match is-focused-match is-focused-query]
 export def settings-stage [out: path] {
     let focused = {|r| is-focused-match $r }
     let found = {|r| has-match $r }
-    # Calculator can still be coming forward; summoned before then, the panel would lose focus
-    # to it and hide before ⌘, arrives.
     wait-frontmost Calculator
     press $out press-hotkey-again alt+space | ignore
     poll $out field-again $focused find --app $DUPIN --role textfield --first
@@ -33,7 +31,6 @@ export def settings-stage [out: path] {
         --exact
         --first
     )
-    # Accessory windows can receive keys while System Events names another frontmost app.
     let settings = {|r| $r.ok and (
         $r.data
         | any {|window| $window.title == 'Dupin Settings' and $window.is_focused }
@@ -99,8 +96,6 @@ export def settings-stage [out: path] {
         --first
     )
     evidence $out settings-general
-    # Each page in the sidebar in turn: a ref from before a click goes stale once the page
-    # changes, so find the next one afresh.
     let search = poll $out search $page find --app $DUPIN --name Search --exact --first
     ad $out open-search click $search.data.match.ref_id | ignore
     (poll
@@ -234,9 +229,6 @@ export def settings-stage [out: path] {
     poll $out settings-from-result $settings list-windows --app $DUPIN
     evidence $out settings-from-result
 
-    # This app uses the disposable XDG profile run-suite created under `out`. Search a common
-    # letter and require at least two results before asserting that the configured chords moved
-    # the selected row.
     press $out navigation-close-settings cmd+w | ignore
     press $out navigation-summon-panel alt+space | ignore
     (poll

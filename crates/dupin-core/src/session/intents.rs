@@ -3,7 +3,6 @@ use crate::{Action, CommandId};
 use super::{Effect, Intent, QUERY_HISTORY_LIMIT, Recall, Results, SearchLocation, Session};
 
 impl Session {
-    /// The text field's contents changed.
     pub fn set_query(&mut self, text: &str) -> Vec<Effect> {
         if let Some(renaming) = &mut self.renaming {
             renaming.name = text.to_owned();
@@ -12,7 +11,6 @@ impl Session {
         self.update_query(text, true)
     }
 
-    /// Set externally supplied search text without interpreting it as a command keyword.
     pub fn set_literal_query(&mut self, text: &str) -> Vec<Effect> {
         self.update_query(text, false)
     }
@@ -75,8 +73,6 @@ impl Session {
             })
     }
 
-    /// A key the UI recognized. None leaves the key to the text field (typing a space into a
-    /// query, deleting a character); Some consumes it, even when nothing else happens.
     pub fn intent(&mut self, intent: Intent) -> Option<Vec<Effect>> {
         if self.renaming.is_some() {
             return self.rename_intent(intent);
@@ -138,9 +134,6 @@ impl Session {
         })
     }
 
-    /// Types `keyword` and Space, as a row the keyword reaches offers: a command's keyword
-    /// enters its search, a web search's alias is left in the query, and no keyword is Space on
-    /// an empty query.
     pub(super) fn enter_keyword(&mut self, keyword: &str) -> Vec<Effect> {
         if !keyword.is_empty() {
             return self.complete(&format!("{keyword} "));
@@ -206,9 +199,6 @@ impl Session {
         self.queries.retain_back(QUERY_HISTORY_LIMIT);
     }
 
-    /// Walks the completed terms: every mode's from the main search, entering each term's mode,
-    /// and only the current mode's from any other. Walking past the latest returns to the empty
-    /// draft in the mode recall started from.
     fn recall(&mut self, backwards: bool) -> Vec<Effect> {
         let (from, from_explicit) = self.search.recalled.as_ref().map_or_else(
             || (self.search.command.clone(), self.search.explicit),

@@ -1,11 +1,3 @@
-//! `dupin ext dev`: rebuild on every change and publish each good revision as a development
-//! copy in the launcher's extensions folder.
-//!
-//! `extensions/<name>` is a symlink to `extensions/.dev/<name>/r<N>`. A revision is built and
-//! checked in full before one `rename` swaps the link to it, so the launcher's scanner (which
-//! skips dot-folders and follows linked folders) only ever sees a complete, checked revision,
-//! and a failed build leaves the link where it was.
-
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -15,7 +7,6 @@ use crate::build::{BuildOptions, Rolldown, bundle, missing_rolldown};
 use crate::manifest::{MANIFEST_FILE, read_package};
 
 const REVISIONS: &str = ".dev";
-/// The live revision and the one before it, which the launcher may still be reading.
 const KEPT_REVISIONS: usize = 2;
 const MAX_WATCHED_FILES: usize = 10_000;
 const MAX_WATCHED_DEPTH: usize = 16;
@@ -24,23 +15,18 @@ const MAX_WATCHED_DEPTH: usize = 16;
 pub struct Published {
     pub name: String,
     pub revision: u64,
-    /// `extensions/<name>`, the link the launcher loads.
     pub link: PathBuf,
 }
 
-/// A package and the extensions folder its development copy goes to.
 pub struct DevCopy<'a> {
     pub package_dir: &'a Path,
     pub extensions: &'a Path,
     pub rolldown: Option<&'a Rolldown>,
     pub options: BuildOptions,
-    /// Checks a staged revision before it goes live.
     pub validate: &'a dyn Fn(&Path) -> Result<(), Diagnostic>,
 }
 
 impl DevCopy<'_> {
-    /// Builds the package into a new revision, validates it and, only if that passes, points
-    /// `extensions/<name>` at it.
     pub(crate) fn publish(&self) -> Result<Published, Diagnostic> {
         publish(
             self.package_dir,
@@ -51,8 +37,6 @@ impl DevCopy<'_> {
         )
     }
 
-    /// Publishes once, then again after each change that has settled for one `interval`, until
-    /// `keep_going` returns false. Every outcome goes to `report`.
     pub fn watch(
         &self,
         interval: Duration,
@@ -127,8 +111,6 @@ fn publish(
     })
 }
 
-/// `link` may be missing or a link into this package's revisions; anything else is an
-/// installed extension that a development copy must not replace.
 fn ensure_development_link(link: &Path, name: &str) -> Result<(), Diagnostic> {
     match std::fs::read_link(link) {
         Ok(target) if target.starts_with(Path::new(REVISIONS).join(name)) => Ok(()),
@@ -144,9 +126,6 @@ fn ensure_development_link(link: &Path, name: &str) -> Result<(), Diagnostic> {
     }
 }
 
-/// Copies what the launcher loads into `staging`: `package.json`, either the fresh bundle or
-/// the package's JavaScript files, the image `dupin.icon` names and the shaders
-/// `dupin.shaders` names.
 fn fill(
     package_dir: &Path,
     staging: &Path,
@@ -205,7 +184,6 @@ fn existing_revisions(revisions: &Path) -> Vec<u64> {
     found
 }
 
-/// Leftovers of a publish that was interrupted between building and swapping the link.
 fn remove_partials(revisions: &Path) {
     for entry in std::fs::read_dir(revisions).into_iter().flatten().flatten() {
         if entry.file_name().to_string_lossy().ends_with(".partial") {
@@ -218,14 +196,10 @@ fn unwritable(path: &Path, error: &std::io::Error) -> Diagnostic {
     Diagnostic::new("unwritable", format!("Couldn't write it: {error}")).file(path.display().to_string())
 }
 
-/// The size and modification time of every file an author edits, to notice a change by
-/// polling. Polling a package-sized tree is cheap and needs no platform watcher.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct Fingerprint(Vec<(PathBuf, u64, Option<SystemTime>)>);
 
 impl Fingerprint {
-    /// Skips dot-entries, `node_modules` and, for a bundled package, the bundle itself, which
-    /// the author's own tools may rewrite.
     pub(crate) fn of(package_dir: &Path) -> Self {
         let skipped: Vec<PathBuf> = read_package(package_dir)
             .ok()

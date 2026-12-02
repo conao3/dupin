@@ -1,6 +1,3 @@
-//! File search through the Spotlight index (`NSMetadataQuery`), matching file and display
-//! names and streaming results as Spotlight gathers them.
-
 use std::collections::HashSet;
 use std::ffi::{CStr, CString, OsStr};
 use std::mem::MaybeUninit;
@@ -23,24 +20,16 @@ use objc2_foundation::{
     NSMetadataQuery, NSMetadataQueryLocalComputerScope, NSPredicate, NSRunLoop, NSString, NSURL,
 };
 
-/// How long the worker's run loop turns between looks at the query: short enough that a
-/// cancel lands within a frame or two and the first results show at once, long enough not to spin.
 const SLICE: Duration = Duration::from_millis(16);
 
-/// Shown in place of "No matches" when the searched disk has Spotlight indexing turned off.
 const INDEXING_OFF: &str = "Spotlight indexing is off here  ·  type ~/ in app search to browse folders";
 
-/// What a Spotlight search matches the query words against.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Target {
-    /// File and display names, anywhere in the name.
     Names,
-    /// The text Spotlight indexed from inside files, by word prefix.
     Contents,
 }
 
-/// Spotlight's file search. Its `search` must run on a thread it can turn the run loop of,
-/// which a [`Searcher`](dupin_core::Searcher)'s dedicated worker is.
 pub struct SpotlightProvider {
     target: Target,
     demotions: Arc<RwLock<Vec<String>>>,
@@ -119,8 +108,6 @@ impl Provider for SpotlightProvider {
                 &job,
             )
         });
-        // With indexing off, a query finds nothing or fails to start, which would otherwise
-        // read as "No matches" or a failure without a reason.
         let searched = folder.as_deref().or(home.as_deref()).unwrap_or(Path::new("/"));
         if !found
             && !request.is_cancelled()
@@ -150,7 +137,6 @@ fn mount_point(path: &Path) -> Option<PathBuf> {
     Some(PathBuf::from(OsStr::from_bytes(name.to_bytes())))
 }
 
-/// macOS has no public API for a volume's indexing state; `mdutil -s` reports it.
 fn indexing_off(volume: &Path) -> bool {
     dupin_spawn::Command::new("/usr/bin/mdutil")
         .arg("-s")
@@ -163,8 +149,6 @@ fn indexing_off(volume: &Path) -> bool {
         })
 }
 
-/// The states `mdutil -s` reports when Spotlight can't answer for the volume. An unknown or
-/// error state claims nothing.
 fn reports_indexing_off(status: &str) -> bool {
     status.lines().map(str::trim).any(|line| {
         line.starts_with("Indexing disabled.")
@@ -210,20 +194,16 @@ fn run_query(
         let until = NSDate::dateWithTimeIntervalSinceNow(SLICE.as_secs_f64());
         // SAFETY: The default mode constant is a valid run loop mode.
         if !run_loop.runMode_beforeDate(unsafe { NSDefaultRunLoopMode }, &until) {
-            // No input sources yet: nothing would wake the loop, so don't spin.
             std::thread::sleep(SLICE);
         }
         if request.is_cancelled() {
             break;
         }
-        // Freeze the result list while reading it, so indices stay put.
         query.disableUpdates();
         let gathering = query.isGathering();
         let count = query.resultCount().min(request.limit);
         let batch: Vec<Item> = match job.target {
             Target::Names => {
-                // Spotlight may reorder results while gathering. Rescan the bounded prefix so
-                // a newly surfaced path at an earlier index is not skipped.
                 let mut batch = Vec::new();
                 for i in 0..count {
                     if seen_paths.len() >= request.limit || request.is_cancelled() {
@@ -302,7 +282,6 @@ fn item(job: &SearchJob<'_>, result: &AnyObject, path: PathBuf) -> Option<Item> 
     item_for_path(job.kinds, target, found, job.query_terms, job.now, job.demotions)
 }
 
-/// A path Spotlight found, with what it knows about it.
 struct Found {
     path: PathBuf,
     dates: FileDates,
@@ -325,7 +304,6 @@ fn item_for_path(
             (Some(ranked.score), ranked.positions)
         }
         Target::Contents => {
-            // Contents results keep Spotlight's order and the historic title-only highlight.
             let matched = fuzzy::score(query, &title)
                 .map(|m| m.positions)
                 .unwrap_or_default();
@@ -503,7 +481,6 @@ fn canonical_folder(folder: &Path) -> Result<PathBuf, ()> {
 }
 
 fn within_scope(path: &Path, folder: Option<&Path>) -> bool {
-    // Spotlight can ignore an unavailable scope instead of returning no results.
     folder.is_none_or(|folder| path.starts_with(folder))
 }
 
@@ -519,8 +496,6 @@ fn free_terms(query: &FileQuery) -> String {
     query.terms.join(" ")
 }
 
-/// Inside a quoted Spotlight value, `*` is a wildcard and `\` and `"` need escaping; a typed
-/// `*` should match itself.
 fn escape(word: &str) -> String {
     let mut out = String::with_capacity(word.len());
     for c in word.chars() {

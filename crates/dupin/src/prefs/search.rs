@@ -39,7 +39,6 @@ pub(super) fn page(s: &Prefs, k: &Kit) -> Vec<El> {
     body
 }
 
-/// What `[advanced]` composes, shown and not edited here: it is written in config.toml.
 fn advanced_composition(k: &Kit, lines: &[String]) -> El {
     let mut block = col().key("advanced-composition").mx(ROW_PX).gap(4.0).child(
         text("Advanced composition")

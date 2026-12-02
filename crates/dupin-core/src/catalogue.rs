@@ -1,8 +1,3 @@
-//! A list of rows kept in memory and matched natively as the user types, for a source that
-//! hands over its whole list rather than answering each query: an extension's `items()`, and
-//! built-ins ported to the same shape. Matching folds every name once, when the row arrives, so
-//! a keystroke costs one pass of the matcher over the list and no call into the source.
-
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
@@ -12,85 +7,53 @@ use dupin_plugin_protocol::web_search::WebSearch;
 use crate::fuzzy::{self, Name, Query, Scratch};
 use crate::{Action, Batch, Detail, Item};
 
-/// A match on a keyword ranks below the same match on the title, as an app's alias does.
 const KEYWORD_PENALTY: i32 = 8;
 
-/// One row of a catalogue: what the list shows, and what else matching and presentation need.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
-    /// Its `id` is unique within the catalogue.
     pub item: Item,
-    /// Other names for the row, matched as its title is, such as a snippet's keyword.
     pub aliases: Vec<String>,
-    /// Further words the query is matched against.
     pub keywords: Vec<String>,
-    /// The heading the row is listed under while the query is empty.
     pub section: Option<Arc<str>>,
-    /// Shown while the row is selected.
     pub detail: Option<Arc<Detail>>,
-    /// Makes the row a web search: it is reached by its alias, never matched by the query.
     pub web_search: Option<WebSearch>,
-    /// More text [`Matching::Words`] finds the row by, which the row never shows.
     pub match_text: Option<String>,
-    /// Unix seconds the row is from; its subtitle starts with how long ago that was.
     pub time: Option<u64>,
-    /// The file the row stands for. While it is gone, the row shows as unavailable, without
-    /// its icon, its detail's image and the actions in `file_actions`.
     pub file: Option<std::path::PathBuf>,
     pub file_actions: Vec<String>,
-    /// What the row shows at its end.
     pub accessories: Vec<crate::Accessory>,
 }
 
-/// How a catalogue matches what is typed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Matching {
-    /// Ranked as apps are, by how well the title or a keyword matches.
     #[default]
     Fuzzy,
-    /// Every word, ignoring case, anywhere in the title, a keyword or the match text, with the
-    /// rows kept in the catalogue's own order, as a history is searched.
     Words,
 }
 
-/// How much one catalogue may hold.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {
     pub rows: usize,
-    /// Bytes of text across every row.
     pub bytes: usize,
 }
 
-/// A whole new list, or changes to the current one by row ID.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Change {
     Reset(Vec<Entry>),
     Update {
-        /// New rows, before the existing ones, in their own order.
         prepend: Vec<Entry>,
-        /// New rows, after the existing ones.
         append: Vec<Entry>,
-        /// Rows that take the place of the existing rows with their IDs.
         replace: Vec<Entry>,
-        /// IDs of rows to drop. An ID the catalogue doesn't hold is ignored.
         remove: Vec<String>,
     },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ChangeError {
-    /// Two rows would share this ID.
     DuplicateId(String),
-    /// A replacement names a row the catalogue doesn't hold.
     UnknownId(String),
-    TooManyRows {
-        rows: usize,
-        limit: usize,
-    },
-    TooManyBytes {
-        bytes: usize,
-        limit: usize,
-    },
+    TooManyRows { rows: usize, limit: usize },
+    TooManyBytes { bytes: usize, limit: usize },
 }
 
 impl fmt::Display for ChangeError {
@@ -130,8 +93,6 @@ struct Row {
     title: Name,
     aliases: Vec<Name>,
     keywords: Vec<Name>,
-    /// For [`Matching::Words`]: the title, keywords and match text, lowercased once. The match
-    /// text is kept only here.
     folded: String,
     bytes: usize,
 }
@@ -167,7 +128,6 @@ impl Row {
         }
     }
 
-    /// The row's best match, and whether it was on its title rather than an alias or keyword.
     fn score(&self, query: &Query, scratch: &mut Scratch) -> Option<(i32, bool)> {
         let on_title = fuzzy::score_only(query, &self.title, scratch);
         let on_alias = self
@@ -201,7 +161,6 @@ impl Catalogue {
         self.matching
     }
 
-    /// Bytes of text the catalogue holds.
     pub fn bytes(&self) -> usize {
         self.bytes
     }
@@ -210,7 +169,6 @@ impl Catalogue {
         self.index.contains_key(id)
     }
 
-    /// Applies `change` whole, or not at all when it would break `limits` or the rows' IDs.
     pub fn apply(&mut self, change: Change, limits: Limits) -> Result<(), ChangeError> {
         match change {
             Change::Reset(entries) => {
@@ -306,11 +264,6 @@ impl Catalogue {
         self.index.extend(ids.zip(start..));
     }
 
-    /// The rows for `query`, at most `limit`, as they show at `now` (Unix seconds). An empty
-    /// query lists rows in the catalogue's own order under their sections, without scores, so
-    /// ranking leaves them in place. Otherwise [`Matching::Fuzzy`] ranks rows by how well they
-    /// match, as apps are, in one batch without sections so usage ranking can reorder them
-    /// freely, and [`Matching::Words`] keeps the rows that match in the catalogue's order.
     pub fn search(&self, query: &str, limit: usize, now: u64) -> Vec<Batch> {
         if self.matching == Matching::Words {
             return self.words(query, limit, now);
@@ -337,7 +290,6 @@ impl Catalogue {
         };
         for (score, at, on_title) in hits {
             let row = &self.rows[at];
-            // Only the rows shown need the characters to highlight.
             let positions = on_title
                 .then(|| fuzzy::score_prepared(&query, &row.title))
                 .flatten()
@@ -363,7 +315,6 @@ impl Catalogue {
         vec![batch]
     }
 
-    /// The rows that are web searches, in the catalogue's order.
     pub fn web_searches(&self) -> impl Iterator<Item = (&Entry, &WebSearch)> {
         self.rows
             .iter()
@@ -438,9 +389,6 @@ impl Catalogue {
     }
 }
 
-/// The row's item and detail as they show at `now`: with a time, its subtitle starts with how
-/// long ago that was, and a row whose file is gone says so, offers only what needs no file, and
-/// draws no image from it.
 fn shown(entry: &Entry, now: u64) -> (Item, Option<Arc<Detail>>) {
     let mut item = entry.item.clone();
     let gone = entry.file.as_deref().is_some_and(|file| !file.exists());
@@ -475,7 +423,6 @@ fn shown(entry: &Entry, now: u64) -> (Item, Option<Arc<Detail>>) {
     (item, detail)
 }
 
-/// How long before `now` the Unix second `then` was.
 fn ago(now: u64, then: u64) -> String {
     if now.saturating_sub(then) < 60 {
         return "Just now".into();
@@ -483,7 +430,6 @@ fn ago(now: u64, then: u64) -> String {
     crate::ago_ms(now.saturating_mul(1000), then.saturating_mul(1000))
 }
 
-/// Character indices of each word's first occurrence in `title`, ignoring case.
 fn highlights(title: &str, words: &[String]) -> Vec<usize> {
     let lower: Vec<char> = title
         .chars()
@@ -529,7 +475,6 @@ fn check_bytes(bytes: usize, limits: Limits) -> Result<(), ChangeError> {
     Ok(())
 }
 
-/// The text a row holds, counted toward its catalogue's budget.
 fn entry_bytes(entry: &Entry) -> usize {
     let item = &entry.item;
     let view = match &item.view {
@@ -568,7 +513,6 @@ fn entry_bytes(entry: &Entry) -> usize {
         }
 }
 
-/// Every action names each of its variants, so one added later must say what it holds.
 fn action_bytes(action: &Action) -> usize {
     use crate::ExtensionRequest;
     let path = |path: &std::path::Path| path.as_os_str().len();
@@ -915,7 +859,6 @@ mod tests {
             )
             .unwrap();
         assert_eq!(titles(&catalogue.search("", 10, 0)), ["Bravo", "Gamma", "Delta"]);
-        // A removed ID may come back in the same update.
         catalogue
             .apply(
                 Change::Update {
@@ -931,7 +874,6 @@ mod tests {
             titles(&catalogue.search("", 10, 0)),
             ["Bravo", "Delta", "Charlie"]
         );
-        // So it may at the front, as a history moves a copy made again to the top.
         catalogue
             .apply(
                 Change::Update {
@@ -957,7 +899,6 @@ mod tests {
             catalogue.apply(duplicate, LIMITS),
             Err(ChangeError::DuplicateId("e".into()))
         );
-        // Rows appended alone, as a catalogue's later parts are, are held by ID like the rest.
         let update = |append: Vec<Entry>, replace: Vec<Entry>, remove: &[&str]| Change::Update {
             prepend: vec![],
             append,

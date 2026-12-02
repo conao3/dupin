@@ -1,6 +1,3 @@
-// Dupin's built-in backdrop: the accent color flowing as warped noise. Each keystroke swells
-// it for a moment, and a band sweeps across while a file search runs.
-
 fn hash(p: vec2f) -> f32 {
     let q = fract(p * vec2f(123.34, 456.21));
     let r = q + dot(q, q + 45.32);
@@ -49,6 +46,5 @@ fn backdrop(p: vec2f, b: Backdrop) -> vec4f {
     let off = (p.x - sweep) / 80.0;
     alpha += b.searching * 0.12 * exp(-off * off);
 
-    // Fade in as the panel appears.
     return vec4f(rgb, alpha * smoothstep(0.0, 0.35, t));
 }

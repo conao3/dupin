@@ -103,8 +103,6 @@ impl Ui {
         );
     }
 
-    /// Run a file operation off the main thread and report its result back on it. A relaunch
-    /// waits until it has finished.
     fn on_file_worker<T: Send + 'static>(
         &self,
         action: FileAction,

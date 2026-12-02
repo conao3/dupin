@@ -1,19 +1,11 @@
-//! Clipboard history's lifetime. The bundled extension in extensions/clipboard-history keeps
-//! the history in its own encrypted storage and lists it; Dupin hands it the clipboard watch
-//! and the `[clipboard]` settings while the history is on, and deletes everything it stored as
-//! soon as it is turned off, and again at every start while it is off.
-
 use std::sync::{Arc, RwLock};
 
 use dupin_core::config;
 use dupin_extension_bridge::{Bridge, Origin, PackageId};
 
-/// The bundled extension that keeps and lists the history.
 pub(crate) const PACKAGE: &str = "clipboard-history";
 
 pub struct Clipboard {
-    /// What the clipboard service reads for every copy: the apps whose copies are never read
-    /// and the largest text and image kept, which every extension follows too.
     settings: Arc<RwLock<config::Clipboard>>,
     enabled: bool,
 }
@@ -30,17 +22,12 @@ impl Clipboard {
         self.settings.clone()
     }
 
-    /// Deletes what the history stored while it is off, however that came about: turned off in
-    /// the config file while Dupin was quit, or a deletion that quitting cut short. Nothing runs
-    /// for the history yet, so this waits for nothing.
     pub fn start(&self, bridge: &Bridge) {
         if !self.enabled {
             delete(bridge);
         }
     }
 
-    /// Follows `config`, and deletes what the history stored when it was turned off. Returns
-    /// whether the history was turned on or off.
     pub fn apply(&mut self, config: &config::Clipboard, bridge: &Bridge) -> bool {
         *self
             .settings
@@ -55,14 +42,11 @@ impl Clipboard {
     }
 }
 
-/// Deletes what the history stored off the panel's thread, since deleting waits for the
-/// history's requests already running.
 fn forget(bridge: &Bridge) {
     let bridge = bridge.clone();
     std::thread::spawn(move || delete(&bridge));
 }
 
-/// Deletes what the bundled history, and a copy of it in the extensions folder, stored.
 fn delete(bridge: &Bridge) {
     let packages = [
         (format!("bundled:{PACKAGE}"), Origin::Bundled),
@@ -83,18 +67,13 @@ struct FixtureEntry {
     text: Option<String>,
     #[serde(default)]
     files: Vec<std::path::PathBuf>,
-    /// A PNG, relative to the fixture, stored beside the entry as a copied image is.
     #[serde(default)]
     image: Option<std::path::PathBuf>,
-    /// The app it was copied from.
     #[serde(default)]
     source: Option<String>,
-    /// Seconds before the render.
     age: u64,
 }
 
-/// The bundled clipboard history's records, as its package stores them, from
-/// `DUPIN_HEADLESS_CLIPBOARD`, a JSON list of entries, oldest first.
 fn fixture_records(now_ms: u64) -> Vec<dupin_storage::NewRecord> {
     let Some(path) = std::env::var_os("DUPIN_HEADLESS_CLIPBOARD") else {
         return Vec::new();
@@ -159,7 +138,6 @@ fn fixture_records(now_ms: u64) -> Vec<dupin_storage::NewRecord> {
         .collect()
 }
 
-/// The width and height a PNG's header states.
 fn png_size(png: &[u8]) -> Option<(u32, u32)> {
     let header = png.strip_prefix(b"\x89PNG\r\n\x1a\n")?.get(8..16)?;
     let (width, height) = header.split_at(4);
@@ -169,8 +147,6 @@ fn png_size(png: &[u8]) -> Option<(u32, u32)> {
     ))
 }
 
-/// Storage for a headless run: a scratch store, gone with the process, holding the clipboard
-/// fixture in the bundled clipboard history's namespace, as copies it watched would have left.
 pub fn headless_storage() -> Option<dupin_extension_bridge::PackageStorage> {
     dupin_storage::scratch_process();
     let root = tempfile::Builder::new()
@@ -183,8 +159,6 @@ pub fn headless_storage() -> Option<dupin_extension_bridge::PackageStorage> {
     Some(dupin_extension_bridge::PackageStorage::new(storage))
 }
 
-/// Puts the clipboard fixture into `storage`, in the bundled clipboard history's namespace, as
-/// copies it watched would have left. Does nothing without `DUPIN_HEADLESS_CLIPBOARD`.
 pub fn seed_fixture(storage: &dupin_storage::Storage) {
     let records = fixture_records(crate::extensions::Clock::launcher().now_ms());
     if records.is_empty() {
@@ -214,8 +188,6 @@ pub fn seed_fixture(storage: &dupin_storage::Storage) {
 mod tests {
     use super::*;
 
-    /// A bridge over storage in `root` that holds a record in the bundled history's namespace,
-    /// and that namespace's folder.
     fn stored_history(root: &std::path::Path) -> (Bridge, std::path::PathBuf) {
         let package = PackageId::new(format!("bundled:{PACKAGE}")).unwrap();
         let namespace = dupin_extension_bridge::storage::namespace(&package, Origin::Bundled);

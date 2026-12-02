@@ -1,13 +1,3 @@
-//! Which loaded extensions run, by origin and by the user's choices, which the broker bridge
-//! keeps in encrypted storage.
-//!
-//! A user extension whose `name` matches a bundled one replaces it. A bundled package is known
-//! to the broker as `bundled:<name>`, so grants and choices made for it never pass to a package
-//! from the extensions folder that reuses its name. A user copy that is byte for byte the
-//! shipped revision is the bundled package; any other copy is a package of its own, with no
-//! bundled pre-grants. A package runs unless the user or the declared base turned it off; one
-//! never turned on runs on what the user types but can use nothing.
-
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -15,42 +5,28 @@ use dupin_extension_bridge::{Bridge, PackageId};
 
 use super::{Extension, Origin};
 
-/// How Settings describes where an extension came from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Bundled,
-    /// The user's copy of a bundled extension, byte for byte the same.
     Copy,
-    /// A package in the extensions folder with a bundled extension's name, changed from it: a
-    /// third-party package.
     Modified,
     User,
 }
 
-/// One extension as Settings lists it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Listed {
     pub package: PackageId,
     pub title: String,
-    /// `None` for a package that ships as a built-in answering the main search.
     pub keyword: Option<String>,
-    /// The package's own icon.
     pub icon: Option<dupin_core::Icon>,
     pub kind: Kind,
-    /// Whether its keyword reaches it now; one that runs can lose its keyword to another
-    /// command.
     pub registered: bool,
-    /// Its catalogue answers the main search too.
     pub main_search: bool,
-    /// It answers a built-in command, under that command's keywords and behind its setting,
-    /// rather than its own keyword.
     pub built_in: bool,
 }
 
 pub struct Packages {
     bridge: Bridge,
-    /// `None` while the bundled folder's scan is on its way: until it lands, a user extension
-    /// could take a bundled keyword or pass for a package of its own.
     bundled: Option<Vec<Arc<Extension>>>,
     user: Vec<Arc<Extension>>,
 }
@@ -64,13 +40,10 @@ impl Packages {
         }
     }
 
-    /// Holds back every extension until the next bundled scan lands.
     pub fn await_bundled(&mut self) {
         self.bundled = None;
     }
 
-    /// Takes a folder's latest scan and tells the broker which revisions shipped with Dupin and
-    /// which revision of each package is present.
     pub fn set(&mut self, origin: Origin, extensions: Vec<Arc<Extension>>) {
         match origin {
             Origin::Bundled => self.bundled = Some(extensions),
@@ -78,7 +51,6 @@ impl Packages {
         }
         let fixture = super::fixtures::headless();
         for extension in self.bundled.iter().flatten() {
-            // A fixture's consent is every grant its package has, as `dupin ext test` replays it.
             if fixture.is_some_and(|fixture| fixture.renders(extension)) {
                 continue;
             }
@@ -104,8 +76,6 @@ impl Packages {
         }
     }
 
-    /// Every loaded extension that isn't replaced, bundled ones first, once the bundled ones
-    /// are known. A user copy identical to the shipped package is the shipped package.
     pub fn present(&self) -> Vec<(Kind, Arc<Extension>)> {
         let Some(bundled) = self.bundled.as_deref() else {
             return Vec::new();
@@ -124,8 +94,6 @@ impl Packages {
             .collect()
     }
 
-    /// The extensions to register, bundled ones first, so a user extension never takes a
-    /// bundled one's keyword.
     pub fn active(&self) -> Vec<Arc<Extension>> {
         self.present()
             .into_iter()
@@ -134,7 +102,6 @@ impl Packages {
             .collect()
     }
 
-    /// Each present extension, with `registered` telling which ones own their keyword.
     pub fn listing(&self, registered: impl Fn(&Extension) -> bool) -> Vec<Listed> {
         self.present()
             .into_iter()
@@ -168,7 +135,6 @@ mod tests {
         Grants::new(Some(Arc::new(Storage::new(dir.join("storage"), key))))
     }
 
-    /// A bridge that saves to encrypted storage in `dir` under `key`, or to nowhere.
     fn bridge(saved: Option<(&std::path::Path, &DataKey)>) -> Bridge {
         match saved {
             Some((dir, key)) => {

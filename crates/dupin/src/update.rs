@@ -1,16 +1,3 @@
-//! Self-update for the signed release builds.
-//!
-//! The release packaging writes the channel's feed URL into Info.plist (`DupinUpdateFeed`);
-//! a build without one (Nix, `cargo run`) never updates, since Nix owns its store paths. The
-//! feed is a small JSON file beside the release's zip. A newer build is unpacked beside the
-//! installed bundle, in a `.Dupin-update-` folder of its own, and kept only when it satisfies
-//! the running bundle's own designated requirement (same bundle identifier, same Developer ID team) and
-//! Gatekeeper accepts it. The installed bundle stays untouched until Dupin restarts into the
-//! update or quits: then one `renamex_np(RENAME_SWAP)` exchanges the two, so the install path
-//! is never empty, and the replaced bundle waits in the staging folder for the next launch to
-//! remove it. A copy that can't replace itself (a read-only folder, App Translocation) only
-//! says where to download the update. `DUPIN_DISABLE_UPDATES=1` turns the updater off.
-
 use dupin_spawn::Command;
 use std::ffi::CString;
 use std::os::unix::ffi::OsStrExt;
@@ -25,20 +12,14 @@ use serde::Deserialize;
 use crate::prefs::Prefs;
 use crate::ui::Ui;
 
-/// Long enough after launch not to compete with the first app scan and the panel's warm-up.
 const FIRST_CHECK: Duration = Duration::from_secs(60);
 const INTERVAL: Duration = Duration::from_hours(6);
-/// The name the release zip gives the bundle, whatever the user renamed the installed copy to.
 const ARCHIVED_BUNDLE: &str = "Dupin.app";
-/// What a staging folder beside the installed bundle is named with. Only folders with this
-/// prefix are ever removed.
 const PREFIX: &str = ".Dupin-update-";
 
-/// What a channel's `update.json` says about its newest build.
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 pub struct Feed {
     pub version: String,
-    /// `CFBundleVersion`: the commit count of the build, which only grows along `main`.
     pub build: u64,
     pub url: String,
     pub sha256: String,
@@ -50,18 +31,13 @@ impl Feed {
     }
 }
 
-/// How this copy takes an update.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Method {
-    /// Stage it beside the bundle and swap it in.
     Install,
-    /// Point at the download: the bundle can't be replaced in place.
     DownloadOnly,
 }
 
 impl Method {
-    /// Replacing the bundle renames it within its folder, so both must be writable, and a
-    /// Gatekeeper App Translocation copy is a read-only mount that disappears with the process.
     fn of(bundle: &Path, writable: impl Fn(&Path) -> bool) -> Method {
         let translocated = bundle.components().any(|c| c.as_os_str() == "AppTranslocation");
         if !translocated && writable(bundle) && bundle.parent().is_some_and(&writable) {
@@ -82,12 +58,10 @@ fn off_by_env() -> bool {
     std::env::var_os("DUPIN_DISABLE_UPDATES").is_some_and(|v| v == "1")
 }
 
-/// The running build, when it can update itself.
 struct Installed {
     bundle: PathBuf,
     feed: String,
     build: u64,
-    /// The bundle's designated requirement, which an update must satisfy.
     requirement: String,
     method: Method,
 }
@@ -112,13 +86,11 @@ impl Installed {
     }
 }
 
-/// What a check found newer than the running build.
 enum Found {
     Staged(Staged),
     Download { version: String, url: String },
 }
 
-/// A verified update unpacked beside the bundle it replaces.
 #[derive(Debug)]
 struct Staged {
     update: PathBuf,
@@ -126,23 +98,16 @@ struct Staged {
     version: String,
 }
 
-/// Where the updater is, as Settings shows it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Status {
-    /// `DUPIN_DISABLE_UPDATES`, or a build that isn't signed with a Developer ID.
     Off,
-    /// No check has run yet.
     Idle,
     Checking,
     Downloading,
     Current,
     Failed(String),
-    /// Staged; installs on restart or quit.
     Ready(String),
-    /// A newer build this copy can't install itself.
-    Download {
-        url: String,
-    },
+    Download { url: String },
 }
 
 impl Status {
@@ -161,7 +126,6 @@ impl Status {
         }
     }
 
-    /// What "Update Dupin" tells the user this status means, `version` being the running build's.
     pub fn outcome(&self, version: &str) -> String {
         match self {
             Status::Off => "Updates are off for this copy of Dupin.".into(),
@@ -177,7 +141,6 @@ impl Status {
         }
     }
 
-    /// Whether "Check for Updates" can start a check now.
     pub fn can_check(&self) -> bool {
         matches!(
             self,
@@ -186,21 +149,17 @@ impl Status {
     }
 }
 
-/// The updater's state, shared by its worker, the panel and Settings.
 #[derive(Clone)]
 pub struct Updater {
     shared: Arc<Shared>,
 }
 
 struct Shared {
-    /// `auto_update` in config.toml; the next scheduled check reads it.
     enabled: AtomicBool,
-    /// This build has an update feed, so Settings shows its updates.
     available: bool,
     download_only: bool,
     version: String,
     inner: Mutex<Inner>,
-    /// Set by "Check for Updates"; the worker waits on it between checks.
     wake: Mutex<bool>,
     signal: Condvar,
     prefs: AppHandle<Prefs>,
@@ -209,16 +168,11 @@ struct Shared {
 struct Inner {
     status: Status,
     staged: Option<Staged>,
-    /// The bundles were swapped. A second swap would exchange them back, so nothing stages or
-    /// swaps again in this process.
     applied: bool,
-    /// Checks that have ended, whatever they found. A caller that asked for one waits for this
-    /// to move rather than for a status it might never see.
     finished: u64,
 }
 
 impl Updater {
-    /// Start checking the channel's feed, when this build has one.
     pub fn start(enabled: bool, panel: AppHandle<Ui>, prefs: AppHandle<Prefs>) -> Updater {
         let installed = if off_by_env() {
             Ok(None)
@@ -272,7 +226,6 @@ impl Updater {
         self.shared.available
     }
 
-    /// `CFBundleShortVersionString` of the running build.
     pub fn version(&self) -> &str {
         &self.shared.version
     }
@@ -285,7 +238,6 @@ impl Updater {
         self.shared.download_only
     }
 
-    /// Turning updates on checks at once rather than at the next interval.
     pub fn set_enabled(&self, enabled: bool) {
         let was = self.shared.enabled.swap(enabled, Ordering::Relaxed);
         if enabled && !was {
@@ -293,8 +245,6 @@ impl Updater {
         }
     }
 
-    /// Ask for a check and wait for it to end; its outcome is then `status()`. `None` when none
-    /// was started, or it didn't end within `limit`.
     pub fn check_and_wait(&self, limit: Duration) -> Option<Status> {
         if !self.status().can_check() {
             return None;
@@ -319,12 +269,10 @@ impl Updater {
         self.shared.signal.notify_all();
     }
 
-    /// Open the download a copy that can't install the update itself needs.
     pub fn open_download(&self) {
         let Status::Download { url } = self.status() else {
             return;
         };
-        // The feed is unsigned: open a web page, never a file or another app's URL scheme.
         if !url.starts_with("https://") {
             return crate::log::warn(&format!("not opening the update download {url}"));
         }
@@ -333,7 +281,6 @@ impl Updater {
         }
     }
 
-    /// Swap in the staged update. `Ok(false)` means no update was staged.
     pub fn install_staged(&self) -> Result<bool, String> {
         let Some(staged) = self.take_staged() else {
             return Ok(false);
@@ -349,7 +296,6 @@ impl Updater {
         }
     }
 
-    /// Quitting with an update staged installs it for the next launch.
     pub fn install_on_quit(&self) {
         let Some(staged) = self.take_staged() else { return };
         if let Err(e) = swap(&staged.update, &staged.installed) {
@@ -357,7 +303,6 @@ impl Updater {
         }
     }
 
-    /// The staged update, which no later call sees: whoever takes it swaps.
     fn take_staged(&self) -> Option<Staged> {
         let mut inner = self.shared.lock();
         let staged = inner.staged.take()?;
@@ -366,12 +311,10 @@ impl Updater {
     }
 }
 
-/// Whether this build updates itself, so "Update Dupin" has something to do.
 pub fn offered() -> bool {
     has_feed() && !off_by_env()
 }
 
-/// Whether this build has a channel to update from at all.
 pub fn has_feed() -> bool {
     dupin_mac::bundle::info_string("DupinUpdateFeed").is_some()
 }
@@ -386,7 +329,6 @@ impl Shared {
         self.prefs.update(|_, _| {});
     }
 
-    /// Wait `delay` or until "Check for Updates"; true when asked.
     fn wait(&self, delay: Duration) -> bool {
         let deadline = SystemTime::now() + delay;
         let mut asked = self.wake.lock().unwrap_or_else(|e| e.into_inner());
@@ -439,8 +381,6 @@ fn run(shared: &Shared, installed: &Installed, panel: &AppHandle<Ui>) {
     }
 }
 
-/// Keep `staged` for the restart, unless a swap already happened: the folder it is in then
-/// may hold nothing else this process needs.
 fn adopt(shared: &Shared, staged: Staged, panel: &AppHandle<Ui>) {
     let mut inner = shared.lock();
     if inner.applied {
@@ -458,8 +398,6 @@ fn adopt(shared: &Shared, staged: Staged, panel: &AppHandle<Ui>) {
     panel.update(|s, tx| s.updated(tx));
 }
 
-/// Stage the feed's build if it is newer, or say where to get it when this copy can't
-/// install it.
 fn check(shared: &Shared, installed: &Installed) -> Result<Option<Found>, String> {
     let feed = Feed::parse(&output(curl(Duration::from_secs(60)).arg(&installed.feed))?)?;
     if feed.build <= installed.build {
@@ -477,8 +415,6 @@ fn check(shared: &Shared, installed: &Installed) -> Result<Option<Found>, String
     }))
 }
 
-/// Download, unpack and verify the feed's build in its own folder beside the installed
-/// bundle, on the same volume so the swap is one rename.
 fn stage(installed: &Installed, feed: &Feed) -> Result<Staged, String> {
     let parent = installed
         .bundle
@@ -498,8 +434,6 @@ fn stage(installed: &Installed, feed: &Feed) -> Result<Staged, String> {
     }
 }
 
-/// A new folder under a name nobody can claim first: the parent may be a shared folder
-/// another user can create entries in.
 fn staging_folder(parent: &Path) -> Result<PathBuf, String> {
     tempfile::Builder::new()
         .prefix(PREFIX)
@@ -545,8 +479,6 @@ fn unpack_and_verify(installed: &Installed, feed: &Feed, folder: &Path) -> Resul
     )
     .map_err(|e| format!("Gatekeeper rejects the update: {e}"))?;
 
-    // The feed is unsigned; the bundle's own Info.plist is covered by its signature, so it,
-    // not the feed, decides that the update is newer and on this channel.
     let build = info_value(&new, "CFBundleVersion")?
         .parse::<u64>()
         .map_err(|_| "the update's CFBundleVersion is not a build number")?;
@@ -562,8 +494,6 @@ fn unpack_and_verify(installed: &Installed, feed: &Feed, folder: &Path) -> Resul
     Ok(new)
 }
 
-/// Exchange the two bundles in one step: afterwards `installed` holds the update and
-/// `update` the bundle it replaced.
 fn swap(update: &Path, installed: &Path) -> std::io::Result<()> {
     let from = CString::new(update.as_os_str().as_bytes())?;
     let to = CString::new(installed.as_os_str().as_bytes())?;
@@ -574,8 +504,6 @@ fn swap(update: &Path, installed: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Remove the staging folders beside `bundle`: the bundle an update replaced, or an update
-/// never installed. A link with the prefix stays, and so does the bundle itself.
 fn remove_beside(bundle: &Path) {
     let Some(entries) = bundle.parent().and_then(|p| std::fs::read_dir(p).ok()) else {
         return;
@@ -596,7 +524,6 @@ fn remove_beside(bundle: &Path) {
     }
 }
 
-/// curl that fails on HTTP errors and gives up on a stalled server.
 fn curl(max: Duration) -> Command {
     crate::http::curl(max, &["--location"])
 }
@@ -610,11 +537,8 @@ fn info_value(bundle: &Path, key: &str) -> Result<String, String> {
     Ok(value.trim().to_owned())
 }
 
-/// `bundle`'s designated requirement, when it is signed with a Developer ID: what marks an
-/// official release, which alone updates itself and sends the telemetry ping.
 pub(crate) fn developer_id_requirement(bundle: &Path) -> Result<String, String> {
     let requirement = designated_requirement(bundle)?;
-    // An ad-hoc signature's requirement is its own hash, which no other build satisfies.
     if !requirement.contains("anchor apple generic") {
         return Err(format!("{} is not signed with a Developer ID", bundle.display()));
     }
@@ -633,7 +557,6 @@ fn designated_requirement(bundle: &Path) -> Result<String, String> {
         .ok_or_else(|| format!("{} has no designated requirement", bundle.display()))
 }
 
-/// Run to completion; stdout on success, stderr as the error otherwise.
 fn output(command: &mut Command) -> Result<String, String> {
     let program = command.get_program().to_string_lossy().into_owned();
     let out = command

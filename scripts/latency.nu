@@ -1,18 +1,5 @@
 #!/usr/bin/env nu
 
-# Keypress-to-results latency: how long Dupin takes from a typed key to the first frame
-# showing every provider's results for the new query.
-#
-# `run` measures each scenario in scripts/latency/scenarios.toml headless, with fixtures,
-# and writes the percentiles as JSON. `compare` holds one result set against another (main
-# against a pull request), and `parity` holds each feature's other implementations against
-# its native one: the same run's, or the one `baseline` recorded from the last commit that had
-# it, scaled by how fast this run's machine measured the native control against that one's.
-# `fetch-main` downloads the results of the main build a pull request merged onto, and `report`
-# renders the pull request's against them, scaled by the control the same way, as the Markdown
-# of the Latency comment workflow's comment; it never fails on a regression. See
-# docs/development.md, "Keypress latency".
-
 use latency/measure.nu [measure-all resolve stage-names]
 use main-build.nu find-main-artifact
 
@@ -20,9 +7,6 @@ def main []: nothing -> nothing {
     help main
 }
 
-# The implementations of `features` to measure, `implementation` alone when it is given, grouped
-# by the display each simulates. Each is resolved against its whole feature before the grouping,
-# since one may extend an implementation that another display's group, or no group, holds.
 export def display-groups [features: record, implementation?: string]: nothing -> list<record> {
     let chosen = $features
     | items {|feature, implementations|
@@ -45,11 +29,6 @@ export def display-groups [features: record, implementation?: string]: nothing -
     }
 }
 
-# The scenarios of `catalogue` with only the native implementations that `checkout`, a checkout
-# of another commit, declares, each config and `extensions` folder read from it. A native
-# baseline is that commit's app measured by this benchmark: its implementations are what parity
-# compares, while the scenarios and the harness are this commit's, so each result carries the
-# fingerprint a port measured here does.
 export def native-at [catalogue: record, checkout: path]: nothing -> record {
     let declared = $checkout | path join scripts/latency/scenarios.toml
     if not ($declared | path exists) {
@@ -71,11 +50,6 @@ export def native-at [catalogue: record, checkout: path]: nothing -> record {
     {features: $features, scenarios: $catalogue.scenarios}
 }
 
-# `measure-all` once for each display the implementations simulate, with
-# `DUPIN_HEADLESS_DISPLAY` set to it; an implementation's `display` (`<width>x<height>` points of
-# usable area) sizes the panel's list as such a display would, and one without it gets the
-# panel's default. An implementation inherits it through `extends`. The rest of the measurement
-# is measure.nu's, unchanged, so what a recorded baseline means stays the same.
 def measure-displays [
     catalogue: record
     bin: path
@@ -166,8 +140,6 @@ def "main run" [
     )
 }
 
-# The regression `compare` and `report` allow: this percent of the baseline's p95 or the floor,
-# whichever is larger.
 export const COMPARE_TOLERANCE = 10.0
 export const COMPARE_FLOOR = 1ms
 
@@ -200,14 +172,7 @@ def "main compare" [
     judge $pairs $tolerance $floor $report $summary "Keypress latency"
 }
 
-# The least regression `parity` allows. Native p95 varies by about a quarter of a millisecond
-# between CI runs, so `compare`'s 1 ms would let a port of a scenario that takes 1.4 ms be 70%
-# slower and pass.
 export const PARITY_FLOOR = 500us
-
-# The native feature every run measures, so a baseline recorded on one machine can be held to a
-# run on another: the recorded p95 is scaled by this run's control p95 over the one recorded
-# with it. Runners of one class differ in speed by more than parity's tolerance.
 export const CONTROL = "search"
 
 # Hold every implementation other than `native` against the native one of the same scenario:
@@ -259,10 +224,6 @@ def "main parity" [
     judge $pairs $tolerance $floor false $summary "Extension parity"
 }
 
-# Each implementation other than `native` in `results`, paired with the run's native result of
-# its scenario or, failing that, the one `recorded` from the last commit that had it. A recorded
-# one comes with its `control`: the control scenarios recorded beside it, each with this run's
-# result of it, and `scale`, this run's control p95 over the recorded one, once the run has all.
 export def parity-pairs [results: list<record>, recorded: list<record>]: nothing -> list<record> {
     $results | where implementation != "native" | each {|result|
         let native = $results | where id == $result.id and implementation == "native" | get 0?
@@ -297,9 +258,6 @@ def control-of [results: list<record>, recorded]: nothing -> any {
     }
 }
 
-# The scenarios of `pairs` held to a recorded native result that another version of the
-# benchmark measured: its `fingerprint` differs from the candidate's, or it predates them, or one
-# of its control scenarios' differs from this run's.
 export def stale [pairs: list<record>]: nothing -> list<string> {
     $pairs
     | where {|pair|
@@ -313,25 +271,18 @@ export def stale [pairs: list<record>]: nothing -> list<string> {
     | each {|pair| $"($pair.candidate.id) [($pair.candidate.implementation)]" }
 }
 
-# The scenarios of `pairs` held to a recorded native result that cannot be scaled to this run:
-# it was recorded without a control, or the run lacks one of its control scenarios.
 export def uncontrolled [pairs: list<record>]: nothing -> list<string> {
     $pairs
     | where {|pair| $pair.recorded and $pair.control?.scale? == null }
     | each {|pair| $"($pair.candidate.id) [($pair.candidate.implementation)]" }
 }
 
-# The scenarios of `pairs` with nothing to hold them to: no native result, no recorded one and no
-# `budget_ms`. `compare` reports such a scenario as `new`, but for `parity` it is a port whose
-# native implementation went without its baseline being recorded.
 export def unheld [pairs: list<record>]: nothing -> list<string> {
     $pairs
     | where {|pair| $pair.baseline == null and $pair.candidate.budget_ms? == null }
     | each {|pair| $"($pair.candidate.id) [($pair.candidate.implementation)]" }
 }
 
-# The recorded scenarios `results` has no result for. In CI that is a port whose scenario was
-# dropped or renamed, which would otherwise go unmeasured.
 export def unmeasured [results: list<record>, recorded: list<record>]: nothing -> list<string> {
     let ids = $results | get id
     $recorded | get id | where {|id| $id not-in $ids }
@@ -438,10 +389,6 @@ def "main baseline" [
     print --stderr $"recorded ($recorded | length) scenarios of ($feature) from ($commits.0) in ($out)"
 }
 
-# Each pair's verdict: `regressed` when the candidate's p95 exceeds the baseline's by more than
-# `tolerance` percent of it or `floor`, whichever is larger, after a recorded baseline is
-# multiplied by its control's `scale`. Without a baseline, `regressed` when it exceeds the
-# candidate's own `budget_ms`, and `new` when it has none.
 export def verdicts [pairs: list<record>, tolerance: float, floor: duration]: nothing -> table {
     $pairs | each {|pair|
         let cand = $pair.candidate
@@ -569,9 +516,6 @@ def "main report" [
     )
 }
 
-# The fields of `run`'s results that `report` reads, each checked. The report reads a pull
-# request's results with a token that can comment, so every name it prints must be one a
-# scenario could have and every figure a number.
 export def checked-results []: any -> list<record> {
     let results = $in
     if not (($results | describe) =~ '^(list|table)') {
@@ -624,7 +568,6 @@ export def checked-results []: any -> list<record> {
     $checked
 }
 
-# `fetch-main`'s output, checked as `checked-results` checks a run's.
 export def checked-main []: any -> record {
     let main = $in
     let run = $main | get --optional run | default {}
@@ -663,11 +606,6 @@ export def checked-main []: any -> record {
     }
 }
 
-# Each scenario of `results` against main's, held as `compare` holds it, but with main's p95
-# first multiplied by `scale`: this run's median native CONTROL p95 over main's, as `parity`
-# scales a recorded baseline, so a slower runner does not read as a slower pull request. The
-# control scenarios are held to main's unscaled, since the scale is made of them. Nothing is
-# scaled when the two did not measure the same control scenarios.
 export def against-main [
     results: list<record>
     main
@@ -749,9 +687,6 @@ export def against-main [
     }
 }
 
-# The comment's Markdown. `compared` is `against-main`'s record, `main` the run main's results
-# came from, or nothing, and `context` the repository, the pull request's head and the run that
-# measured it.
 export def render [compared: record, main, context: record]: nothing -> string {
     let short = {|commit: string|
         $commit | str substring 0..6
@@ -920,8 +855,6 @@ def stage-tables [regressed: list<record>, scale]: nothing -> string {
     ] | str join "\n\n"
 }
 
-# The comparison as data, for an agent reading the comment: every flagged scenario with its
-# figures and stages, in milliseconds.
 export def machine-summary [compared: record, main, commit]: nothing -> record {
     let round = {|value|
         if $value == null {

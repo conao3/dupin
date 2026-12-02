@@ -7,20 +7,13 @@ use crate::request::{Request, Resolved};
 use crate::scope::{OsPermission, PackageId, Revision, Scope, ScopeKey};
 use crate::store::{Base, BasePackage, Local, LocalPackage, LocalStore, Record, StoreError};
 
-/// What prompted an operation. Only the host sets this, from input it received itself; guest
-/// code can't claim an activation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Trigger {
-    /// Work nobody asked for just now, such as a watch callback or a refresh.
     Background,
-    /// A search or view request while the user types.
     Query,
-    /// A deliberate user action: Enter, a pressed action, a submitted form.
     Activation,
 }
 
-/// What the OS reports for an [`OsPermission`]. The host reads it without prompting and
-/// passes it to [`Broker::set_os_access`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OsAccess {
     Allowed,
@@ -29,14 +22,9 @@ pub enum OsAccess {
     Restricted,
 }
 
-/// Stamps a package's in-flight work, cached results and actions. Any loss of authority
-/// moves the package to a new generation, so everything stamped with an older one is dropped.
-/// Generations never repeat within a process, so granting again can't revive old work.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Generation(u64);
 
-/// Authority for one operation. Check it again with [`Broker::validate`] before releasing the
-/// operation's result or performing its effect.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Permit {
     package: PackageId,
@@ -55,13 +43,10 @@ impl Permit {
         self.generation
     }
 
-    /// The declared scope this operation runs under, with its bounds (quota, retention,
-    /// calendar window).
     pub fn scope(&self) -> &Scope {
         &self.scope
     }
 
-    /// The root or executable the user picked for a files or exec scope.
     pub fn binding(&self) -> Option<&Path> {
         self.binding.as_deref()
     }
@@ -78,17 +63,12 @@ pub enum Decision {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Denial {
     NotInstalled,
-    /// The request came from a revision that has since been replaced.
     StaleRevision,
-    /// The saved grants couldn't be read, so no extension gets access.
     GrantsUnreadable,
     Disabled,
     Invalid(String),
     Undeclared(ScopeKey),
-    OutOfScope {
-        key: ScopeKey,
-        reason: String,
-    },
+    OutOfScope { key: ScopeKey, reason: String },
     NeedsActivation,
     Revoked(ScopeKey),
     DeniedByBase(ScopeKey),
@@ -98,20 +78,15 @@ pub enum Denial {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConsentNeeded {
-    /// The revision and declared scope to show the user. [`Broker::consent`] takes them back
-    /// and refuses them once the installed declaration differs.
     pub revision: Revision,
     pub scope: Scope,
     pub reason: ConsentReason,
-    /// Whether the host may ask now. It asks only for a deliberate action, never while the
-    /// user types or in the background.
     pub may_prompt: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ConsentReason {
     NotGranted,
-    /// A new revision widened a scope the user had approved.
     Changed,
     OsAccess(OsPermission),
 }
@@ -123,7 +98,6 @@ pub enum GrantSource {
     Bundled,
 }
 
-/// A declared scope's standing, for Settings and the lock file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ConsentState {
     Granted(GrantSource),
@@ -133,7 +107,6 @@ pub enum ConsentState {
     Undecided,
 }
 
-/// One package scope that also needs an OS permission, for Settings → Permissions.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OsConsumer {
     pub permission: OsPermission,
@@ -143,23 +116,17 @@ pub struct OsConsumer {
     pub granted: bool,
 }
 
-/// What a manifest load or update did to the package's grants. It never grants anything.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Reconciliation {
-    /// Approved scopes this revision declares no wider, still granted.
     pub kept: Vec<ScopeKey>,
-    /// Approved scopes this revision widens, which need consent again.
     pub changed: Vec<ScopeKey>,
-    /// Decisions about scopes this revision no longer declares, forgotten.
     pub dropped: Vec<ScopeKey>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BrokerError {
     NotInstalled,
-    /// The approval was for a revision that has since been replaced.
     StaleRevision,
-    /// The installed revision declares the scope differently from what the user approved.
     DeclarationChanged(ScopeKey),
     Undeclared(ScopeKey),
     DeniedByBase(ScopeKey),
@@ -191,7 +158,6 @@ impl fmt::Display for BrokerError {
 
 impl std::error::Error for BrokerError {}
 
-/// Why [`Broker::change_saved`] left the user's decisions as they were.
 #[derive(Debug)]
 pub enum SaveError {
     Refused(BrokerError),
@@ -237,7 +203,6 @@ impl fmt::Display for Denial {
     }
 }
 
-/// A revision that ships inside Dupin, and whether it is on before anyone chooses.
 struct Bundled {
     revision: Revision,
     on: bool,
@@ -261,13 +226,8 @@ enum Effective {
     Unreadable,
 }
 
-/// The host's single authority over extension access. Every state change goes through an
-/// explicit call: loading or reloading a manifest ([`Broker::install`]) only ever narrows
-/// what a package holds.
 pub struct Broker {
     base: Base,
-    // The base read at startup. A base replaced while running may take authority away but
-    // grants nothing new until the next launch, as a reload must never grant.
     ceiling: Base,
     local: Local,
     bundled: BTreeMap<PackageId, Bundled>,
@@ -301,17 +261,10 @@ impl Broker {
         }
     }
 
-    /// Records a first-party package that ships inside Dupin. While the installed revision of
-    /// `id` is exactly this one, its scopes are pre-granted and it is on unless `on` is false,
-    /// in which case it stays off until someone turns it on; a modified copy is any other
-    /// revision and gets neither.
     pub fn set_bundled(&mut self, id: PackageId, revision: Revision, on: bool) {
         self.bundled.insert(id, Bundled { revision, on });
     }
 
-    /// Loads or updates a package's declaration. Scopes it no longer declares lose their
-    /// grants but keep revocations; approvals it widens need consent again; nothing new is
-    /// granted.
     pub fn install(
         &mut self,
         id: PackageId,
@@ -339,7 +292,6 @@ impl Broker {
         report
     }
 
-    /// Brings the user's decisions about `id` in line with what `revision` declares.
     fn reconcile(
         &mut self,
         id: &PackageId,
@@ -355,8 +307,6 @@ impl Broker {
         {
             package.scopes.retain(|key, record| {
                 let Some(declared) = capabilities.get(key) else {
-                    // A revocation must outlive the declaration, or a later revision that
-                    // declares the scope again would get a base or bundled pre-grant back.
                     if matches!(record, Record::Revoked) {
                         return true;
                     }
@@ -383,7 +333,6 @@ impl Broker {
         report
     }
 
-    /// Forgets the package and the user's decisions about it; reinstalling starts over.
     pub fn uninstall(&mut self, id: &PackageId) -> bool {
         let removed = self.installed.remove(id).is_some();
         if let Some(packages) = self.local.packages.as_mut() {
@@ -429,17 +378,12 @@ impl Broker {
         }
     }
 
-    /// Whether the installed revision of `id` is a bundled package that ships off, so its own
-    /// switch is the only one that turns its feature on.
     pub fn ships_off(&self, id: &PackageId) -> bool {
         self.installed
             .get(id)
             .is_some_and(|installed| self.pristine(id, &installed.revision) && self.off_until_chosen(id))
     }
 
-    /// Whether the user or the base turned the package off, or it ships off and nobody has
-    /// turned it on, rather than never turning it on. Unreadable grants count as off, since a
-    /// choice they hold can't be known.
     pub fn is_turned_off(&self, id: &PackageId) -> bool {
         let Some(installed) = self.installed.get(id) else {
             return true;
@@ -456,15 +400,10 @@ impl Broker {
         }
     }
 
-    /// The installed revision, for a host that lists [`Broker::consents`] and later passes
-    /// what it showed to [`Broker::consent`].
     pub fn revision(&self, id: &PackageId) -> Option<&Revision> {
         self.installed.get(id).map(|installed| &installed.revision)
     }
 
-    /// Records the user's approval of `scope` as declared by `revision`, exactly as the host
-    /// showed it, and refuses it if the installed declaration has since changed. `binding`
-    /// is the absolute path the user picked for a files or exec scope.
     pub fn consent(
         &mut self,
         id: &PackageId,
@@ -520,8 +459,6 @@ impl Broker {
         Ok(())
     }
 
-    /// Takes a scope away at once, whoever granted it. Work stamped with the package's current
-    /// generation is dropped.
     pub fn revoke(&mut self, id: &PackageId, key: &ScopeKey) -> Result<(), BrokerError> {
         let installed = self.installed.get(id).ok_or(BrokerError::NotInstalled)?;
         if installed.capabilities.get(key).is_none() {
@@ -541,9 +478,6 @@ impl Broker {
         Ok(())
     }
 
-    /// Takes a newly read declarative base. Denials and removals apply at once; grants and
-    /// enables it adds wait for the next launch. Returns the packages whose in-flight work is
-    /// dropped.
     pub fn replace_base(&mut self, base: Base) -> Vec<PackageId> {
         if base == self.base {
             return Vec::new();
@@ -556,10 +490,6 @@ impl Broker {
         ids
     }
 
-    /// Takes the user's decisions once they are read, after starting from unreadable ones while
-    /// the store was opened. Each installed package is reconciled with its declaration as
-    /// [`Broker::install`] does. Returns the packages whose decisions changed, whose in-flight
-    /// work is dropped.
     pub fn replace_local(&mut self, local: Local) -> Vec<PackageId> {
         let previous = std::mem::replace(&mut self.local, local);
         let installed: Vec<_> = self
@@ -614,7 +544,6 @@ impl Broker {
         self.installed.get(id).map(|installed| installed.generation)
     }
 
-    /// Decides one operation at dispatch.
     pub fn check(
         &self,
         id: &PackageId,
@@ -680,8 +609,6 @@ impl Broker {
         })
     }
 
-    /// Whether a permit still holds, checked before an operation's result is released or its
-    /// effect performed.
     #[must_use]
     pub fn validate(&self, permit: &Permit) -> bool {
         let Some(installed) = self.installed.get(&permit.package) else {
@@ -707,7 +634,6 @@ impl Broker {
                 .is_none_or(|permission| self.os_access(permission) == OsAccess::Allowed)
     }
 
-    /// Every declared scope of the package and where it stands.
     pub fn consents(&self, id: &PackageId) -> Vec<(Scope, ConsentState)> {
         let Some(installed) = self.installed.get(id) else {
             return Vec::new();
@@ -728,8 +654,6 @@ impl Broker {
             .collect()
     }
 
-    /// Installed package scopes that need an OS permission, so Settings → Permissions can list
-    /// extensions beside the built-in features that use the same permission.
     pub fn os_consumers(&self) -> Vec<OsConsumer> {
         self.installed
             .iter()
@@ -752,12 +676,10 @@ impl Broker {
             .collect()
     }
 
-    /// The user's decisions as they stand, to pass to [`Broker::save`] after a change.
     pub fn decisions(&self) -> Local {
         self.local.clone()
     }
 
-    /// Writes to `store` the record of each package whose decisions changed since `before`.
     pub fn save(&self, store: &mut dyn LocalStore, before: &Local) -> Result<(), StoreError> {
         let changes = self.local.changes(before)?;
         if changes.is_empty() {
@@ -766,9 +688,6 @@ impl Broker {
         store.write(changes).map_err(StoreError::Write)
     }
 
-    /// Makes `change` to the user's decisions and saves them to `store`. If either step fails,
-    /// the decisions are left as they were, so the broker never enforces a choice the store
-    /// doesn't hold.
     pub fn change_saved<T>(
         &mut self,
         store: &mut dyn LocalStore,
@@ -786,8 +705,6 @@ impl Broker {
         changed
     }
 
-    /// Forgets the user's decisions about `id`, as removing the package does, while it stays
-    /// loaded. A package that later takes the name starts afresh.
     pub fn forget(&mut self, id: &PackageId) -> Result<(), BrokerError> {
         let packages = self
             .local
@@ -823,9 +740,6 @@ impl Broker {
             .filter_map(move |base| base.package(id))
     }
 
-    /// Whether the current base or the one read at startup holds an entry for `id` that
-    /// couldn't be read. Whatever it denied is unknown, so it denies everything and keeps the
-    /// package off.
     fn base_rejects(&self, id: &PackageId) -> bool {
         self.base.rejects(id) || self.ceiling.rejects(id)
     }
@@ -834,8 +748,6 @@ impl Broker {
         self.base_rejects(id) || self.base_packages(id).any(|package| package.deny.contains(key))
     }
 
-    /// A base disable applies to every revision, like a denial; an enable only to the
-    /// revision it names, if it names one.
     fn base_enabled(&self, id: &PackageId, revision: &Revision) -> Option<bool> {
         if self.base_rejects(id)
             || self
@@ -852,8 +764,6 @@ impl Broker {
         (enables(&self.base) && enables(&self.ceiling)).then_some(true)
     }
 
-    /// The base's grant of `key` for this revision, which both the current base and the one
-    /// read at startup must make, with the same binding.
     fn base_grant(&self, id: &PackageId, revision: &Revision, key: &ScopeKey) -> Option<Option<PathBuf>> {
         let grant = |base: &Base| {
             base.package(id)
@@ -904,8 +814,6 @@ impl Broker {
                 binding,
             };
         }
-        // Only the current base counts: a fixed file restores what the build ships granted,
-        // which grants nothing beyond it.
         if self.pristine(id, &installed.revision) && !declared.needs_binding() && !self.base.is_unusable() {
             return Effective::Granted {
                 source: GrantSource::Bundled,

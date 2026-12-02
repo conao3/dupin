@@ -1,6 +1,3 @@
-//! Browser host for the launcher panel. Fixture catalogues answer the session's searches on
-//! the browser thread, and it simulates app launches in memory.
-
 mod fixtures;
 
 use std::convert::identity;
@@ -36,8 +33,6 @@ struct Demo {
     shaders: Vec<Shader>,
     theme: Theme,
     launched: Option<String>,
-    // Whether the page shows the panel. The shader animates only while it does, as the app's
-    // does only while its panel shows.
     on_screen: bool,
     shown_at: f64,
     typed_at: f64,
@@ -55,7 +50,6 @@ fn presentation(placeholder: &str, chip: Option<&str>) -> QueryPresentation {
 }
 
 fn clock() -> u64 {
-    // Picks are held only during the tour, and the fixture does not age.
     0
 }
 
@@ -256,8 +250,6 @@ fn view(s: &Demo, _: &mut Cx<Demo>) -> El {
         &t,
         dupin_panel::launcher(radius, &t, dark, s.current_shader().map(|_| MARK), parts),
     );
-    // The live region is there from the first frame, so a screen reader announces what Return
-    // would open; until then it takes no height, so the canvas ends where the panel does.
     let status = text(
         s.launched
             .as_ref()
@@ -302,8 +294,6 @@ thread_local! {
     static APP: std::cell::RefCell<Option<rune::AppHandle<Demo>>> = const { std::cell::RefCell::new(None) };
 }
 
-/// Tells the panel whether the page shows it, so its shader stops drawing frames while it is
-/// scrolled away or behind another tab.
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn set_on_screen(on_screen: bool) {
     APP.with_borrow(|app| {

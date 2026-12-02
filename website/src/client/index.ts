@@ -14,7 +14,6 @@ if (app && name && name in pages && props) {
 	hydrate(pages[name as PageName], { target: app, props: JSON.parse(props) });
 }
 
-// A docs page is static HTML apart from its search box.
 const search = document.getElementById('docs-search');
 const searchPages = document.getElementById('docs-pages')?.textContent;
 if (search && searchPages) {

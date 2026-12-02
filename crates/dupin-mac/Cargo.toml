@@ -162,7 +162,6 @@ objc2-core-graphics = { version = "0.3", default-features = false, features = [
 	"CGDataProvider",
 	"CGImage",
 ] }
-# Decodes copied PNG, TIFF, HEIC and JPEG images and re-encodes them as PNG.
 objc2-image-io = { version = "0.3", default-features = false, features = [
 	"std",
 	"objc2-core-graphics",

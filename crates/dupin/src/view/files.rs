@@ -5,7 +5,6 @@ use crate::ui::{ICON_SIZE, Ui};
 
 use super::theme::ResolvedTheme;
 
-/// What is being renamed, and what Enter will do with the name typed so far.
 pub(super) fn rename_status(s: &Ui, renaming: &dupin_core::session::Renaming, t: &ResolvedTheme) -> El {
     let icon = match s
         .icons

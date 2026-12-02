@@ -1,8 +1,3 @@
-//! Sync between Macs as a host service, and the usage history it carries. One worker owns the
-//! vault, the engine and the `usage` namespace: it loads and saves this Mac's ranking log, runs
-//! a full sync pass every five minutes, and answers `dupin sync` through the control socket. It
-//! never runs on the UI thread or the per-keystroke path.
-
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -19,13 +14,9 @@ use serde_json::{Value, json};
 use crate::control::{Call, SyncAction};
 
 const FULL_SCAN_EVERY: Duration = Duration::from_mins(5);
-/// How long after a write to a synced namespace its changes go out, so a burst of edits is one
-/// export.
 const EXPORT_AFTER: Duration = Duration::from_secs(2);
-/// How long after the folder changes it is read: the watcher already lets events settle.
 const IMPORT_AFTER: Duration = Duration::from_millis(500);
 const STATE_FILE: &str = "sync.json";
-/// The namespace usage history lives in, one record per device.
 const USAGE: &str = "usage";
 const USAGE_LIMITS: Limits = Limits {
     max_age: None,
@@ -34,15 +25,12 @@ const USAGE_LIMITS: Limits = Limits {
     max_item_bytes: 8 * 1024 * 1024,
 };
 
-/// What this Mac joined, kept beside the storage root: which vault, which key epoch and, unless
-/// `[sync] folder` names one, the folder. Not a secret; the key itself is in the Keychain.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct State {
     folder: PathBuf,
     vault: String,
     epoch: u32,
-    /// Sync was turned off; the other Macs are taking this one's files over.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     leaving: bool,
 }
@@ -112,26 +100,15 @@ fn now_millis() -> u64 {
         .map_or(0, |since| u64::try_from(since.as_millis()).unwrap_or(u64::MAX))
 }
 
-/// What the UI learns about usage history.
 pub enum UsageUpdate {
-    /// This Mac's saved log, which picks made before it loaded add to, and the other Macs'.
-    Loaded {
-        own: History,
-        others: History,
-    },
-    /// This Mac took a new device ID: its log starts empty, since its old one stays in the
-    /// merge under the old ID.
-    Restarted {
-        others: History,
-    },
+    Loaded { own: History, others: History },
+    Restarted { others: History },
     Others(History),
-    /// A removed Mac's log, to fold into this Mac's.
     Absorb(History),
 }
 
 type Notify = Arc<dyn Fn(UsageUpdate) + Send + Sync>;
 
-/// Where an answer goes: back down the control socket, or to Settings.
 enum Reply {
     Call(Call),
     Callback(Box<dyn FnOnce(Result<Value, String>) + Send>),
@@ -150,14 +127,10 @@ enum Job {
     Config(dupin_core::config::Sync),
     Control(SyncAction, Reply),
     SaveUsage(History),
-    /// A synced namespace was written on this Mac.
     Wrote,
-    /// Something changed in the sync folder.
     FolderChanged,
 }
 
-/// The running worker's queue, so an owner can say it wrote without holding the service: the
-/// launcher's, or under test the one the test started, like [`crate::synced::hub`].
 fn jobs() -> &'static std::sync::Mutex<Option<mpsc::Sender<Job>>> {
     launcher_wide!(
         std::sync::Mutex<Option<mpsc::Sender<Job>>>,
@@ -165,21 +138,17 @@ fn jobs() -> &'static std::sync::Mutex<Option<mpsc::Sender<Job>>> {
     )
 }
 
-/// An owner wrote to a namespace that syncs: export it shortly. Never blocks.
 pub fn wrote() {
     if let Some(jobs) = &*jobs().lock().unwrap_or_else(std::sync::PoisonError::into_inner) {
         let _ = jobs.send(Job::Wrote);
     }
 }
 
-/// The handle the UI keeps. Dropping it stops the worker.
 pub struct SyncService {
     jobs: Option<mpsc::Sender<Job>>,
 }
 
 impl SyncService {
-    /// Starts the worker with `[sync]` as configured now; `notify` hands usage history to the
-    /// UI thread.
     pub fn start(
         config: &dupin_core::config::Sync,
         notify: impl Fn(UsageUpdate) + Send + Sync + 'static,
@@ -207,7 +176,6 @@ impl SyncService {
         }
     }
 
-    /// For headless runs, which never touch the Keychain, storage or a sync folder.
     pub fn disabled() -> Self {
         Self { jobs: None }
     }
@@ -218,7 +186,6 @@ impl SyncService {
         }
     }
 
-    /// Saves this Mac's usage log; snapshots that pile up while one is written collapse.
     pub fn save_usage(&self, own: &History) {
         if let Some(jobs) = &self.jobs {
             let _ = jobs.send(Job::SaveUsage(own.clone()));
@@ -229,7 +196,6 @@ impl SyncService {
         self.send(action, Reply::Call(call));
     }
 
-    /// Asks the worker as `dupin sync` does, for Settings; `reply` runs on the worker.
     pub fn request(&self, action: SyncAction, reply: impl FnOnce(Result<Value, String>) + Send + 'static) {
         self.send(action, Reply::Callback(Box::new(reply)));
     }
@@ -246,8 +212,6 @@ impl SyncService {
     }
 }
 
-/// Item IDs under the home folder are kept relative to it, so the same file on two Macs with
-/// different user names is one item.
 struct Home(Option<String>);
 
 impl Home {
@@ -282,7 +246,6 @@ impl Home {
     }
 }
 
-/// Folds a removed Mac's usage log into this Mac's, through the UI, which owns this Mac's log.
 struct UsageFold {
     notify: Notify,
 }
@@ -300,7 +263,6 @@ impl dupin_sync::Fold for UsageFold {
 
 struct Worker {
     storage: Arc<Storage>,
-    /// The sync state of the launcher that started the worker.
     hub: &'static crate::synced::Hub,
     notify: Notify,
     home: Home,
@@ -314,9 +276,7 @@ struct Worker {
     problem: Option<String>,
     started: bool,
     jobs: mpsc::Sender<Job>,
-    /// Watches the folder while the engine runs, so another Mac's changes are read at once.
     watcher: Option<dupin_mac::watcher::PathWatcher>,
-    /// When the next pass is due before the five-minute full scan.
     due: Option<std::time::Instant>,
 }
 
@@ -347,7 +307,6 @@ impl Worker {
         }
     }
 
-    /// Asks for a pass within `after`, keeping an earlier one already due.
     fn soon(&mut self, after: Duration) {
         let at = std::time::Instant::now() + after;
         self.due = Some(self.due.map_or(at, |due| due.min(at)));
@@ -360,7 +319,6 @@ impl Worker {
             });
             match jobs.recv_timeout(wait) {
                 Ok(Job::SaveUsage(mut own)) => {
-                    // Later snapshots replace earlier ones; anything else waits its turn.
                     let mut after = Vec::new();
                     while let Ok(next) = jobs.try_recv() {
                         match next {
@@ -401,9 +359,6 @@ impl Worker {
         }
     }
 
-    /// Opens what the configuration and `sync.json` call for: the vault key from this Mac's
-    /// own copy, which needs no folder, then the usage namespace sealed under it, then, when
-    /// the folder is there, the engine.
     fn start(&mut self) {
         let first = !self.started;
         self.started = true;
@@ -431,8 +386,6 @@ impl Worker {
         self.pass();
     }
 
-    /// Opens the usage namespace, at launch only when it or `history.json` exists, so a Mac
-    /// with nothing recorded reads no key until the first pick.
     fn open_usage(&mut self, migrate: bool) {
         self.usage = None;
         let recorded = crate::store::usage_dir().is_some_and(|dir| dir.is_dir())
@@ -456,16 +409,12 @@ impl Worker {
         }
         let (own, others) = self.read_usage();
         self.others = others.clone();
-        // Reopened under another key, the store holds what the UI has already saved, so only
-        // the first open hands this Mac's log over.
         match migrate {
             true => (self.notify)(UsageUpdate::Loaded { own, others }),
             false => (self.notify)(UsageUpdate::Others(others)),
         }
     }
 
-    /// `history.json` from before usage history moved into encrypted storage becomes this
-    /// Mac's record, and the file goes once the record is stored.
     fn migrate_history_file(&mut self) {
         let Some(path) = crate::store::legacy_history_path() else {
             return;
@@ -495,7 +444,6 @@ impl Worker {
         self.storage.device_id().ok().map(|id| id.to_string())
     }
 
-    /// This Mac's log and every other Mac's merged, with IDs back in this Mac's home folder.
     fn read_usage(&self) -> (History, History) {
         let (Some(store), Some(me)) = (&self.usage, self.device_key()) else {
             return (History::default(), History::default());
@@ -568,7 +516,6 @@ impl Worker {
         }
     }
 
-    /// The folder `[sync] folder` names, which wins, or the one chosen when sync was turned on.
     fn folder_path(&self, chosen: Option<&Path>) -> Option<PathBuf> {
         match self.config.folder.trim() {
             "" => chosen.map(Path::to_owned),
@@ -580,7 +527,6 @@ impl Worker {
         Folder::open(path, &Self::data_dir()?, self.options()).map_err(|error| error.to_string())
     }
 
-    /// Builds the engine once the folder is reachable; until then local use goes on.
     fn connect(&mut self) {
         if self.engine.is_some() {
             return;
@@ -612,8 +558,6 @@ impl Worker {
         }
     }
 
-    /// Watches the folder for another Mac's changes. Without a watcher the five-minute scan
-    /// still finds them.
     fn watch(&mut self, folder: &Path) {
         let jobs = self.jobs.clone();
         match dupin_mac::watcher::PathWatcher::start_scoped(
@@ -829,7 +773,6 @@ impl Worker {
         Ok(self.status())
     }
 
-    /// Records the vault, re-seals usage history under its key and syncs at once.
     fn joined(&mut self, path: PathBuf, folder: Folder, joined: Joined) -> Result<(), String> {
         let state = State {
             folder: path,
@@ -850,8 +793,6 @@ impl Worker {
         Ok(())
     }
 
-    /// This Mac leaves every namespace: usage history goes back under the data key at once,
-    /// and its files stay in the folder until the other Macs have taken them over.
     fn turn_off(&mut self) -> Result<Value, String> {
         let Some(mut state) = self.state.clone() else {
             return Ok(self.status());
@@ -932,9 +873,6 @@ impl Worker {
     }
 }
 
-/// The EFF long word list, which ships as a file in Dupin.app's Resources since its licence
-/// (CC BY 3.0 US) keeps it out of the binary; a build from the source tree reads the
-/// repository's copy.
 fn word_list() -> Result<dupin_sync::WordList, String> {
     const FILE: &str = "eff_large_wordlist.txt";
     let executable = std::env::current_exe()

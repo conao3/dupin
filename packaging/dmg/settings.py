@@ -1,9 +1,7 @@
-# dmgbuild settings for Dupin.dmg. scripts/package-app.nu passes the app and the background
-# with `-D app=… -D background=…`; the window matches packaging/dmg/background.svg.
 import os.path
 
-app = defines["app"]  # noqa: F821
-background = defines["background"]  # noqa: F821
+app = defines["app"]
+background = defines["background"]
 
 format = "UDZO"
 files = [app]

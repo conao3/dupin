@@ -13,12 +13,9 @@ def feed [version]: nothing -> string {
 }
 
 def main [] {
-
-    # The feed names the abbreviated commit it was built from.
     assert equal (published-commit (feed "0.1.0-nightly.417+912be04")) {commit: "912be04", problem: null}
     assert equal (published-commit (feed $"0.1.0-nightly.417+($HEAD)")) {commit: $HEAD, problem: null}
 
-    # An unreadable feed is a problem, never a match.
     assert ((published-commit "not json").problem != null)
     assert ((published-commit "[]").problem != null)
     assert ((published-commit (feed null)).problem != null)
@@ -27,12 +24,10 @@ def main [] {
     assert ((published-commit (feed "0.1.0-nightly.417+")).problem != null)
     assert ((published-commit (feed "0.1.0-nightly.417+912b")).problem != null)
 
-    # The same commit skips, by prefix for an abbreviated one.
     assert equal (decide $HEAD {commit: "912be04", problem: null}).build false
     assert equal (decide $HEAD {commit: $HEAD, problem: null}).build false
     assert equal (decide $HEAD {commit: "912be04", problem: null}).level notice
 
-    # A different commit, no nightly yet, or an unreadable feed builds.
     assert equal (decide $HEAD {commit: "140998e", problem: null}).build true
     assert equal (decide $HEAD {commit: null, problem: null}) {
         build: true

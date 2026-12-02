@@ -1,5 +1,3 @@
-//! Shared access to the macOS Accessibility API.
-
 use std::ffi::c_void;
 use std::ptr::{self, NonNull};
 use std::sync::Once;
@@ -30,7 +28,6 @@ unsafe extern "C" {
 pub const SETTINGS_URL: &str =
     "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
 
-/// Reads the current grant without prompting.
 pub fn is_trusted() -> bool {
     // SAFETY: A status query with no arguments.
     unsafe { AXIsProcessTrusted() != 0 }
@@ -42,7 +39,6 @@ pub(crate) fn was_requested() -> bool {
     NSUserDefaults::standardUserDefaults().boolForKey(&NSString::from_str(REQUESTED_KEY))
 }
 
-/// Requests the macOS prompt at most once per user. Returns whether this call requested it.
 pub fn request_once() -> bool {
     static REQUEST: Once = Once::new();
     let mut requested = false;

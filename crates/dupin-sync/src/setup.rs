@@ -1,5 +1,3 @@
-//! Turning sync on: creating a vault in an empty folder, or joining the one already there.
-
 use dupin_storage::{DeviceId, VaultKey};
 
 use crate::error::{Error, Refusal};
@@ -8,16 +6,12 @@ use crate::keys::{LocalKeyStore, SharedKeyStore};
 use crate::passphrase::Passphrase;
 use crate::vault::{KdfParams, KeyMode, VaultHeader, new_vault_key, open_winner};
 
-/// A vault this Mac holds the key to.
 #[derive(Debug, Clone)]
 pub struct Joined {
     pub key: VaultKey,
     pub header: VaultHeader,
 }
 
-/// Creates a vault in a folder that holds none. The key is wrapped under `passphrase`, which
-/// must have been generated or checked, and, where the build has iCloud Keychain, also stored
-/// as a synchronizable item. This Mac keeps its own local copy either way.
 pub fn create(
     folder: &Folder,
     device: DeviceId,
@@ -49,9 +43,6 @@ pub fn create(
     Ok(Joined { key, header })
 }
 
-/// Joins the vault in `folder`, the one with the lowest ID if sync tools left several: with
-/// the synchronizable item when it has reached this Mac, otherwise with the passphrase. A
-/// wrong passphrase changes nothing.
 pub fn join(
     folder: &Folder,
     passphrase: Option<&Passphrase>,
@@ -64,8 +55,6 @@ pub fn join(
     Ok(Joined { key, header })
 }
 
-/// The vault key this Mac joined earlier, from its local copy, checked against the folder's
-/// header when the folder is available.
 pub fn resume(
     vault: [u8; 16],
     epoch: u32,

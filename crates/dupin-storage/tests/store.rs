@@ -11,8 +11,6 @@ use dupin_storage::{
 use serde_json::json;
 
 const DAY: Duration = Duration::from_hours(24);
-/// Where a record file's sealed header starts: magic, format version, key tag, origin device
-/// ID, header length and header nonce come first.
 const HEADER_CIPHERTEXT: usize = 4 + 1 + 21 + 16 + 4 + 24;
 const KEY_TAG: usize = 5;
 
@@ -106,7 +104,6 @@ fn files_in(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
-/// Gives a sealed file a vault key tag (kind 1, a vault ID and epoch 1); returns its bytes.
 fn retag_as_vault(path: &Path) -> Vec<u8> {
     let mut bytes = fs::read(path).unwrap();
     bytes[KEY_TAG] = 1;
@@ -116,7 +113,6 @@ fn retag_as_vault(path: &Path) -> Vec<u8> {
     bytes
 }
 
-/// Marks a sealed file as written in the next format; returns its bytes.
 fn bump_format(path: &Path) -> Vec<u8> {
     let mut bytes = fs::read(path).unwrap();
     bytes[4] += 1;
@@ -309,7 +305,6 @@ fn opening_drops_records_with_tampered_headers_or_swapped_names() {
     let mut bytes = fs::read(file(&ids[0])).unwrap();
     bytes[HEADER_CIPHERTEXT + 4] ^= 0x80;
     fs::write(file(&ids[0]), bytes).unwrap();
-    // A sealed record moved under another record's name fails: the name is authenticated.
     fs::rename(file(&ids[1]), file(&ids[2])).unwrap();
     fs::write(records.join("not-a-record.txt"), b"junk").unwrap();
 
@@ -402,7 +397,6 @@ fn an_unreadable_record_fails_the_open_and_deletes_nothing() {
         .join(format!("{}.rec", put.id));
     fs::set_permissions(&path, fs::Permissions::from_mode(0o000)).unwrap();
     if fs::read(&path).is_ok() {
-        // Running as root, permissions can't make the file unreadable.
         return;
     }
     let records = files_in(&fixture.namespace().join("records"));
@@ -507,7 +501,6 @@ fn a_different_key_is_refused_without_touching_the_data() {
     assert_matches!(other.open("clipboard", Limits::default()), Err(Error::WrongKey));
     assert_eq!(files_in(&fixture.namespace().join("records")), before);
 
-    // Without the check file the key is judged by whether any record opens.
     fs::remove_file(fixture.namespace().join("key.check")).unwrap();
     assert_matches!(other.open("clipboard", Limits::default()), Err(Error::WrongKey));
     assert_eq!(files_in(&fixture.namespace().join("records")), before);
@@ -530,7 +523,6 @@ fn namespaces_are_isolated() {
     assert_matches!(b.read_blob(&put.blobs[0].handle), Err(Error::NotFound));
     drop(b);
 
-    // a's sealed files copied into b's directory don't open there.
     let from = fixture.root().join("ext.a");
     let to = fixture.root().join("ext.b");
     for dir in ["records", "blobs"] {
@@ -1113,7 +1105,6 @@ fn a_key_check_in_a_newer_format_is_kept_and_the_records_judge_the_key() {
     drop(store);
     assert_eq!(fs::read(&check).unwrap(), check_bytes);
 
-    // Only files this build can't judge are left: the namespace opens, and nothing changes.
     let store = fixture.open(Limits::default());
     assert_eq!(store.open_report().skipped_records, 1);
     assert!(texts(&store).is_empty());

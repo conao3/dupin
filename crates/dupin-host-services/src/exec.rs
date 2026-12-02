@@ -1,11 +1,3 @@
-//! The `exec` capability: named profiles that bind a user-selected executable, or an installed
-//! script command (`@script:<name>`), to an argument template with typed inputs.
-//!
-//! A guest supplies only input values. [`Profile::bind`] validates them and renders argv without
-//! a shell, so a value can never become another argument, a redirection or a command. The host
-//! runs the result through a [`Spawn`] implementation, the script runner, which owns the process
-//! group, timeout, cancellation and output bounds.
-
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fmt;
@@ -69,7 +61,6 @@ pub enum Target {
 }
 
 impl Target {
-    /// Parses `@script:<filename>` or an absolute executable path.
     pub fn parse(text: &str) -> Result<Self, ExecError> {
         if !displayable(text) {
             return Err(invalid(
@@ -101,14 +92,11 @@ impl fmt::Display for Target {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum InputKind {
-    /// Free text. A value that starts an argument may not start with `-` unless `option_like`
-    /// is set or the template places it after a literal `--`, so it can't be read as an option.
     Text {
         max_bytes: usize,
         multiline: bool,
         option_like: bool,
     },
-    /// A negative value that starts an argument is refused for the same reason as text.
     Integer {
         min: i64,
         max: i64,
@@ -190,14 +178,10 @@ fn parse_arg(text: &str, inputs: &BTreeMap<String, Input>) -> Result<Arg, ExecEr
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Options {
-    /// The working folder for an executable; the user's home folder when `None`. Script targets
-    /// always run in the home folder, as they do from the launcher.
     pub working_directory: Option<PathBuf>,
     pub timeout: Duration,
     pub output_bytes: usize,
-    /// Whether the guest receives stdout and stderr. Without it the guest learns only the exit.
     pub return_output: bool,
-    /// Whether an executable also receives `SSH_AUTH_SOCK`, so it can use the user's SSH agent.
     pub ssh_agent: bool,
 }
 
@@ -213,7 +197,6 @@ impl Default for Options {
     }
 }
 
-/// A user-approved command an extension may run with values for its declared inputs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Profile {
     name: String,
@@ -336,8 +319,6 @@ impl Profile {
         &self.options
     }
 
-    /// Validates `values` against the declared inputs and renders argv. An optional input
-    /// without a value removes the whole argument that holds its placeholder.
     pub fn bind(&self, values: &BTreeMap<String, Value>) -> Result<Vec<String>, ExecError> {
         if let Some(unknown) = values.keys().find(|name| !self.inputs.contains_key(*name)) {
             return Err(ExecError::UnknownInput(unknown.clone()));
@@ -370,7 +351,6 @@ impl Profile {
         Ok(argv)
     }
 
-    /// Exactly what the profile runs and what that implies, for the consent UI.
     pub fn describe(&self) -> String {
         let program = match &self.target {
             Target::Executable(path) => crate::display_path(path),
@@ -461,7 +441,6 @@ impl Profile {
         lines.join("\n")
     }
 
-    /// Binds `values` and resolves the target into a launch the host can spawn.
     pub fn prepare(
         &self,
         values: &BTreeMap<String, Value>,
@@ -569,8 +548,6 @@ fn quote(text: &str) -> String {
     }
 }
 
-/// The variables an executable profile receives: a fixed system PATH and the user's own HOME,
-/// TMPDIR, LANG and USER. Nothing else from Dupin's environment is passed on.
 pub fn minimal_environment() -> Vec<(String, OsString)> {
     let mut environment = vec![("PATH".to_owned(), OsString::from(MINIMAL_PATH))];
     environment.extend(PASSED_VARIABLES.iter().filter_map(|name| passed(name)));
@@ -583,8 +560,6 @@ fn passed(name: &str) -> Option<(String, OsString)> {
         .map(|value| (name.to_owned(), value))
 }
 
-/// Resolves `@script:<name>` to an installed script command after checking `args` against its
-/// declared arguments.
 pub trait Scripts {
     fn resolve(&self, name: &str, args: &[String]) -> Result<PathBuf, String>;
 }
@@ -602,7 +577,6 @@ pub struct Launch {
     pub working_directory: Option<PathBuf>,
     pub environment: Environment,
     pub timeout: Duration,
-    /// The most stdout, and separately stderr, to keep. Zero discards both.
     pub output_bytes: usize,
 }
 
@@ -627,8 +601,6 @@ pub struct Completion {
     pub output: Captured,
 }
 
-/// Runs a launch to completion on the calling thread, in its own process group with stdin
-/// closed, killing the group on timeout or cancellation and when the program exits.
 pub trait Spawn {
     fn spawn(&self, launch: &Launch, cancel: &AtomicBool) -> Result<Completion, String>;
 }
@@ -636,7 +608,6 @@ pub trait Spawn {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Outcome {
     pub exit: Exit,
-    /// Present only when the profile's grant returns output to the guest.
     pub output: Option<Output>,
 }
 
@@ -647,7 +618,6 @@ pub struct Output {
     pub truncated: bool,
 }
 
-/// Prepares and runs `profile` with `values`, returning only what its grant lets the guest see.
 pub fn run(
     profile: &Profile,
     values: &BTreeMap<String, Value>,

@@ -1,10 +1,3 @@
-//! The general pasteboard for the `clipboard` host service: watching it for new copies, reading
-//! each copy in the one form clipboard history keeps, and writing it.
-//!
-//! One monitor thread polls `changeCount` while anything watches, as AppKit posts no
-//! notification for pasteboard changes. Concealed copies and ignored apps must be identified
-//! before reading the contents, and background reads must never raise the macOS paste prompt.
-
 pub(crate) mod image;
 
 use std::mem::DropGuard;
@@ -32,18 +25,12 @@ const INTERVAL: Duration = Duration::from_millis(500);
 const FILE_URL_TYPE: &str = "public.file-url";
 const URL_TYPE: &str = "public.url";
 const STRING_TYPE: &str = "public.utf8-plain-text";
-/// The largest image read off the pasteboard to convert; an uncompressed 5K TIFF fits.
 const MAX_SOURCE_IMAGE_BYTES: usize = 64 * 1024 * 1024;
 const MAX_SOURCE_ID_BYTES: usize = 1024;
 
-/// What reading a copy needs from a pasteboard, so tests can hand it a fixture instead of the
-/// user's clipboard.
 trait Board {
     fn types(&self) -> Vec<String>;
-    /// The string of type `kind`, or `None` when it is longer than `max_bytes`, measured before
-    /// it is copied out.
     fn string(&self, kind: &str, max_bytes: usize) -> Option<String>;
-    /// As `string`, for data.
     fn data(&self, kind: &str, max_bytes: usize) -> Option<Vec<u8>>;
     fn file_urls(&self) -> Vec<PathBuf>;
 }
@@ -73,7 +60,6 @@ impl Board for NSPasteboard {
             .iter()
             .filter_map(|item| {
                 let url = item.stringForType(unsafe { NSPasteboardTypeFileURL })?;
-                // Finder copies file reference URLs (`file:///.file/id=…`); resolve them to paths.
                 let url = NSURL::URLWithString(&url)?.filePathURL()?;
                 Some(PathBuf::from(url.path()?.to_string()))
             })
@@ -81,19 +67,14 @@ impl Board for NSPasteboard {
     }
 }
 
-/// Whether the system lets Dupin read the clipboard in the background.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Access {
     #[default]
     Allowed,
-    /// Reading would raise the system's paste prompt, which Dupin has never raised. Only a
-    /// deliberate request may raise it, never a background read.
     Unasked,
-    /// The system asks or refuses on every read; the user changes that in System Settings.
     Restricted,
 }
 
-/// An app that was frontmost around a copy.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct App {
     id: String,
@@ -105,12 +86,9 @@ type Listener = Arc<dyn Fn(&NSPasteboard, isize, &[Option<App>]) + Send + Sync>;
 struct Subscriber {
     id: u64,
     listener: Listener,
-    /// The change count this subscriber last heard about, so it never hears of a copy made
-    /// before it subscribed.
     seen: isize,
 }
 
-/// The apps frontmost around the copy with this change count, which only the monitor can know.
 struct Origin {
     count: isize,
     apps: Vec<String>,
@@ -130,8 +108,6 @@ static HUB: Mutex<Hub> = Mutex::new(Hub {
     origin: None,
 });
 
-/// Calls `listener` on the monitor thread with each copy made after it subscribed, and the apps
-/// frontmost around it, until the subscription is dropped.
 fn subscribe(listener: Listener) -> std::io::Result<Subscription> {
     let seen = autoreleasepool(|_| NSPasteboard::generalPasteboard().changeCount());
     let mut hub = HUB.lock().unwrap();
@@ -147,7 +123,6 @@ fn subscribe(listener: Listener) -> std::io::Result<Subscription> {
     Ok(Subscription(id))
 }
 
-/// The apps frontmost around the copy with change count `count`, if the monitor saw it land.
 fn origin(count: isize) -> Option<Vec<String>> {
     HUB.lock()
         .unwrap()
@@ -206,8 +181,6 @@ fn poll() {
                     .collect::<Vec<_>>()
             };
             seen = count;
-            // Listeners run without the hub's lock, so one may unsubscribe while holding a
-            // lock another listener takes.
             for listener in &listeners {
                 listener(&board, count, &apps);
             }
@@ -234,12 +207,10 @@ fn background_access(policy: Option<NSPasteboardAccessBehavior>) -> Access {
     }
 }
 
-/// Whether macOS lets Dupin read the clipboard in the background now, read without prompting.
 pub fn access() -> Access {
     autoreleasepool(|_| background_access(behavior(&NSPasteboard::generalPasteboard())))
 }
 
-/// The pasteboard policy as Settings → Permissions shows it, read without prompting.
 pub(crate) fn policy_access() -> privacy::Access {
     policy_status(behavior(&NSPasteboard::generalPasteboard()))
 }
@@ -254,7 +225,6 @@ fn policy_status(policy: Option<NSPasteboardAccessBehavior>) -> privacy::Access 
     }
 }
 
-/// The row clipboard history shows above its entries while macOS keeps it from recording.
 pub fn access_item(access: Access) -> Option<Item> {
     let (title, subtitle, action) = match access {
         Access::Allowed => return None,
@@ -291,8 +261,6 @@ pub fn access_item(access: Access) -> Option<Item> {
     })
 }
 
-/// Read the clipboard once, discarding what it holds, so macOS asks whether Dupin may read it.
-/// It blocks while the prompt shows.
 pub fn request_access() {
     autoreleasepool(|_| {
         drop(NSPasteboard::generalPasteboard().stringForType(unsafe { NSPasteboardTypeString }));
@@ -307,7 +275,6 @@ fn frontmost() -> Option<App> {
     })
 }
 
-/// The name of a running app, for a copy that names its source.
 fn app_named(id: String) -> App {
     let name = NSRunningApplication::runningApplicationsWithBundleIdentifier(&NSString::from_str(&id))
         .iter()
@@ -316,10 +283,6 @@ fn app_named(id: String) -> App {
     App { id, name }
 }
 
-/// Files, then a URL, then text, then an image: the one form of a copy clipboard history keeps.
-/// Finder also offers copied files' names as text, and a copy that offers both text and a
-/// picture of it is the text. Images are read from PNG, TIFF, HEIC, HEIF or JPEG and converted
-/// to a PNG at most [`image::MAX_PIXELS`] on its longest side; files are described, never read.
 fn read_content(board: &impl Board, limits: &Limits) -> Option<service::Content> {
     let types = board.types();
     let offers = |kind: &str| types.iter().any(|offered| offered == kind);
@@ -350,8 +313,6 @@ fn read_content(board: &impl Board, limits: &Limits) -> Option<service::Content>
     })
 }
 
-/// A copied file as it was when copied: its size from the file system and its type from its
-/// name, so its contents are never read.
 fn describe(path: PathBuf) -> service::FileRef {
     let metadata = std::fs::metadata(&path).ok();
     let kind = path
@@ -379,7 +340,6 @@ fn describe(path: PathBuf) -> service::FileRef {
     }
 }
 
-/// Put files on the general pasteboard, as Finder's Copy does.
 pub fn copy_files(paths: &[PathBuf]) -> Result<(), String> {
     autoreleasepool(|_| write_files(&NSPasteboard::generalPasteboard(), paths))
         .ok_or_else(|| "Couldn't copy the files.".to_owned())
@@ -410,9 +370,6 @@ fn write_urls(board: &NSPasteboard, urls: Vec<Retained<NSURL>>) -> Option<()> {
         .then_some(())
 }
 
-/// The general pasteboard, for the `clipboard` capability. It keeps the monitor running while
-/// it exists, because only the monitor sees which app was frontmost as a copy landed; a copy it
-/// didn't see has no known origin, so it is read only while no app is ignored.
 pub struct GeneralPasteboard {
     _origins: Option<Subscription>,
 }
@@ -460,7 +417,6 @@ impl Pasteboard for GeneralPasteboard {
         autoreleasepool(|_| {
             let board = NSPasteboard::generalPasteboard();
             let content = read_content(&*board, limits)?;
-            // Another copy landed while this one was read; the next change delivers that one.
             (board.changeCount() as i64 == change).then_some(content)
         })
     }

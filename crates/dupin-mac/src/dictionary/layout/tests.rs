@@ -2,7 +2,6 @@ use dupin_core::detail::{Block, Inline, Metadata};
 
 use super::*;
 
-/// Entries in the layouts of the dictionaries macOS ships, with original wording.
 const ENGLISH: &str = "run | rʌn | verb (runs, running; past ran; past participle run) 1 [no object] move \
     on foot faster than walking: she ran to the station | he ran the last few yards. • (of a machine) \
     operate: the engine runs on diesel. • [with object] cause to operate: run the dishwasher twice a week. \
@@ -24,8 +23,6 @@ const THESAURUS: &str = "happy adjective 1 she looked happy and relaxed. cheerfu
     informal chirpy. ANTONYMS sad. 2 we are happy to help. willing, glad, ready. ANTONYMS unwilling. \
     WORD LINKS hedonic: relating to pleasure";
 
-/// The body as indented lines: headings with `#`, list items with their markers, and italic
-/// ranges between underscores.
 fn outline(blocks: &[Block]) -> Vec<String> {
     fn styled(inline: &Inline) -> String {
         let mut text = String::new();
@@ -72,8 +69,6 @@ fn outline(blocks: &[Block]) -> Vec<String> {
     lines
 }
 
-/// Every word of `definition` appears in the detail, apart from what became structure: sense
-/// numbers and markers, the bars around the pronunciation, and the headword the title shows.
 fn assert_keeps_every_word(term: &str, definition: &str, headword: &str) {
     let detail = detail(term, definition);
     let mut shown = detail
@@ -301,8 +296,6 @@ fn an_unclosed_bracket_hides_numbers_only_until_the_sentence_ends() {
     );
 }
 
-/// macOS's Oxford entries can end a sense with a cross-reference and no full stop, as in
-/// `• short for catboat 2 informal, …`.
 #[test]
 fn a_sense_that_ends_without_a_full_stop_is_still_followed_by_the_next() {
     assert_eq!(

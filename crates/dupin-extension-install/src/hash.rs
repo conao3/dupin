@@ -1,6 +1,3 @@
-//! The content hash the lock file pins: BLAKE3 over every file's relative path, executable bit
-//! and bytes, in path order.
-
 use std::io;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
@@ -8,7 +5,6 @@ use std::time::SystemTime;
 
 const PREFIX: &str = "blake3:";
 
-/// A regular file of a package, relative to its folder.
 pub(crate) struct File {
     pub path: String,
     pub executable: bool,
@@ -16,8 +12,6 @@ pub(crate) struct File {
     pub modified: SystemTime,
 }
 
-/// Every regular file under `folder`, sorted by path. A symlink or any other kind of entry is an
-/// error, because an installed package never contains one.
 pub(crate) fn files(folder: &Path) -> io::Result<Vec<File>> {
     let mut files = Vec::new();
     walk(folder, "", &mut files)?;

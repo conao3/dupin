@@ -1,7 +1,3 @@
-//! How deeply a module's brackets nest, read without parsing it, so that a module nested too
-//! deeply for a parser that recurses at every level is refused before one is spent on it.
-
-/// Deeper than written code nests. Past it, each level costs oxc's parser up to a KiB of stack.
 pub(super) const MAX_DEPTH: usize = 1_000;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -9,20 +5,13 @@ enum Open {
     Paren,
     Bracket,
     Brace,
-    /// The `${` of a template, which its `}` closes back into the template's text.
     Interpolation,
-    /// A `<` straight after a name, which opens type arguments or parameters as often as it
-    /// compares. A `>`, `;` or a closing bracket ends it, so a comparison doesn't add up.
     Angle,
 }
 
-/// Where the opening bracket that nests deeper than [`MAX_DEPTH`] is, if one does. Strings,
-/// comments, regular expressions and template text are skipped, so brackets inside them don't
-/// count.
 pub(super) fn too_deep(source: &[u8]) -> Option<usize> {
     let mut open: Vec<Open> = Vec::new();
     let mut at = 0;
-    // Whether the last token ends an operand, so that a `/` after it divides and `<` compares.
     let mut operand = false;
     let mut name = false;
     while at < source.len() {
@@ -107,8 +96,6 @@ pub(super) fn too_deep(source: &[u8]) -> Option<usize> {
             b'>' => {
                 open.pop_if(|top| *top == Open::Angle);
             }
-            // None of these is in a type that `<` opens, unless as the default of a type
-            // parameter, which only ends the count early.
             b';' | b'=' | b'&' | b'|' if !(byte == b'=' && next == Some(b'>')) => {
                 while open.last() == Some(&Open::Angle) {
                     open.pop();
@@ -141,7 +128,6 @@ pub(super) fn too_deep(source: &[u8]) -> Option<usize> {
     None
 }
 
-/// Words after which a `/` starts a regular expression rather than dividing.
 const BEFORE_EXPRESSION: &[&[u8]] = &[
     b"return",
     b"typeof",
@@ -166,7 +152,6 @@ fn line_end(source: &[u8], from: usize) -> usize {
         .map_or(source.len(), |found| from + found)
 }
 
-/// Just past the string that starts at `from`, or the line break that ends it unclosed.
 fn string_end(source: &[u8], from: usize) -> usize {
     let quote = source[from];
     let mut at = from + 1;
@@ -181,8 +166,6 @@ fn string_end(source: &[u8], from: usize) -> usize {
     source.len()
 }
 
-/// Just past the template text that starts at `from`, and whether a `${` rather than the
-/// closing backtick ends it.
 fn template_text(source: &[u8], from: usize) -> (usize, bool) {
     let mut at = from;
     while at < source.len() {
@@ -196,7 +179,6 @@ fn template_text(source: &[u8], from: usize) -> (usize, bool) {
     (source.len(), false)
 }
 
-/// Just past the regular expression that starts at `from`.
 fn regex_end(source: &[u8], from: usize) -> usize {
     let mut at = from + 1;
     let mut class = false;

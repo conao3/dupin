@@ -23,8 +23,6 @@ function isSearch(value: unknown): value is Search {
 	);
 }
 
-// Dupin hands over `web_searches` and `web_fallbacks` from config.toml only once checked, and
-// only the keys that are set.
 function configured(ctx: ItemsContext): [string, Search][] {
 	const searches = ctx.preferences.webSearches;
 	if (typeof searches !== 'object' || searches === null || Array.isArray(searches)) {

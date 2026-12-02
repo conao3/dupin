@@ -122,7 +122,6 @@ fn a_latest_first_read_keeps_the_events_nearest_the_end_of_the_range() {
     );
 }
 
-/// Events whose calls only their notes name, which it reports reading.
 struct NotesOnly {
     fixture: Fixture,
     read: std::sync::Mutex<Vec<String>>,
@@ -194,7 +193,6 @@ fn a_read_for_calls_finds_one_however_many_events_come_first() {
     );
     calendar.backend.read.lock().unwrap().clear();
 
-    // From an hour in, Standup starts now and Retro began an hour ago; Hackathon is all day.
     let soon = Query::new(TODAY + HOUR, TODAY + HOUR + 1, None, None, Some(1)).unwrap();
     let joinable = calendar.events(&soon.joinable(true), WEEK).unwrap();
     assert_eq!(titles(&joinable), ["Standup"]);
@@ -413,7 +411,6 @@ fn colors_are_srgb_hex() {
 #[test]
 fn links_that_join_a_call_never_reach_a_guest_or_a_query() {
     let zoom = "https://us02web.zoom.us/j/81234567890?pwd=Secret1";
-    // A redirect to an escaped redirect to the call: escaped twice.
     let twice = "https%3A%2F%2Fexample.org%2Fgo%3Fu%3Dhttps%253A%252F%252Fus02web.zoom.us%252Fj%252F81234567890%253Fpwd%253DSecret1";
     let calendar = Calendar::new(Fixture {
         access: OsAccess::Allowed,
@@ -489,7 +486,6 @@ fn links_that_join_a_call_never_reach_a_guest_or_a_query() {
 
 #[test]
 fn a_field_cut_for_length_loses_the_word_the_cut_falls_in() {
-    // The cut at 4 KiB falls inside the meeting's link, after the redirect's token.
     let filler = "word ".repeat(810);
     let calendar = Calendar::new(Fixture {
         access: OsAccess::Allowed,

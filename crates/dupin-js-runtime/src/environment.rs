@@ -1,20 +1,14 @@
-//! A fixed clock and random seed for one call, so a fixture replays to the same answer on every
-//! run and every machine.
-
 use std::cell::RefCell;
 
 use rquickjs::{Ctx, Function, Module, WriteOptions};
 use serde::{Deserialize, Serialize};
 
-/// The furthest from the epoch a JavaScript `Date` reaches, in milliseconds.
 pub const MAX_TIME: i64 = 8_640_000_000_000_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Environment {
-    /// Milliseconds since the Unix epoch that `Date.now()` and `new Date()` report, unmoving.
     pub now: i64,
-    /// Seeds `Math.random`.
     pub seed: u32,
 }
 
@@ -24,8 +18,6 @@ impl Environment {
     }
 }
 
-/// Replaces `Date` with one whose clock stands at `now`, sharing the real prototype so
-/// `instanceof Date` and every method still work, and `Math.random` with mulberry32 from `seed`.
 const PRELUDE: &str = r#"export default function (fixed, seed) {
 	'use strict';
 	const RealDate = Date;
@@ -61,12 +53,9 @@ const PRELUDE: &str = r#"export default function (fixed, seed) {
 	);
 }"#;
 
-/// A name no package module can have, since theirs are relative paths.
 const PRELUDE_MODULE: &str = "dupin:environment";
 
 thread_local! {
-    /// The prelude compiled once for the calls this thread runs: parsing it again for each call
-    /// took about as long as a short query.
     static PRELUDE_BYTECODE: RefCell<Option<Vec<u8>>> = const { RefCell::new(None) };
 }
 

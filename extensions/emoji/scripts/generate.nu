@@ -2,8 +2,6 @@
 
 const SYMBOLS = "Text Symbols"
 const TONES = ["1F3FB" "1F3FC" "1F3FD" "1F3FE" "1F3FF"]
-# An item takes 16 keywords, and main.ts makes its name the first, so typing the name matches it
-# as a whole rather than only from the word after the emoji in its title.
 const MAX_KEYWORDS = 15
 const MAX_KEYWORD_BYTES = 64
 
@@ -74,8 +72,6 @@ def decode-text []: any -> string {
     }
 }
 
-# A locale's annotations of single characters and its derived ones of sequences: character to
-# `{default, tts}`.
 def annotations [locale: string, cldr: string]: nothing -> record {
     let base = $"https://raw.githubusercontent.com/unicode-org/cldr-json/($cldr)/cldr-json"
     let plain = http get $"($base)/cldr-annotations-full/annotations/($locale)/annotations.json"
@@ -86,8 +82,6 @@ def annotations [locale: string, cldr: string]: nothing -> record {
     }
 }
 
-# Every fully-qualified emoji in list order, outside the Component group, with the skin tone
-# it applies when it applies exactly one.
 def emoji-rows [list: string]: nothing -> list<record> {
     mut group = ""
     mut rows = []
@@ -119,7 +113,6 @@ def emoji-rows [list: string]: nothing -> list<record> {
     $rows | where tone != "mixed"
 }
 
-# Each base emoji's five skin-tone variants, light to dark, by the base without U+FE0F.
 def skin-tones [rows: list<record>]: nothing -> record {
     $rows
     | where tone != null
@@ -131,7 +124,6 @@ def skin-tones [rows: list<record>]: nothing -> record {
     | into record
 }
 
-# The character without U+FE0F, as CLDR keys its annotations.
 def bare []: string -> string {
     $in | str replace --all "\u{FE0F}" ""
 }
@@ -140,8 +132,6 @@ def is-ascii [char: string]: nothing -> bool {
     $char =~ '^[\x{20}-\x{7E}]+$'
 }
 
-# A row with its names and keywords from the annotations, each keyword within the catalogue's
-# limits and none repeating the name.
 def encode [row: record, annotations: record]: nothing -> record {
     let key = $row.char | bare
     let en = $annotations.en | get --optional $key | default ($annotations.en | get --optional $row.char)
@@ -152,7 +142,6 @@ def encode [row: record, annotations: record]: nothing -> record {
     }
     let ja_name = $ja.tts?.0? | default ""
     let en_words = $en.default? | default [] | where ($it | str lowercase) != ($name | str lowercase)
-    # "旗: 日本" also finds the flag by "日本".
     let ja_words = $ja.default? | default [] | append ($ja_name | split row ": ") | where $it != ""
     let words = $en_words
     | append $ja_words
@@ -176,7 +165,6 @@ def encode [row: record, annotations: record]: nothing -> record {
     }
 }
 
-# A single-quoted JavaScript string, as oxfmt writes it.
 def quote []: string -> string {
     let escaped = $in
     | str replace --all '\' '\\'

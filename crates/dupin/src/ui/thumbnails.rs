@@ -1,8 +1,3 @@
-//! The images extension rows name by a handle: read from the package's own storage through the
-//! bridge, decoded and scaled down with ImageIO on a worker thread, then handed to Rune's image
-//! cache. Only the rows in or near view, and the selected row's preview, are asked for, so a
-//! history of thousands of images holds a screenful of thumbnails.
-
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -12,15 +7,10 @@ use rune::{AppHandle, Image};
 
 use super::Ui;
 
-/// A row's icon, at twice [`super::ICON_SIZE`] for a Retina display.
 const ROW_PIXELS: (u32, u32) = (64, 64);
-/// A detail's preview: [`PREVIEW_HEIGHT`] points high and as wide as the panel's card, at twice
-/// that for a Retina display.
 const PREVIEW_PIXELS: (u32, u32) = (1280, 2 * PREVIEW_HEIGHT as u32);
 pub const PREVIEW_HEIGHT: f32 = 200.0;
-/// Previews kept decoded: the selected row's and the last few, for moving back and forth.
 const MAX_PREVIEWS: usize = 3;
-/// Images that failed are not asked for again until this many have, or access changed.
 const MAX_FAILED: usize = 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -40,13 +30,9 @@ impl Size {
 
 type Key = (HostImage, Size);
 
-/// What a detail shows for its image.
 pub enum Preview<'a> {
     Ready(&'a Image),
-    /// Not made yet: the space is kept, so the card doesn't jump when it lands.
     Loading,
-    /// It can't be made, as when the package may not read its storage or the image doesn't
-    /// decode, so no space is kept for it.
     Failed,
 }
 
@@ -58,18 +44,14 @@ pub(super) struct Job {
 
 #[derive(Default)]
 struct Queue {
-    /// Newest wishes first; replaced whenever the rows in view change.
     waiting: VecDeque<Job>,
-    /// The job the worker is on.
     running: Option<Key>,
-    /// Whether a worker thread is draining the queue.
     worker: bool,
 }
 
 pub(crate) struct Thumbnails {
     queue: Arc<Mutex<Queue>>,
     previews: HashMap<HostImage, Image>,
-    /// The previews in `previews`, least recently asked for first.
     order: VecDeque<HostImage>,
     failed: HashSet<Key>,
 }
@@ -96,14 +78,10 @@ impl Thumbnails {
         self.previews.contains_key(image)
     }
 
-    /// Forgets which images failed, so they are asked for again, as after a package's access
-    /// changed.
     pub(super) fn retry_failed(&mut self) {
         self.failed.clear();
     }
 
-    /// Asks the worker for `jobs`, in order, in place of whatever it hadn't started: an image
-    /// scrolled out of view before its turn is never read.
     pub(super) fn want(&mut self, jobs: Vec<Job>, bridge: &Bridge, me: &AppHandle<Ui>) {
         let mut queue = self.queue.lock().unwrap_or_else(PoisonError::into_inner);
         queue.waiting = jobs
@@ -127,7 +105,6 @@ impl Thumbnails {
         }
     }
 
-    /// Takes a finished preview, keeping only the last few.
     pub(super) fn keep_preview(&mut self, image: HostImage, decoded: Image) {
         self.order.retain(|kept| *kept != image);
         self.order.push_back(image.clone());
@@ -147,7 +124,6 @@ impl Thumbnails {
     }
 }
 
-/// Makes each waiting thumbnail in turn, and stops once none is left.
 fn work(queue: &Mutex<Queue>, bridge: &Bridge, me: &AppHandle<Ui>) {
     loop {
         let job = {
@@ -166,8 +142,6 @@ fn work(queue: &Mutex<Queue>, bridge: &Bridge, me: &AppHandle<Ui>) {
     }
 }
 
-/// The PNG of `job`'s image at its size, or `None` when the package may not read its storage,
-/// the handle isn't the package's, or the image can't be decoded.
 fn thumbnail(bridge: &Bridge, job: &Job) -> Option<Vec<u8>> {
     let image = match &job.image.source {
         HostImageSource::Blob(handle) => ImageRef::Blob(handle),

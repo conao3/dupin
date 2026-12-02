@@ -1,17 +1,3 @@
-# The images in docs/images, which `nu scripts/docs-images.nu` (`just docs-images`) renders,
-# each in light and dark, to docs/images/<page>/<name>-<theme>.png.
-#
-# An image is either an `extension`'s fixture (`fixture`, in its fixtures folder, rendered after
-# `step` or its last step by `dupin ext render`), or a headless launcher `scenario` with the
-# sidecar fixtures scripts/render.nu reads beside it, an optional `config` in place of its own, the
-# documents below in ~/Documents and the `recent` history below. A scenario with a `window` draws
-# that window, `width` points wide, instead of the panel.
-#
-# Spotlight indexes nothing in the scratch home, and on some Macs not even a fresh disk image, so
-# no image shows a Spotlight search; the files scenarios start from Recent items instead, which
-# they turn on with `config = "scripts/docs-images/recent.toml"`, since it is off by default.
-
-# What the scratch home opened before, the first most often and most recently.
 recent = [
 	"~/Documents/Reports",
 	"/System/Applications/Notes.app",
@@ -21,10 +7,8 @@ recent = [
 	"/System/Applications/Maps.app",
 ]
 
-# What the `glass = true` clips are recorded over, so every tab on the home page shows the same.
 wallpaper = "dusk"
 
-# Folders end with a slash.
 documents = [
 	"Budget 2026.numbers",
 	"Meeting notes.md",
@@ -249,30 +233,6 @@ page = "running-apps"
 name = "actions"
 scenario = "scripts/headless/running-apps-actions.json"
 
-# A clip is a short recording of `steps` played into the panel, rendered to
-# docs/images/<page>/<name>-<theme>.webp with a caption below the panel naming each key it
-# presses and the text it types. A step types text one character at a time (`type`, or all at
-# once with `burst = true`, for a search that would answer each prefix), presses a key (`key`,
-# with `cmd`, `shift`, `alt` or `ctrl`) or waits (`wait`, in seconds). `fixtures` names a scenario
-# whose sidecar fixtures the clip runs with, and `config` a configuration in place of the default
-# one, and `backdrop` a backdrop shader as `config.toml` names it. Every clip is embedded under
-# the steps of its page.
-#
-# The website's clips, on page `home`, play on a dark page only (`themes = ["dark"]`), at the
-# `scale` that keeps them sharp on a Retina screen at the size the page shows them. A backdrop shader changes every pixel
-# of every frame, so they are MP4 videos over the page's black (`video = true`, with a WebP
-# poster of the last frame).
-#
-# A `glass = true` clip shows Liquid Glass, which a headless render draws as an opaque fallback,
-# so `just docs-glass` (scripts/docs-glass.nu) records it from the real app over a `wallpaper`
-# (one of its presets or an image, the manifest's `wallpaper` unless the clip names its own) and
-# lists it in docs/images/glass.json. Until then `just docs-clips` renders it headless over its
-# `backdrop` in its place, and the website says so.
-#
-# A clip never types into a Spotlight search (Files after Space, or `in`): Spotlight answers
-# from this Mac's index, whatever the scratch home holds. Files clips start from Recent items, turned
-# on by their `config`, and folder browsing, which read only the scratch home.
-
 [[clips]]
 page = "tutorial"
 name = "apps"
@@ -445,8 +405,6 @@ name = "clip"
 fixtures = "scripts/headless/extension-js.json"
 steps = [{ type = "wc" }, { key = "space" }, { type = "two words" }]
 
-# An extension's own fixture as a clip: `dupin ext render --record` replays its steps, up to `step`,
-# at a pace a reader can follow, and the keys it presses are captioned from its script.
 [[clips]]
 page = "extensions"
 name = "notes"
@@ -497,9 +455,6 @@ steps = [
 	{ wait = 0.5 },
 	{ type = "e" },
 ]
-
-# The home page's tabs, each one use of Dupin over Liquid Glass, as it opens by default, except
-# that Files turns on Recent items to start from them.
 
 [[clips]]
 page = "home"
@@ -563,13 +518,6 @@ scale = 2
 video = true
 steps = [{ type = "clip" }, { key = "space" }, { key = "down" }, { key = "down" }]
 
-# A composite is drawn from other entries' stills, not rendered: a `grid` of the `sources`, by
-# id, `columns` wide with each tile `width` pixels, in each of its themes from the sources' own
-# file in that theme (a video clip's poster), to docs/images/<page>/<name>-<theme>.webp.
-# `just docs-composites` draws them, `just docs-images` draws them after the rest, and `check`
-# draws them again and fails when one no longer matches its sources.
-
-# The README's hero, the home page's tabs over Liquid Glass.
 [[composites]]
 page = "readme"
 name = "hero"

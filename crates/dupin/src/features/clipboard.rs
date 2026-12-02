@@ -22,7 +22,6 @@ pub(super) const FEATURE: Feature = Feature {
         capability: Capability::Permission(Permission::Pasteboard),
         label: "clipboard history",
         enabled: |config| config.clipboard.enabled,
-        // `clip` offers the request itself, so turning the history on only checks access.
         request_on_enable: false,
     }],
     bundled: Some(Bundled {
@@ -79,7 +78,6 @@ fn reload(ui: &mut Ui, config: &Config, _: &mut ConfiguredCommands) -> bool {
     (chosen || toggled) && ui.session.command_id().as_str() == CLIPBOARD
 }
 
-/// The history's Settings rows and `[clipboard]` keys, as the bundled package's preferences.
 fn preferences(config: &dupin_core::config::Clipboard) -> serde_json::Map<String, serde_json::Value> {
     serde_json::Map::from_iter([
         (
@@ -92,9 +90,6 @@ fn preferences(config: &dupin_core::config::Clipboard) -> serde_json::Map<String
     ])
 }
 
-/// Clipboard history: the bundled extension's catalogue, below a row that explains why nothing
-/// is being recorded while macOS doesn't let Dupin read the clipboard in the background. That
-/// access is Dupin's, not the extension's, so Dupin explains it and asks for it itself.
 struct ClipboardHistory {
     access: fn() -> dupin_mac::clipboard::Access,
     port: Arc<Port>,

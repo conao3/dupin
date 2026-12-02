@@ -1,14 +1,3 @@
-//! A broker bridge for one fixture: the package installed at its revision with the fixture's
-//! consent, behind host services that answer from the fixture's `replies` alone. Requests go
-//! through the same decoding and broker checks as the launcher's; only the services differ, and
-//! none of them reaches the network, a program, the clipboard, calendars, contacts, windows or
-//! Dupin's storage.
-//! A `files` scope is bound to a scratch folder holding the fixture's files, and `storage` to
-//! a scratch store sealed with a throwaway key, seeded with the fixture's records.
-//!
-//! The headless launcher `dupin ext render` starts answers from the same services, so the panel
-//! it renders is the one `dupin ext test` replays.
-
 use std::collections::BTreeMap;
 use std::mem::DropGuard;
 use std::path::{Path, PathBuf};
@@ -31,21 +20,14 @@ use serde_json::Value;
 use super::super::Extension;
 
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
-/// Under the scratch folder; the dot keeps it apart from every `files` scope's name.
 const STORAGE_DIR: &str = ".storage";
-/// The home folder a fixture's `files` scope declared under `~/` reports as its root, wherever
-/// the scratch folder holding it is.
 const FIXTURE_HOME: &str = "/Users/dupin";
-/// Bound to every executable profile; the fixture's exec service never runs it.
 const UNRUN_PROGRAM: &str = "/usr/bin/false";
 
-/// What the package did through the services during one step.
 #[derive(Default)]
 pub(super) struct Effects {
     pub clipboard: Vec<String>,
-    /// Each frame the focused window was moved to.
     pub windows: Vec<windows::Frame>,
-    /// The whole store, when the step changed it.
     pub storage: Option<Value>,
 }
 
@@ -54,7 +36,6 @@ pub(super) struct Fixture {
     replier: Replier,
 }
 
-/// The fixture's clock, in milliseconds since the epoch, which never moves.
 struct FixtureClock(i64);
 
 impl dupin_storage::Clock for FixtureClock {
@@ -63,11 +44,8 @@ impl dupin_storage::Clock for FixtureClock {
     }
 }
 
-/// The services a fixture's replies answer, and the scratch folder its `files` scopes and
-/// storage live in.
 struct Replier {
     state: Arc<State>,
-    /// The `files` scopes' contents, removed when the fixture ends.
     scratch: tempfile::TempDir,
 }
 
@@ -75,9 +53,7 @@ struct State {
     replies: Replies,
     now: i64,
     storage: PackageStorage,
-    /// The package's namespace once a call has opened and seeded it.
     opened: Mutex<Option<Arc<Namespace>>>,
-    /// The store as the last step left it.
     stored: Mutex<Vec<Value>>,
     effects: Mutex<Effects>,
     windows: Option<windows::Service<windows::Fixture>>,
@@ -86,10 +62,7 @@ struct State {
     audio: Option<audio::Service<audio::Fixture>>,
     contacts: Option<contacts::Service<contacts::Fixture>>,
     bluetooth: Option<bluetooth::Service<bluetooth::Fixture>>,
-    /// The snippets the fixture hands the package, which its `snippets` calls change.
     snippets: Mutex<Snippets>,
-    /// What watches the clipboard, by subscription, which a headless launcher hands the
-    /// fixture's copies.
     watchers: Mutex<Vec<(u64, Watcher)>>,
     subscriptions: AtomicU64,
 }
@@ -97,7 +70,6 @@ struct State {
 type Watcher = Arc<dyn Fn(Value) + Send + Sync>;
 
 impl Fixture {
-    /// `name` is the fixture's path in the package, for diagnostics.
     pub fn open(
         extension: &Extension,
         name: &str,
@@ -111,8 +83,6 @@ impl Fixture {
             None,
             replier.services(),
         );
-        // Nothing exists here, so a declared folder the fixture leaves undecided is missing on
-        // every Mac alike.
         bridge.set_home(Some(replier.scratch.path().join("home")));
         bridge.install(
             &extension.package,
@@ -123,20 +93,15 @@ impl Fixture {
         Ok(Self { bridge, replier })
     }
 
-    /// What the package did since the last call.
     pub fn take_effects(&self) -> Effects {
         self.replier.take_effects()
     }
 
-    /// The `snippets` and `paste` preferences, when a `snippets` call changed the snippets
-    /// since the last call, as Dupin hands them to the bundled package after a change.
     pub fn take_snippets(&self) -> Option<serde_json::Map<String, Value>> {
         self.replier.take_snippets()
     }
 }
 
-/// The fixture's snippets: `ctx.preferences.snippets` split by where each comes from, which a
-/// `snippets` call checks and changes as Dupin's own library does, without storage.
 #[derive(Default)]
 struct Snippets {
     declared: BTreeMap<String, dupin_core::config::Snippet>,
@@ -190,11 +155,7 @@ impl Replier {
                     format!("couldn't make a scratch folder: {error}"),
                 )
             })?;
-        // A fixed key, so records stored under a key, as the fixture's own are, get the same IDs
-        // on every run and a fixture can name them. The store is thrown away with the run.
         let key = dupin_storage::DataKey::from_slice(&[0x5a; 32]).expect("32 bytes make a key");
-        // Records are stamped with the fixture's clock, so the times a package shows of them are the
-        // same on every run.
         let storage = dupin_storage::Storage::new(scratch.path().join(STORAGE_DIR), MemoryKey::new(key))
             .with_clock(FixtureClock(now));
         let windows = replies.windows.as_ref().map(window_fixture).transpose()?;
@@ -243,8 +204,6 @@ impl Replier {
         }
     }
 
-    /// Turns on package `id`, which `bridge` holds at `revision`, as macOS and the fixture's
-    /// consent allow it. `name` is the fixture's path in the package, for diagnostics.
     fn grant(
         &self,
         bridge: &Bridge,
@@ -365,24 +324,16 @@ impl Replier {
     }
 }
 
-/// Hands the headless launcher `dupin ext render` starts the fixture it renders, as JSON:
-/// `{ "fixture": <path>, "name": <package name>, "revision": <revision> }`.
 pub(in crate::extensions) const HEADLESS_FIXTURE: &str = "DUPIN_HEADLESS_EXTENSION_FIXTURE";
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(in crate::extensions) struct HeadlessFixture {
     pub fixture: PathBuf,
-    /// The `name` in the package's package.json.
     pub name: String,
     pub revision: String,
-    /// Each clipboard `event` step, by its index among the steps, and the seconds into the
-    /// script it comes at.
     pub events: Vec<(usize, f64)>,
 }
 
-/// What a headless run that nobody handed a fixture finds in its extensions folder, such as a
-/// latency scenario's: `{ "name": <bundled package name>, "fixture": <file in that folder> }`.
-/// A file whose name starts with a dot is no extension, so the folder loads nothing else.
 const PLACED_FIXTURE: &str = ".headless-fixture.json";
 
 #[derive(serde::Deserialize)]
@@ -392,8 +343,6 @@ struct Placed {
     fixture: PathBuf,
 }
 
-/// The fixture placed in the extensions folder, for the bundled package it names at the
-/// revision this build ships.
 fn placed() -> Option<HeadlessFixture> {
     let folder = super::super::directory()?;
     let placed: Placed = serde_json::from_str(&std::fs::read_to_string(folder.join(PLACED_FIXTURE)).ok()?)
@@ -409,26 +358,16 @@ fn placed() -> Option<HeadlessFixture> {
     })
 }
 
-/// The fixture a headless launcher renders: its replies answer every host request, and its
-/// consent and preferences are the replayed package's once the launcher installs it.
 pub(in crate::extensions) struct Headless {
     name: String,
     revision: Revision,
     replier: Replier,
-    /// Whether the fixture's consent was given.
     granted: Mutex<bool>,
-    /// The fixture's preferences, with the snippets its `snippets` calls changed: the same
-    /// value until they change again.
     preferences: Mutex<Arc<dupin_js_runtime::Preferences>>,
-    /// The copies the clipboard `event` steps make, and the seconds into the script each
-    /// comes at, in order.
     events: Vec<(f64, Value)>,
-    /// How many of them were handed over.
     played: Mutex<usize>,
 }
 
-/// The fixture `dupin ext render` handed this headless launcher, if it handed one. A launcher
-/// with a window never reads it.
 pub(in crate::extensions) fn headless() -> Option<&'static Headless> {
     static HEADLESS: OnceLock<Option<Headless>> = OnceLock::new();
     if !rune::tooling::is_headless() {
@@ -476,14 +415,10 @@ impl Headless {
         self.replier.services()
     }
 
-    /// Whether `extension` is the replayed package: its name at its revision. A copy byte for
-    /// byte the shipped package is the bundled package, so it is that one.
     pub fn renders(&self, extension: &Extension) -> bool {
         extension.id == self.name && extension.revision == self.revision
     }
 
-    /// Gives the replayed package the fixture's consent, and nothing more, the first time
-    /// `bridge` holds it.
     pub fn grant(&self, bridge: &Bridge, extension: &Extension) {
         if !self.renders(extension) {
             return;
@@ -501,8 +436,6 @@ impl Headless {
         }
     }
 
-    /// What the replayed package is handed as `ctx.preferences` beside its declared ones, in
-    /// place of its feature's settings, as `dupin ext test` hands it the fixture's.
     pub fn preferences(&self, extension: &Extension) -> Option<Arc<dupin_js_runtime::Preferences>> {
         if !self.renders(extension) {
             return None;
@@ -516,10 +449,6 @@ impl Headless {
         Some(held.clone())
     }
 
-    /// Hands what watches the clipboard each copy the fixture's clipboard `event` steps make
-    /// that the script's `clock` has reached, once, before the frame at that time takes its keys:
-    /// on the script's own clock, a copy lands between the keys around it however late a busy
-    /// machine draws the frames.
     pub fn play_events(&self, clock: f64) {
         let mut played = lock(&self.played);
         while let Some((at, copy)) = self.events.get(*played)
@@ -537,10 +466,8 @@ impl Headless {
     }
 }
 
-/// The event a fixture names for a copy the package watches the clipboard for.
 pub(in crate::extensions) const CLIPBOARD_EVENT: &str = "clipboard";
 
-/// The windows service a fixture's `replies.windows` describes, read as the service's own shapes.
 fn window_fixture(reply: &fixture::WindowsReply) -> Result<windows::Service<windows::Fixture>, Diagnostic> {
     let invalid = |field: String, error: serde_json::Error| {
         Diagnostic::new("invalid-fixture", error.to_string()).field(field)
@@ -559,8 +486,6 @@ fn window_fixture(reply: &fixture::WindowsReply) -> Result<windows::Service<wind
     Ok(windows::Service::new(windows::Fixture::new(displays, focused)))
 }
 
-/// The context service a fixture's `replies.context` describes, read as the service's own
-/// shapes.
 fn context_fixture(reply: &fixture::ContextReply) -> Result<context::Service<context::Fixture>, Diagnostic> {
     let invalid = |field: &str, error: serde_json::Error| {
         Diagnostic::new("invalid-fixture", error.to_string()).field(format!("replies.context.{field}"))
@@ -573,7 +498,6 @@ fn context_fixture(reply: &fixture::ContextReply) -> Result<context::Service<con
     }))
 }
 
-/// The apps service a fixture's `replies.apps` describes, read as the service's own shapes.
 fn apps_fixture(reply: &fixture::AppsReply) -> Result<apps::Service<apps::Fixture>, Diagnostic> {
     let running = serde_json::from_value(reply.running.clone()).map_err(|error| {
         Diagnostic::new("invalid-fixture", error.to_string()).field("replies.apps.running")
@@ -584,8 +508,6 @@ fn apps_fixture(reply: &fixture::AppsReply) -> Result<apps::Service<apps::Fixtur
     )))
 }
 
-/// A fixture's `replies.audio`: the devices in the service's own shapes, and the steps a
-/// device rounds a volume to, as many do.
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct AudioReply {
@@ -610,8 +532,6 @@ fn audio_fixture(reply: &Value) -> Result<audio::Service<audio::Fixture>, Diagno
     }))
 }
 
-/// The contacts service a fixture's `replies.contacts` describes, read as the service reads
-/// cards, with macOS allowing access as it does for every fixture.
 fn contacts_fixture(reply: &Value) -> Result<contacts::Service<contacts::Fixture>, Diagnostic> {
     let cards = serde_json::from_value(reply.clone())
         .map_err(|error| Diagnostic::new("invalid-fixture", error.to_string()).field("replies.contacts"))?;
@@ -621,8 +541,6 @@ fn contacts_fixture(reply: &Value) -> Result<contacts::Service<contacts::Fixture
     }))
 }
 
-/// The bluetooth service a fixture's `replies.bluetooth` describes, read as the service's own
-/// shapes.
 fn bluetooth_fixture(
     reply: &fixture::BluetoothReply,
 ) -> Result<bluetooth::Service<bluetooth::Fixture>, Diagnostic> {
@@ -643,7 +561,6 @@ fn bluetooth_fixture(
     Ok(bluetooth::Service::new(bluetooth::Fixture::new(devices, refuse)))
 }
 
-/// Each record's data, oldest first; blobs are left out.
 fn records(store: &Store) -> Result<Vec<Value>, dupin_storage::Error> {
     let mut records = Vec::new();
     let mut before = None;
@@ -663,8 +580,6 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// Writes a files scope's fixture contents under `root`, or an empty file or folder when the
-/// fixture has none, and returns the path to bind it to.
 fn materialize(
     root: &Path,
     scope: &str,
@@ -774,7 +689,6 @@ impl services::Exec for Shared {
 }
 
 impl services::Storage for Shared {
-    /// Seeds the namespace with the fixture's records the first time a call opens it.
     fn open(&self, namespace: &str, limits: Limits, synced: Option<&str>) -> Result<Arc<Namespace>, Failure> {
         let mut opened = lock(&self.0.opened);
         let store = self.0.storage.open(namespace, limits, synced)?;
@@ -826,8 +740,6 @@ impl services::Clipboard for Shared {
         Ok(())
     }
 
-    /// The fixture's `event` steps are the copies watched: a replay hands them to the package
-    /// itself, and a headless launcher to what watches here.
     fn watch(&self, changed: Box<dyn Fn(Value) + Send + Sync>) -> Result<Subscription, Failure> {
         let id = self.0.subscriptions.fetch_add(1, Ordering::Relaxed);
         lock(&self.0.watchers).push((id, Arc::from(changed)));
@@ -1033,7 +945,6 @@ impl services::Context for Shared {
 }
 
 impl services::Calendar for Shared {
-    /// Whole days from the fixture's clock, counted in UTC.
     fn window(&self, from: i64, to: i64) -> Result<(u32, u32), Failure> {
         let today = self.0.now.div_euclid(DAY_MS) * DAY_MS;
         let days = |span: i64| (span.max(0) + DAY_MS - 1) / DAY_MS;
@@ -1045,8 +956,6 @@ impl services::Calendar for Shared {
         ))
     }
 
-    /// The fixture's events overlapping the range whose title or location holds every word of
-    /// the query, in its order, as the calendar service matches them.
     fn events(&self, read: &services::EventsRead<'_>, _scope: &Scope) -> Result<Value, Failure> {
         let services::EventsRead {
             from,
@@ -1096,7 +1005,6 @@ impl services::Calendar for Shared {
         };
         events.sort_by_key(|event| (at(event, "start"), id(event)));
         if joinable {
-            // The timed call nearest the range's start first, as the calendar service picks.
             events.sort_by_key(|event| {
                 let start = at(event, "start");
                 (start.map(|start| start.abs_diff(from)), start, id(event))

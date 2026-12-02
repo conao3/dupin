@@ -36,14 +36,12 @@ impl Staging {
 
 impl Receipt {
     fn register(journal: &Path, folder: &Path) -> io::Result<Self> {
-        // Staging must be on the destination volume for an exclusive, atomic publish.
         let staging = tempfile::Builder::new()
             .prefix(PREFIX)
             .permissions(fs::Permissions::from_mode(0o700))
             .tempdir_in(folder.canonicalize()?)?;
         let name = staging.path().file_name().expect("named staging directory");
         let receipt = journal.join(name);
-        // A startup sweep must be able to find the staging directory before any data is copied.
         fs::write(staging.path().join(MARKER), name.as_encoded_bytes())?;
         symlink(staging.path(), &receipt)?;
         Ok(Self {
@@ -65,7 +63,6 @@ pub(super) fn recover(journal: &Path) -> io::Result<()> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
         Err(error) => return Err(error),
     };
-    // Other Dupin processes may still be copying while this one is starting.
     let lock = File::open(&journal)?;
     lock.lock()?;
     let mut failure = Ok(());
@@ -106,7 +103,6 @@ fn reap(receipt: &Path) -> io::Result<()> {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             if !stage.parent().is_some_and(Path::is_dir) {
-                // Removable volumes can be absent when Dupin starts.
                 return Ok(());
             }
             return fs::remove_file(receipt);
@@ -137,7 +133,6 @@ fn reap(receipt: &Path) -> io::Result<()> {
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => return Err(error),
         }
-        // Record ownership before deleting the marker so an interrupted removal can resume.
         pending = receipt.with_file_name(format!("{name}{REMOVE_PHASE}{}", directory_identity(&metadata)));
         fs::rename(receipt, &pending)?;
         &pending
@@ -162,7 +157,6 @@ fn directory_identity(metadata: &Metadata) -> String {
 }
 
 pub(super) fn remove_staged_directory(root: &Path) -> io::Result<()> {
-    // The copy can inherit read-only directories, which would prevent removing their children.
     let mut directories = vec![root.to_owned()];
     while let Some(path) = directories.pop() {
         let metadata = path.symlink_metadata()?;

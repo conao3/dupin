@@ -1,11 +1,3 @@
-//! The snippets the user stores in Dupin: the `snippets` namespace of encrypted storage, one
-//! record per snippet under its keyword, as the [sync design](../../../docs/design/sync.md#snippets)
-//! names it, so syncing it later moves the same records. config.toml's snippets stay in
-//! config.toml; Dupin lists both, and hands them to the bundled `snippets` package.
-//!
-//! Every call that reaches the store blocks on file I/O and runs on a worker thread or a guest
-//! call's thread, never the UI thread; the UI reads only the list held in memory.
-
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock};
 
@@ -16,11 +8,8 @@ use dupin_extension_bridge::services::{self, SnippetDraft};
 use dupin_storage::{Limits, NewRecord, Storage, Store};
 use serde_json::Value;
 
-/// The namespace's name, which the sync design gives built-in snippets.
 pub const NAMESPACE: &str = "snippets";
 
-/// Room for every snippet Dupin lists, so storing one never evicts another: writes go through
-/// `upsert_within_limits`, which refuses instead.
 const LIMITS: Limits = Limits {
     max_age: None,
     max_entries: dupin_core::snippets::MAX_SNIPPETS,
@@ -30,7 +19,6 @@ const LIMITS: Limits = Limits {
 
 type Listener = Box<dyn Fn() + Send + Sync>;
 
-/// config.toml's snippets and paste setting, as the last configuration handed them over.
 #[derive(Clone, Default)]
 struct Declared {
     snippets: BTreeMap<String, ConfigSnippet>,
@@ -47,17 +35,12 @@ enum Opened {
 
 pub struct Library {
     storage: Option<Arc<Storage>>,
-    /// The namespace once opened; held while a write checks and stores, so two writers never
-    /// pass the checks together.
     store: Mutex<Opened>,
-    /// The stored snippets in keyword order, as the last load or write left them.
     stored: RwLock<Arc<Vec<Snippet>>>,
     declared: RwLock<Declared>,
     changed: RwLock<Vec<Listener>>,
 }
 
-/// The launcher's library: the data directory's storage, a scratch store in a headless run, and
-/// none in unit tests, which make their own.
 pub fn library() -> &'static Library {
     static LIBRARY: OnceLock<Library> = OnceLock::new();
     LIBRARY.get_or_init(|| {
@@ -72,8 +55,6 @@ pub fn library() -> &'static Library {
     })
 }
 
-/// Lets sync carry the launcher's stored snippets: reopened when sync turns on or off, read
-/// again when another Mac changed them.
 fn register(store: &Arc<Store>) {
     if cfg!(test) || rune::tooling::is_headless() {
         return;
@@ -102,17 +83,14 @@ impl Library {
         }
     }
 
-    /// Calls `listener` after each change to the stored snippets, on the thread that made it.
     pub fn on_change(&self, listener: impl Fn() + Send + Sync + 'static) {
         write(&self.changed).push(Box::new(listener));
     }
 
-    /// The stored snippets in keyword order, without touching the disk.
     pub fn stored(&self) -> Arc<Vec<Snippet>> {
         read(&self.stored).clone()
     }
 
-    /// Why the stored snippets couldn't be read, if they couldn't.
     pub fn problem(&self) -> Option<String> {
         match &*lock(&self.store) {
             Opened::Failed(problem) => Some(problem.clone()),
@@ -120,9 +98,6 @@ impl Library {
         }
     }
 
-    /// Opens the namespace and reads every snippet, once; later calls do nothing. Blocks on
-    /// the disk, and on the Keychain the first time. With nothing ever stored, it opens nothing,
-    /// so the key is first read when the user stores a snippet.
     pub fn load(&self) {
         if !self
             .storage
@@ -140,7 +115,6 @@ impl Library {
         }
     }
 
-    /// Closes the namespace and opens it again, under the key sync now calls for.
     fn reopen(&self) {
         let reopened = {
             let mut store = lock(&self.store);
@@ -155,7 +129,6 @@ impl Library {
         }
     }
 
-    /// Reads the open namespace again, after sync brought another Mac's snippets.
     fn reload(&self) {
         let read = {
             let store = lock(&self.store);
@@ -173,8 +146,6 @@ impl Library {
         }
     }
 
-    /// The configuration's snippets and paste setting, which a save is checked against and the
-    /// package is handed beside the stored ones.
     pub fn declare(&self, snippets: &BTreeMap<String, ConfigSnippet>, paste: bool) {
         *write(&self.declared) = Declared {
             snippets: snippets.clone(),
@@ -182,8 +153,6 @@ impl Library {
         };
     }
 
-    /// What the bundled package reads as `ctx.preferences` now, and why any snippet is left
-    /// out.
     pub fn preferences(&self) -> (dupin_js_runtime::Preferences, Option<String>) {
         let declared = read(&self.declared).clone();
         let (preferences, notice) =
@@ -198,9 +167,6 @@ impl Library {
         (preferences, notice)
     }
 
-    /// Stores `draft` in place of the stored snippet `replaces`, or as a new one, once it
-    /// passes [`check_save`]; returns what is wrong otherwise. Renaming deletes the record
-    /// under the old keyword after storing the new one, so a crash between leaves both.
     pub fn save(&self, draft: Snippet, replaces: Option<&str>) -> Result<Problems, String> {
         let draft = draft.normalized();
         {
@@ -235,7 +201,6 @@ impl Library {
         Ok(Problems::default())
     }
 
-    /// Deletes the stored snippet `keyword`, and says whether there was one.
     pub fn delete(&self, keyword: &str) -> Result<bool, String> {
         let deleted = {
             let mut opened = lock(&self.store);
@@ -258,8 +223,6 @@ impl Library {
         Ok(deleted)
     }
 
-    /// The open namespace, opening and reading it on first use, and again after it failed, as
-    /// a Keychain that was locked may have been unlocked since.
     fn open<'a>(&self, opened: &'a mut Opened) -> Result<&'a Store, String> {
         if !matches!(opened, Opened::Open(_)) {
             let read = self.read_all();
@@ -303,8 +266,6 @@ fn read_snippets(store: &Store) -> Result<Vec<Snippet>, String> {
             .map_err(|error| error.to_string())?;
         for record in page.records {
             match serde_json::from_value::<Snippet>(record.data) {
-                // The record's key is its keyword, so a body naming another keyword was
-                // moved or forged; it is left out rather than listed twice.
                 Ok(snippet) if store.key_id(&snippet.keyword) == record.id => {
                     snippets.insert(snippet.keyword.clone(), snippet);
                 }
@@ -320,8 +281,6 @@ fn read_snippets(store: &Store) -> Result<Vec<Snippet>, String> {
 }
 
 impl Library {
-    /// Hands the bundled package the snippets as they are now, before anything that changed
-    /// them answers, then tells the listeners.
     fn changed(&self) {
         crate::sync::wrote();
         let (preferences, _) = self.preferences();

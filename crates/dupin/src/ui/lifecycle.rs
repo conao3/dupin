@@ -9,7 +9,6 @@ use rune::{Align, DisplayTarget, OverlayPlacement, ResizeAnchor, ScreenEdge, Tx}
 
 use super::{PendingPaste, Ui, selection::SelectionRequest};
 
-// Match Spotlight's offset for the top position, and mirror it for the bottom.
 const EDGE_MARGIN: f32 = 180.0;
 
 pub struct Busy(Arc<AtomicUsize>);
@@ -51,12 +50,10 @@ fn only_automatic_restart_waits_for_scripts() {
 }
 
 impl Ui {
-    /// Whether the panel is on screen: shown, or drawn by a headless run, which never summons it.
     pub(super) fn on_screen(&self) -> bool {
         self.shown || rune::tooling::is_headless()
     }
 
-    /// The hotkey: show the panel, or hide it when it already shows.
     pub(super) fn toggle(&mut self, tx: &mut Tx) {
         if self.picker.is_some() {
             self.finish_pick(None, tx);
@@ -64,8 +61,6 @@ impl Ui {
         }
         let visible = self.me.is_visible();
         crate::trace::panel("toggle", visible, self.shown);
-        // A close Dupin asked for earlier in this turn leaves the window visible until Rune
-        // carries it out, so `shown` decides; dismissing then would drop the hotkey.
         if visible && self.shown {
             self.dismiss(tx);
         } else {
@@ -75,8 +70,6 @@ impl Ui {
 
     pub(super) fn show(&mut self, tx: &mut Tx) {
         if !self.shown && self.me.is_visible() {
-            // A close asked for this turn is still to come, and Rune carries it out after any
-            // show asked for in the same turn, which would hide the panel again.
             self.show_after_close = true;
             return;
         }
@@ -103,7 +96,6 @@ impl Ui {
                 && let Some(notice) =
                     crate::telemetry::get().and_then(crate::telemetry::Telemetry::take_notice)
             {
-                // Hiding the panel clears it.
                 self.notices.persistent(notice.to_owned(), None);
             }
         }
@@ -166,7 +158,6 @@ impl Ui {
         );
     }
 
-    /// Size the result list for the display the panel last opened on and the configured rows.
     pub(super) fn fit_list(&mut self) {
         let room = self
             .screen
@@ -198,7 +189,6 @@ impl Ui {
         self.restore_input = select(&target);
     }
 
-    /// Hide and reset, as Esc and losing focus do.
     pub fn dismiss(&mut self, tx: &mut Tx) {
         if self.picker.is_some() {
             self.finish_pick(None, tx);
@@ -210,7 +200,6 @@ impl Ui {
         self.hide_and_reset(tx);
     }
 
-    /// Hide, leaving the session as the panel should look the next time it shows.
     pub(super) fn hide_and_reset(&mut self, tx: &mut Tx) {
         let effects = self.session.reset();
         self.hide(tx);
@@ -222,8 +211,6 @@ impl Ui {
         self.settings_after_close = true;
     }
 
-    /// Dupin is opened again while it runs (its app row, Finder, Spotlight, `open`): as an
-    /// accessory app it has no window of its own to bring back, so Settings opens.
     pub fn reopened(&mut self, _: bool, tx: &mut Tx) -> bool {
         if self.shown {
             self.prepare_settings();
@@ -275,10 +262,8 @@ impl Ui {
             self.prefs.update(|prefs, _| prefs.open_settings());
         }
         if self.show_after_close {
-            // After the blur the close brings, which would dismiss it again.
             self.me.update(Self::show_now);
         } else if !show_snapshots && !show_settings && self.relaunch.is_some() {
-            // Rune clears the panel's visibility after this callback.
             self.me.update(Self::resume_restart);
         }
     }
@@ -309,12 +294,10 @@ impl Ui {
         }
     }
 
-    /// An update is staged: restart into it now, or once neither the panel nor Settings shows.
     pub fn updated(&mut self, tx: &mut Tx) {
         self.restart(Restart::Update, tx);
     }
 
-    /// Settings' explicit relaunch, installing a staged update first when present.
     pub fn relaunch(&mut self, tx: &mut Tx) {
         self.restart(Restart::Requested, tx);
     }
@@ -332,7 +315,6 @@ impl Ui {
         if !status.can_check() {
             return self.show_notice(status.outcome(&version), tx);
         }
-        // The check ends on the updater's own thread; wait for it off this one.
         let updater = self.updater.clone();
         let me = self.me.clone();
         std::thread::spawn(move || {
@@ -351,8 +333,6 @@ impl Ui {
         }
     }
 
-    /// The decision is made here, on the UI thread, so it sees the windows as they are now.
-    /// Automatic updates wait so a restart does not interrupt work in a visible window.
     fn restart(&mut self, request: Restart, tx: &mut Tx) {
         if request == Restart::Update
             && (self.me.is_visible() || self.prefs.is_visible() || self.script_output.is_visible())
@@ -380,9 +360,6 @@ impl Ui {
         }
     }
 
-    /// Ask again once every action already handed off has been carried out, so exiting
-    /// doesn't cut short the app or file the user just opened. The panel may have been
-    /// summoned meanwhile, so automatic updates check visibility again.
     fn relaunch_when_idle(&self, request: Restart) {
         let running = self.running.clone();
         let scripts = self.runner.activity().clone();
@@ -455,7 +432,6 @@ impl Ui {
     }
 }
 
-/// The display the panel opens on, as much of it as sizing the panel's list needs.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PanelScreen {
     frame: NSRect,
@@ -470,8 +446,6 @@ impl PanelScreen {
         }
     }
 
-    /// The display the panel would open on now, for `selection`; in a headless run, the one
-    /// `DUPIN_HEADLESS_DISPLAY` simulates, if any.
     pub fn current(selection: DisplaySelection) -> Option<Self> {
         if rune::tooling::is_headless() {
             return Self::simulated();
@@ -479,8 +453,6 @@ impl PanelScreen {
         dupin_mac::window::display_geometry(selection).map(|geometry| Self::new(&geometry))
     }
 
-    /// A headless run's display, whose usable area `DUPIN_HEADLESS_DISPLAY` gives as
-    /// `<width>x<height>` points, so the list is sized as on a real display of that size.
     fn simulated() -> Option<Self> {
         let value = std::env::var("DUPIN_HEADLESS_DISPLAY").ok()?;
         let screen = Self::parse(&value);
@@ -492,7 +464,6 @@ impl PanelScreen {
         screen
     }
 
-    /// A display whose whole frame is usable, `value` points as `<width>x<height>`.
     fn parse(value: &str) -> Option<Self> {
         let (w, h) = value.split_once('x')?;
         let (w, h) = (w.trim().parse::<f64>().ok()?, h.trim().parse::<f64>().ok()?);
@@ -509,24 +480,18 @@ impl PanelScreen {
         })
     }
 
-    /// The height the display leaves on the result list's side of the field.
     pub fn list_room(self, width: u16, position: Position) -> f32 {
         panel_offsets(self.frame, self.visible, width, position).list_room
     }
 }
 
-/// Where the panel goes on a display, in points from the display's frame.
 #[derive(Debug, PartialEq)]
 struct PanelOffsets {
-    /// From the display's left edge to the panel's.
     inset: f32,
-    /// From the display's edge the panel is placed against (`panel_edge`) to the panel's.
     margin: f32,
-    /// The height the visible area leaves on the result list's side of the field.
     list_room: f32,
 }
 
-/// The display edge the panel keeps still as it fits its content: the field's side.
 fn panel_edge(position: Position) -> ScreenEdge {
     if position.grows_up() {
         ScreenEdge::Bottom
@@ -535,7 +500,6 @@ fn panel_edge(position: Position) -> ScreenEdge {
     }
 }
 
-/// The window edge Rune holds still as the panel fits its content: the field's edge.
 fn resize_anchor(edge: ScreenEdge) -> ResizeAnchor {
     match edge {
         ScreenEdge::Bottom => ResizeAnchor::Bottom,
@@ -545,12 +509,10 @@ fn resize_anchor(edge: ScreenEdge) -> ResizeAnchor {
 
 fn panel_offsets(frame: NSRect, visible: NSRect, width: u16, position: Position) -> PanelOffsets {
     let inset = visible.origin.x - frame.origin.x + ((visible.size.width - f64::from(width)) / 2.0).max(0.0);
-    // From the display's edge to the visible area's, on the side the panel is placed against.
     let outside = match panel_edge(position) {
         ScreenEdge::Top => frame.max().y - visible.max().y,
         ScreenEdge::Bottom => visible.origin.y - frame.origin.y,
     };
-    // Use the query field's height so results can grow away from it.
     let room = (visible.size.height - f64::from(crate::app::HEADER_HEIGHT)).max(0.0);
     let offset = match position {
         Position::Center => room / 2.0,
@@ -630,7 +592,6 @@ mod tests {
 
     #[test]
     fn the_bottom_position_mirrors_the_top_from_the_visible_frames_bottom() {
-        // The Dock takes 50 points along the bottom, the menu bar 30 along the top.
         let frame = rect(100.0, -900.0, 1440.0, 900.0);
         let visible = rect(160.0, -850.0, 1380.0, 820.0);
         assert_eq!(panel_edge(Position::Bottom), ScreenEdge::Bottom);

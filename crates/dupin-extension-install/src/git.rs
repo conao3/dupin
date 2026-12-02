@@ -1,7 +1,3 @@
-//! Fetching a package with the `git` command, without checking it out: Dupin reads the commit's
-//! tree and blobs itself, so no hook, filter, attribute, submodule or symlink in the repository
-//! takes effect, and limits apply before anything is written.
-
 use dupin_spawn::{Command, Stdio};
 use std::ffi::OsString;
 use std::io::{Read, Write};
@@ -15,15 +11,11 @@ use crate::source::{is_full_commit, valid_rev};
 use crate::tree::{Listing, MAX_FILES, MAX_PATH_BYTES, MAX_TOTAL_BYTES, Stage};
 use crate::version::newest_version;
 
-/// How Dupin runs `git`.
 #[derive(Clone, Debug)]
 pub struct Git {
     pub program: PathBuf,
-    /// For each `git` invocation, network fetches included.
     pub timeout: Duration,
-    /// How much a fetch may write into the scratch repository before it is stopped.
     pub max_fetch_bytes: u64,
-    /// Added to every invocation's environment, after Dupin's own settings.
     pub env: Vec<(OsString, OsString)>,
 }
 
@@ -38,7 +30,6 @@ impl Default for Git {
     }
 }
 
-/// Configuration that keeps a fetch from running anything the repository or a URL supplies.
 const HARDENING: [&str; 7] = [
     "core.hooksPath=/dev/null",
     "core.fsmonitor=false",
@@ -49,7 +40,6 @@ const HARDENING: [&str; 7] = [
     "protocol.version=2",
 ];
 
-/// Variables that would point `git` at another repository than the scratch one.
 const REDIRECTS: [&str; 7] = [
     "GIT_DIR",
     "GIT_WORK_TREE",
@@ -60,8 +50,6 @@ const REDIRECTS: [&str; 7] = [
     "GIT_NAMESPACE",
 ];
 
-/// What one `git` invocation may print, and how large the scratch repository may grow while it
-/// runs, so a hostile repository can't fill memory or disk before the package limits apply.
 struct Limits<'a> {
     stdout: u64,
     repo: Option<(&'a Path, u64)>,
@@ -74,13 +62,11 @@ impl Limits<'_> {
     };
 }
 
-/// One `ls-tree -l -z` record: mode, type, a SHA-256 object id and a padded size around a path.
 const LS_TREE_RECORD_BYTES: u64 = MAX_PATH_BYTES as u64 + 128;
 
 #[derive(Debug)]
 pub(crate) struct Fetched {
     pub commit: String,
-    /// The tag or branch the commit came from, when the request named one or none.
     pub rev: Option<String>,
 }
 
@@ -102,14 +88,10 @@ impl Git {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            // Its own process group, so stopping it also stops the helpers it starts for the
-            // network, such as git-remote-https or ssh.
             .process_group(0);
         command
     }
 
-    /// Fails before anything runs when `git` is missing, or is the macOS stand-in that would
-    /// open the Command Line Tools installer instead of fetching.
     fn check_installed(&self, url: &str) -> Result<(), Error> {
         let missing = |why: String| {
             Error::new("git-unavailable", format!("{url} is fetched with Git, but {why}")).hint(GIT_HINT)
@@ -218,7 +200,6 @@ impl Git {
         }
         let stdout = out.join().unwrap_or_default();
         let stderr = err.join().unwrap_or_default();
-        // Git may exit on the closed pipe before the loop sees the overflow.
         if stdout.len() as u64 > limits.stdout {
             return Err(too_much_output());
         }
@@ -247,7 +228,6 @@ impl Git {
         self.run(command, None, Limits::SMALL).map(drop)
     }
 
-    /// The remote's tags, without fetching anything.
     fn tags(&self, repo: &Path, url: &str) -> Result<Vec<String>, Error> {
         let mut command = self.command(repo);
         command.args(["ls-remote", "--tags", "--refs", url]);
@@ -265,8 +245,6 @@ impl Git {
         if shallow {
             command.arg("--depth=1");
         } else if repo.join("shallow").exists() {
-            // A whole-history fetch into a repository an earlier shallow fetch cut short would
-            // keep that cut, hiding the history behind it.
             command.arg("--unshallow");
         }
         command.arg(url).args(refspecs);
@@ -288,9 +266,6 @@ impl Git {
         }
     }
 
-    /// Fetches `rev` from `url` into the bare `repo`: a tag, branch or full commit SHA, or, with
-    /// none, the newest version tag, or the default branch when there is no version tag. `on` is
-    /// the branch or tag a pinned commit was installed from, as the installed extensions list records it.
     pub(crate) fn resolve(
         &self,
         repo: &Path,
@@ -312,10 +287,6 @@ impl Git {
         };
         match rev.as_deref() {
             Some(commit) if is_full_commit(commit) => {
-                // Only what the repository's branches and tags reach, never the commit by SHA:
-                // a server may hold commits no ref of its own reaches, as GitHub holds every
-                // fork's in the repository it was forked from. The ref it was installed from, or
-                // the default branch, usually still points at it, which the tip alone shows.
                 let tips = match on {
                     Some(name) => branch_or_tag(name),
                     None => vec!["HEAD".to_owned()],
@@ -365,8 +336,6 @@ impl Git {
                 })
             }
             Some(name) => {
-                // A branch or tag only, as GitHub sources take them: Git would also fetch a name
-                // such as `pull/1/head`, a commit someone else proposed.
                 let mut failure = None;
                 for candidate in &branch_or_tag(name) {
                     match self.fetch(repo, url, &[candidate], true) {
@@ -399,8 +368,6 @@ impl Git {
         }
     }
 
-    /// Writes the files of `commit` into `stage`, refusing symlinks, submodules and anything
-    /// past the package limits before reading a single blob.
     pub(crate) fn export(&self, repo: &Path, commit: &str, stage: &Stage) -> Result<(), Error> {
         let mut command = self.command(repo);
         command.args(["ls-tree", "-r", "-z", "-l", "--full-tree", commit]);
@@ -502,7 +469,6 @@ impl Git {
     }
 }
 
-/// The refs a branch or tag `name` may be, tags first, as Git looks them up.
 fn branch_or_tag(name: &str) -> Vec<String> {
     match name.strip_prefix("refs/") {
         Some(_) => vec![name.to_owned()],
@@ -512,7 +478,6 @@ fn branch_or_tag(name: &str) -> Vec<String> {
 
 const GIT_HINT: &str = "Install from `github:owner/repo` or a folder, which need no Git, or install Git (for example with `xcode-select --install`).";
 
-/// Where `PATH` finds `program`, as the shell would; a path with a `/` is taken as it is.
 fn find_program(program: &Path, path: Option<OsString>) -> Option<PathBuf> {
     use std::os::unix::fs::PermissionsExt;
     let executable = |candidate: &Path| {
@@ -528,16 +493,12 @@ fn find_program(program: &Path, path: Option<OsString>) -> Option<PathBuf> {
         .find(|candidate| executable(candidate))
 }
 
-/// Whether `program` is the `/usr/bin/git` stub macOS ships, with no developer directory behind
-/// it to run the real Git from.
 fn needs_developer_tools(program: &Path, developer_dir: impl FnOnce() -> Option<PathBuf>) -> bool {
     let program = program.canonicalize().unwrap_or_else(|_| program.to_owned());
     program == Path::new("/usr/bin/git")
         && !developer_dir().is_some_and(|dir| dir.join("usr/bin/git").is_file())
 }
 
-/// The developer directory the stub would run Git from, found the way `xcode-select -p` finds
-/// it, without running the stub.
 fn developer_dir() -> Option<PathBuf> {
     if let Some(dir) = std::env::var_os("DEVELOPER_DIR").filter(|dir| !dir.is_empty()) {
         return Some(dir.into());
@@ -552,7 +513,6 @@ fn developer_dir() -> Option<PathBuf> {
     (output.status.success() && !printed.trim().is_empty()).then(|| printed.trim().into())
 }
 
-/// The bytes under `path`, counting what can be read.
 fn size_of(path: &Path) -> u64 {
     let Ok(metadata) = path.symlink_metadata() else {
         return 0;
@@ -626,7 +586,6 @@ mod tests {
         let started = Instant::now();
         let error = git.init(&dir.path().join("repo.git")).unwrap_err();
         assert!(error.message.contains("longer than"), "{error}");
-        // The output readers return only once every process holding the pipes is gone.
         assert!(
             started.elapsed() < Duration::from_secs(10),
             "{:?}",

@@ -1,16 +1,7 @@
-//! Lays out Dictionary Services' plain-text definitions as Markdown and as structure.
-//!
-//! The text has no markup, only conventions that vary by dictionary: Oxford-style entries run
-//! `headword | pronunciation | part of speech 1 sense • sub-sense: example 2 …` and end with
-//! labeled parts in capitals; thesauruses drop the pronunciation; Japanese dictionaries number
-//! senses ①②③ and English–Japanese ones mark examples with `▸`. Whatever is not recognized
-//! stays as plain text, so no layout loses content.
-
 use dupin_core::Detail;
 use dupin_core::detail::{Block, Inline, escape_markdown};
 use dupin_host_services::dictionary::{Entry, Group, Section, Sense};
 
-/// Parts that Oxford-style dictionaries start with a label in capitals, in the order they appear.
 const PARTS: [(&str, &str); 6] = [
     ("PHRASAL VERBS", "Phrasal verbs"),
     ("PHRASES", "Phrases"),
@@ -20,10 +11,8 @@ const PARTS: [(&str, &str); 6] = [
     ("WORD LINKS", "Word links"),
 ];
 
-/// Labels inside a sense, shown in bold.
 const SENSE_LABELS: [(&str, &str); 2] = [("ANTONYMS", "Antonyms"), ("SYNONYMS", "Synonyms")];
 
-/// Longer labels come first so `auxiliary verb` is not read as `verb`.
 const PARTS_OF_SPEECH: [&str; 26] = [
     "auxiliary verb",
     "modal verb",
@@ -57,7 +46,6 @@ const CIRCLED: [char; 20] = [
     '①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫', '⑬', '⑭', '⑮', '⑯', '⑰', '⑱', '⑲', '⑳',
 ];
 
-/// The layout as the bundled Dictionary shows it, with the pronunciation as metadata.
 #[cfg(test)]
 fn detail(term: &str, definition: &str) -> Detail {
     let (pronunciation, markdown) = laid_out(term, definition);
@@ -68,10 +56,6 @@ fn detail(term: &str, definition: &str) -> Detail {
     }
 }
 
-/// The pronunciation between the headword's bars, and the rest of the definition as Markdown:
-/// each part of speech under a subheading with its numbered senses as an ordered list,
-/// sub-senses after `•` nested under their sense with examples in italics, and each labeled
-/// part under a heading.
 fn laid_out<'a>(term: &str, definition: &'a str) -> (Option<&'a str>, String) {
     let (pronunciation, body) = pronunciation(term, definition)
         .map_or((None, definition), |(pronunciation, body)| {
@@ -106,13 +90,10 @@ fn laid_out<'a>(term: &str, definition: &'a str) -> (Option<&'a str>, String) {
     (pronunciation, markdown)
 }
 
-/// `pronunciation` and the rest from `headword | pronunciation | rest`, when the definition
-/// opens that way.
 fn pronunciation<'a>(term: &str, definition: &'a str) -> Option<(&'a str, &'a str)> {
     let mut parts = definition.splitn(3, " | ");
     let (headword, pronunciation, rest) = (parts.next()?, parts.next()?, parts.next()?);
     let short = |part: &str| part.chars().count() <= 60 && !part.contains('|');
-    // Some dictionaries split the headword into syllables: `hap･py`.
     let headword: String = headword
         .chars()
         .filter(|c| !matches!(c, '･' | '·' | '‧'))
@@ -121,7 +102,6 @@ fn pronunciation<'a>(term: &str, definition: &'a str) -> Option<(&'a str, &'a st
         .then(|| (pronunciation.trim(), rest))
 }
 
-/// Where `label` starts as a word of its own in `text`.
 fn label_start(text: &str, label: &str) -> Option<usize> {
     text.match_indices(label).map(|(at, _)| at).find(|&at| {
         let before = text[..at].chars().next_back();
@@ -130,12 +110,9 @@ fn label_start(text: &str, label: &str) -> Option<usize> {
     })
 }
 
-/// The main part of an entry: one group per part of speech, after whatever comes before the
-/// first of them.
 fn entry(markdown: &mut String, term: &str, text: &str) {
     let groups = parts_of_speech(term, text);
     let lead = &text[..groups.first().map_or(text.len(), |&(at, _)| at)];
-    // A thesaurus repeats the headword before the first part of speech; the title shows it.
     if groups.is_empty() || !lead.trim().eq_ignore_ascii_case(term.trim()) {
         senses(markdown, lead);
     }
@@ -153,9 +130,6 @@ fn entry(markdown: &mut String, term: &str, text: &str) {
     }
 }
 
-/// Where each part-of-speech label starts in `text`, with the label. A label counts only at
-/// the start, straight after the headword, or after a sentence ends, so a definition that
-/// mentions a noun or a verb stays whole.
 fn parts_of_speech(term: &str, text: &str) -> Vec<(usize, &'static str)> {
     let mut found = Vec::new();
     for (at, _) in text.char_indices() {
@@ -182,8 +156,6 @@ fn parts_of_speech(term: &str, text: &str) -> Vec<(usize, &'static str)> {
     found
 }
 
-/// Numbered senses as an ordered list after any text before the first; text without numbers
-/// as a paragraph and its sub-senses.
 fn senses(markdown: &mut String, text: &str) {
     let numbers = sense_numbers(text);
     let Some(&(first, _)) = numbers.first() else {
@@ -206,7 +178,6 @@ fn senses(markdown: &mut String, text: &str) {
     markdown.push('\n');
 }
 
-/// Text as a paragraph, then each sub-sense after a `•` as a list item, indented by `indent`.
 fn unnumbered(markdown: &mut String, text: &str, indent: usize, examples: bool) {
     if text.trim().is_empty() {
         return;
@@ -241,8 +212,6 @@ fn list(markdown: &mut String, items: &[String], indent: usize) {
     }
 }
 
-/// `text` split before each sub-sense marker: a `•` that starts a word (a `•` inside a word
-/// joins a citation such as `〈枕草子•223〉`), or a circled katakana such as `㋐`.
 fn bullets(text: &str) -> Vec<&str> {
     let mut chunks = Vec::new();
     let mut start = 0;
@@ -267,9 +236,6 @@ fn bullets(text: &str) -> Vec<&str> {
         .collect()
 }
 
-/// Where each numbered sense's marker and text start. Senses count up from one: circled
-/// numbers when the text has `①`, otherwise the next number standing as a word of its own
-/// outside an example or a bracket.
 fn sense_numbers(text: &str) -> Vec<(usize, usize)> {
     if text.contains(CIRCLED[0]) {
         let mut found = Vec::new();
@@ -282,9 +248,6 @@ fn sense_numbers(text: &str) -> Vec<(usize, usize)> {
     }
     let mut found: Vec<(usize, usize)> = Vec::new();
     let mut next = String::from("1");
-    // A number in brackets is a cross-reference, such as `(→ quite 2 第3例)`, and one after a
-    // colon or `▸` is part of an example, such as `: 2 plus 2 is 4.`. Both end with the
-    // sentence, so an unclosed bracket does not hide the senses after it.
     let mut depth = 0usize;
     let mut example = false;
     for (at, c) in text.char_indices() {
@@ -316,7 +279,6 @@ fn sense_numbers(text: &str) -> Vec<(usize, usize)> {
         let stands_alone = match before.next() {
             None => true,
             Some(c) if c.is_whitespace() => true,
-            // `…「人」.2 〖…` runs a number straight after the full stop.
             Some('.') => !before.next().is_some_and(|c| c.is_ascii_digit()),
             Some(_) => false,
         };
@@ -333,8 +295,6 @@ fn is_decimal_point(text: &str, at: usize) -> bool {
         && text[at + 1..].starts_with(|c: char| c.is_ascii_digit())
 }
 
-/// A sense as Markdown and the examples marked with `▸` after it. With `examples`, the text after
-/// a definition's colon is italic, keeping grammar labels such as `[with object] :` upright.
 fn inline(text: &str, examples: bool) -> (String, Vec<String>) {
     let mut pieces = text.split('▸');
     let main = tidy(pieces.next().unwrap_or_default());
@@ -354,7 +314,6 @@ fn inline(text: &str, examples: bool) -> (String, Vec<String>) {
     (line, marked)
 }
 
-/// An example in italics after its grammar label, if it has one.
 fn example(text: &str) -> String {
     let label = ["] : ", ") : "].into_iter().find_map(|end| {
         let opens = if end.starts_with(']') { '[' } else { '(' };
@@ -378,7 +337,6 @@ fn emphasis(text: &str) -> String {
     }
 }
 
-/// `text` escaped, with labels such as `ANTONYMS` in bold.
 fn plain(text: &str) -> String {
     let mut markdown = String::new();
     let mut rest = text;
@@ -399,10 +357,6 @@ fn tidy(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// The definition with its layout, as Markdown and as data: each `###`
-/// part of speech becomes a group whose numbered items are senses, `•` items under a sense its
-/// sub-senses and italic `▸` items its examples, and each `##` part a section. A group's text
-/// before its numbered senses is its note.
 pub(super) fn structure(term: &str, definition: &str) -> Entry {
     let (pronunciation, markdown) = laid_out(term, definition);
     let detail = Detail::new(term, &markdown);
@@ -483,7 +437,6 @@ fn group(part_of_speech: Option<String>, body: Vec<Block>) -> Group {
     }
 }
 
-/// A list item's first paragraph as a sense, with the items nested under it.
 fn item_sense(blocks: &[Block]) -> Sense {
     let mut parent: Option<Sense> = None;
     for block in blocks {
@@ -509,7 +462,6 @@ fn item_sense(blocks: &[Block]) -> Sense {
     parent.unwrap_or_default()
 }
 
-/// An item that is only an example joins its parent's examples; anything else is a sub-sense.
 fn nest(parent: &mut Sense, child: Sense) {
     if child.definition.is_empty() && child.senses.is_empty() {
         parent.examples.extend(child.examples);
@@ -518,7 +470,6 @@ fn nest(parent: &mut Sense, child: Sense) {
     }
 }
 
-/// A sense line is `definition: example | label : example`, with the examples in italics.
 fn sense(text: &Inline) -> Sense {
     let Some(first) = text.runs.iter().find(|run| run.style.emphasis) else {
         return Sense {

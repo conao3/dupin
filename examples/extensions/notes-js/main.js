@@ -143,7 +143,6 @@ export const views = {
 
 /** @type {import('dupin').Actions} */
 export const actions = {
-	/** A form's values, checked against the other notes before anything is stored. */
 	async save(values, ctx) {
 		const { title, body, pinned, label } = /** @type {Omit<Note, 'key'>} */ (
 			/** @type {unknown} */ (values)
@@ -157,7 +156,6 @@ export const actions = {
 		) {
 			return { type: 'fieldErrors', errors: { title: 'Another note has this title' } };
 		}
-		// A note keeps its key, and so its ID, when it is edited.
 		let key = editing?.data.key ?? `note-${Date.now().toString(36)}-${all.length}`;
 		while (!editing && all.some((note) => note.data.key === key)) key += '+';
 		await storage.put({ key, title: named, body, pinned, label }, { key });

@@ -1,16 +1,9 @@
-//! Pure parsing for the file-search query language.
-//!
-//! The original query remains the user-facing text. This module only separates ordinary search
-//! terms from the supported semantic filters; platform-specific interpretation happens elsewhere.
-
 use std::{error::Error, fmt, ops::Range, time::Duration};
 use unicode_normalization::UnicodeNormalization;
 
-/// A parsed file query. `terms` retain their spelling and order from the input.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FileQuery {
     pub terms: Vec<String>,
-    /// Byte ranges of supported qualifier tokens in the original query, excluding whitespace.
     pub qualifier_ranges: Vec<Range<usize>>,
     pub kind: Option<FileKind>,
     pub extension: Option<String>,
@@ -19,8 +12,6 @@ pub struct FileQuery {
 }
 
 impl FileQuery {
-    /// Parse supported qualifiers while leaving ordinary text on the existing whitespace-based
-    /// search path.
     pub fn parse(raw: &str) -> Result<Self, FileQueryError> {
         let mut query = Self::default();
         let mut offset = 0;
@@ -55,7 +46,6 @@ impl FileQuery {
     }
 }
 
-/// The file categories accepted by `kind:`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileKind {
     Pdf,
@@ -68,7 +58,6 @@ pub enum FileKind {
     Application,
 }
 
-/// A syntax or validation error in a supported qualifier.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileQueryError {
     EmptyValue,
@@ -82,7 +71,6 @@ pub enum FileQueryError {
 }
 
 impl FileQueryError {
-    /// Return safe, static guidance for the invalid query.
     pub const fn message(&self) -> &'static str {
         match self {
             Self::EmptyValue => "Add a value after the qualifier, such as kind:pdf or ext:rs.",

@@ -1,10 +1,3 @@
-//! The one place the CLI writes to stdout.
-//!
-//! Rust ignores SIGPIPE, so a reader that closes the pipe early (`dupin ... --json | head`)
-//! makes `println!` panic on EPIPE. A closed reader wants no more output, so Dupin stops there
-//! and exits successfully; any other write error, such as a full disk behind a redirect, would
-//! leave the output cut short, so it is reported and the command fails.
-
 use std::io::{ErrorKind, Write};
 
 pub(crate) fn write(args: std::fmt::Arguments<'_>) {

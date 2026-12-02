@@ -1,11 +1,5 @@
-//! Holds a built-in and the extension that ports it to answering alike: for each declared
-//! query, the same rows in the same order, under the same sections, with the same actions.
-//! Its latency twin is an implementation beside `native` in scripts/latency/scenarios.toml;
-//! a port deletes the native provider only once both hold.
-
 use dupin_core::{Action, Batch, Provider, Request, View};
 
-/// What a person sees of one row: its section, text, and each action's title and effect.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Seen {
     pub section: Option<String>,
@@ -15,17 +9,14 @@ pub(crate) struct Seen {
     pub actions: Vec<(String, String)>,
 }
 
-/// A built-in, its extension port and the queries they must answer alike.
 pub(crate) struct Parity<'a> {
     pub native: &'a dyn Provider,
     pub extension: &'a dyn Provider,
     pub queries: &'a [&'a str],
-    /// Rows asked of each, as the launcher's candidate budget would.
     pub limit: usize,
 }
 
 impl Parity<'_> {
-    /// Panics with the first query the two answer differently.
     pub fn assert(&self) {
         for query in self.queries {
             let native = seen(self.native, query, self.limit);

@@ -3,7 +3,6 @@ use crate::CommandId;
 use super::{Effect, Results, SearchLocation, Session};
 
 impl Session {
-    /// Capture only settled content belonging to the current search generation.
     pub fn capture(&self) -> Result<crate::snapshots::Snapshot, String> {
         if self.destination.is_some() {
             return Err("Finish choosing a destination before saving.".into());
@@ -36,7 +35,6 @@ impl Session {
         Ok(snapshot)
     }
 
-    /// Explicitly rerun a saved search without activating a result or recording a pick.
     pub fn restore(&mut self, saved: &crate::snapshots::Snapshot) -> Result<Vec<Effect>, String> {
         saved.validate()?;
         let command = CommandId::new(saved.mode.clone()).map_err(|_| "Invalid saved mode.")?;

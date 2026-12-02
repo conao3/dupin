@@ -22,8 +22,6 @@ pub enum HotkeyTarget {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         args: Vec<String>,
     },
-    /// Reaches what `command` addresses: a command shows the panel in it with `query` typed,
-    /// and a row runs as choosing it does.
     Dupin {
         command: Address,
         #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "query")]
@@ -35,18 +33,10 @@ const MAX_QUERY_BYTES: usize = 1024;
 
 const MAX_ROW_BYTES: usize = 256;
 
-/// What a `target = "dupin"` binding reaches: anything an alias reaches, written as an alias's
-/// target is, or one row of a command's list.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Address {
     Alias(AliasTarget),
-    /// `<command>/<row>`: the row with the ID `row` among those of the command `command`
-    /// names as an alias names it, such as `running-apps/com.apple.Safari`; `system` names the
-    /// system commands.
-    Row {
-        command: String,
-        row: String,
-    },
+    Row { command: String, row: String },
 }
 
 impl Address {
@@ -68,7 +58,6 @@ impl Address {
         AliasTarget::parse(address).map(Self::Alias)
     }
 
-    /// The command this names by name, to show the panel in.
     pub fn command(&self) -> Option<&str> {
         match self {
             Self::Alias(AliasTarget::Command(name)) => Some(name),
@@ -76,8 +65,6 @@ impl Address {
         }
     }
 
-    /// Whether a binding's `query` can be typed into what this reaches: a command's search or a
-    /// web search.
     pub fn takes_query(&self) -> bool {
         matches!(self, Self::Alias(AliasTarget::Command(_) | AliasTarget::Web(_)))
     }
@@ -279,7 +266,6 @@ command = "file:~/Downloads"
             address("alt+cmd+f"),
             AliasTarget::App("org.mozilla.firefox".into()).into()
         );
-        // A path's slashes don't make a row.
         assert_eq!(
             address("alt+cmd+d"),
             AliasTarget::File("~/Downloads".into()).into()

@@ -5,8 +5,6 @@
 
 	let { href }: { href: string } = $props();
 
-	// A phone or tablet cannot install the Mac app, so there the button sends the site to a Mac
-	// instead. The same query in the style block picks the label before hydration.
 	const touchOnly = '(hover: none) and (pointer: coarse)';
 
 	let mode = $state<'download' | 'share'>();

@@ -18,9 +18,6 @@
       };
 
       config = {
-        # Replaces git-hooks.nix's installer, which links the config into one worktree's
-        # toplevel and sets a relative core.hooksPath, so other worktrees get no config or
-        # no hooks. Hooks and config both belong in the common Git directory, with absolute paths.
         gitHooks.shellHook = ''
           if common_dir=$(${git} rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
             hooks_config="$common_dir/pre-commit-config.yaml"
@@ -35,7 +32,6 @@
         '';
 
         pre-commit = {
-          # The same checks run in `nix flake check` (checks.treefmt, checks.gitleaks).
           check.enable = false;
           settings = {
             package = pkgs.prek;

@@ -1,13 +1,3 @@
-//! JavaScript extensions on QuickJS-ng. Each call runs in a fresh runtime with a bounded heap,
-//! stack, deadline and promise-job budget, and with no APIs beyond the language itself and the
-//! host's `dupin` module: no files, network, processes or timers.
-//!
-//! A call's runtime is an [`Engine`], which the caller may make before the call and drop after
-//! answering, so that neither is part of the call's latency.
-//!
-//! Dupin itself only reads a package's [`Sources`]; compiling and running them, and erasing the
-//! types of TypeScript modules first, is the extension host's work.
-
 mod diagnostic;
 mod environment;
 pub mod filter;
@@ -40,12 +30,8 @@ pub use package::{Sources, is_module, is_source_name, package_file, source_files
 pub use row::{CataloguePage, Reason, Row};
 pub use view::ViewAnswer;
 
-/// What the user set for a package, which `items` reads as `ctx.preferences`.
 pub type Preferences = serde_json::Map<String, serde_json::Value>;
 
-/// The page a view or an action runs on: what is typed there and the state Dupin holds for it,
-/// which `ctx.query` and `ctx.state` hand the guest. An action chosen outside the package's
-/// pages has neither.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PageContext {
@@ -55,29 +41,20 @@ pub struct PageContext {
 
 const HEAP_BYTES: usize = 16 * 1024 * 1024;
 const STACK_BYTES: usize = 512 * 1024;
-/// Promise jobs one call may run before it is stopped.
 const MAX_JOBS: usize = 10_000;
-/// Items one `search` may return.
 pub const MAX_ROWS: usize = 50;
-/// One large bundle needs more than a call's heap while its parser runs.
 pub const COMPILE_HEAP_BYTES: usize = 64 * 1024 * 1024;
 pub const DEFAULT_ENTRY: &str = "main.js";
 const HOST_MODULE: &str = "dupin";
 
-/// When a call must stop. Checked between promise jobs and, through QuickJS's interrupt
-/// handler, while JavaScript runs.
 pub struct Control {
     pub deadline: Deadline,
     pub is_cancelled: Box<dyn Fn() -> bool>,
 }
 
-/// When a call's time is up.
 #[derive(Clone, Copy, Debug)]
 pub enum Deadline {
-    /// At this moment on the wall clock, as a person waiting for the call sees it.
     At(Instant),
-    /// Once `used` reports this much processor time: the call's own work, however long other
-    /// processes keep it waiting for a processor.
     Spent { limit: Duration, used: fn() -> Duration },
 }
 
@@ -96,18 +73,9 @@ impl From<Instant> for Deadline {
     }
 }
 
-/// A QuickJS runtime and a context with the language's standard library and the host's `dupin`
-/// module, for one call.
-///
-/// Making them is most of what a call costs before any guest code runs, and freeing them most of
-/// what it costs after, so the extension host makes the next call's engine while it waits and
-/// drops each after answering. Only the host's own module runs in an engine before the call that
-/// takes it, and its guest's code is the only guest code that ever runs there. A second call
-/// refuses it, so no guest state reaches another call.
 pub struct Engine {
     calls: host::Shared,
     invalidation: Rc<host::Invalidation>,
-    // Dropped in order: the context's values before the runtime that owns them.
     context: Context,
     runtime: Runtime,
     taken: Cell<bool>,
@@ -151,7 +119,6 @@ impl std::fmt::Debug for Engine {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum RunError {
-    /// The caller cancelled the call; nobody is waiting for an answer.
     Cancelled,
     Failed(Diagnostic),
 }
@@ -162,7 +129,6 @@ impl From<Diagnostic> for RunError {
     }
 }
 
-/// The QuickJS-ng release this build runs, which decides the bytecode format.
 pub fn engine_version() -> &'static str {
     // SAFETY: QuickJS returns a pointer to a static, NUL-terminated string.
     unsafe { std::ffi::CStr::from_ptr(rquickjs::qjs::JS_GetVersion()) }
@@ -170,8 +136,6 @@ pub fn engine_version() -> &'static str {
         .unwrap_or("unknown")
 }
 
-/// A package's modules as bytecode. Only the extension host makes or loads one: QuickJS's parser
-/// and bytecode loader are reachable from package source and bytes, so they never run in Dupin.
 pub struct Package {
     entry: String,
     modules: Arc<HashMap<String, Box<[u8]>>>,
@@ -187,10 +151,6 @@ impl std::fmt::Debug for Package {
 }
 
 impl Package {
-    /// Compiles every module of `sources` to bytecode, within the call limits and `control`,
-    /// erasing the types of TypeScript modules first. QuickJS links a module's static imports
-    /// as it compiles it, so this also catches imports that leave the package or name a missing
-    /// file.
     pub fn compile(sources: Sources, control: Control) -> Result<Self, RunError> {
         let entry = sources.entry().to_owned();
         let modules = compile(sources, control)?;
@@ -201,8 +161,6 @@ impl Package {
         })
     }
 
-    /// Rebuilds a package from what [`Package::modules`] gave out, in a later call.
-    ///
     /// # Safety
     ///
     /// QuickJS does not validate bytecode. Every module must be bytes that [`Package::compile`]
@@ -215,8 +173,6 @@ impl Package {
         }
     }
 
-    /// The same package, whose calls see the clock and `Math.random` `environment` fixes, from
-    /// before its modules load.
     pub fn with_environment(&self, environment: Option<Environment>) -> Self {
         Self {
             entry: self.entry.clone(),
@@ -229,15 +185,12 @@ impl Package {
         &self.entry
     }
 
-    /// Each module's name and bytecode.
     pub fn modules(&self) -> impl Iterator<Item = (&str, &[u8])> {
         self.modules
             .iter()
             .map(|(name, bytecode)| (name.as_str(), &bytecode[..]))
     }
 
-    /// Links and evaluates the entry module in `engine`, and reports which of `search` and
-    /// `items` it exports. A package must export at least one.
     pub fn check(&self, engine: &Engine, control: Control) -> Result<Exports, RunError> {
         let mut bridge = Unavailable::default();
         let sandbox = Sandbox::new(self, engine, control, &mut bridge, Work::Search)?;
@@ -254,8 +207,6 @@ impl Package {
         })
     }
 
-    /// Calls `search(query, { limit })` in an engine of its own, with no host services, and reads
-    /// its answer.
     pub fn search(&self, query: &str, limit: usize, control: Control) -> Result<Vec<Row>, RunError> {
         self.search_with(
             &Engine::new()?,
@@ -266,8 +217,6 @@ impl Package {
         )
     }
 
-    /// Calls `search(query, { limit })` in `engine`, carrying its host requests through
-    /// `bridge`, and reads its answer. At most `limit` rows are kept.
     pub fn search_with(
         &self,
         engine: &Engine,
@@ -287,10 +236,6 @@ impl Package {
         })
     }
 
-    /// Calls `items({ cursor, reason, preferences })` in `engine`, carrying its host requests
-    /// through `bridge`, and reads the part of the catalogue it answers with. The catalogue loads
-    /// as the user types, before any row is chosen, so Dupin answers its requests as it does a
-    /// search's. `preferences` is a JSON object.
     pub fn items(
         &self,
         engine: &Engine,
@@ -316,9 +261,6 @@ impl Package {
         })
     }
 
-    /// Calls `views[name](ctx)` in `engine` for the page `page` opened, carrying its host
-    /// requests through `bridge`, and reads the list, detail or form it answers with. A page is
-    /// searched as the package's keyword is, so Dupin answers its requests as it does a search's.
     pub fn view(
         &self,
         engine: &Engine,
@@ -337,10 +279,6 @@ impl Package {
         })
     }
 
-    /// Calls `actions[name](data, ctx)` in `engine`, which runs because the user chose it, and
-    /// reads the effect it returns and whether it invalidated the catalogue. `data` is the JSON
-    /// the item's action carried, and `preferences` the JSON object `ctx.preferences` holds;
-    /// `page` is the page it was chosen on.
     #[allow(clippy::too_many_arguments)]
     pub fn action(
         &self,
@@ -365,9 +303,6 @@ impl Package {
         })
     }
 
-    /// Calls `filters[name](input, ctx)` in `engine` for one batch of another source's
-    /// candidates, and reads which it keeps and in what order. A filter has no external effects
-    /// or persistent state, so none of its host requests leaves the engine.
     pub fn filter(
         &self,
         engine: &Engine,
@@ -400,9 +335,6 @@ impl Package {
         })
     }
 
-    /// Calls `events[name](event, ctx)` in `engine` for something Dupin watches on the
-    /// package's behalf, such as a clipboard change, and reports whether it invalidated the
-    /// catalogue. What it returns is ignored.
     pub fn event(
         &self,
         engine: &Engine,
@@ -427,25 +359,20 @@ impl Package {
     }
 }
 
-/// Which of the exports Dupin calls a package has.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Exports {
     pub search: bool,
     pub items: bool,
 }
 
-/// What an action handler did that Dupin acts on.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Acted {
-    /// It called `items.invalidate()`.
     pub invalidated: bool,
     pub effect: Option<ActionEffect>,
 }
 
-/// What an event handler did that Dupin acts on.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Handled {
-    /// It called `items.invalidate()`.
     pub invalidated: bool,
 }
 
@@ -455,14 +382,11 @@ fn missing_export(entry: &str) -> Diagnostic {
         .hint("Add `export function search(query) { return []; }` or `export function items() { return []; }` to the entry module.")
 }
 
-/// `Object.freeze(value)`, for what the guest receives and must not change.
 fn frozen<'js>(ctx: &Ctx<'js>, value: impl rquickjs::IntoJs<'js>) -> rquickjs::Result<Value<'js>> {
     let freeze: Function = ctx.globals().get::<_, Object>("Object")?.get("freeze")?;
     freeze.call((value,))
 }
 
-/// `ctx` for a view or an action: `preferences`, and the page's `query` and `state`, frozen
-/// through and through, so a guest changes a page's state only by returning an effect.
 fn page_context<'js>(
     ctx: &Ctx<'js>,
     page: &PageContext,
@@ -476,8 +400,6 @@ fn page_context<'js>(
     freeze.call((context,))
 }
 
-/// The JSON object `preferences` as `ctx.preferences`, with every object and array in it
-/// frozen, since a bundled port's preferences nest lists of objects.
 fn frozen_preferences<'js>(ctx: &Ctx<'js>, preferences: &serde_json::Value) -> rquickjs::Result<Value<'js>> {
     let freeze: Function = ctx.globals().get::<_, Object>("Object")?.get("freeze")?;
     frozen_json(ctx, &freeze, preferences)
@@ -571,8 +493,6 @@ fn compile(sources: Sources, control: Control) -> Result<HashMap<String, Box<[u8
         Ok(())
     });
     drop(context);
-    // The parser never polls the interrupt handler, so a module that took too long to parse is
-    // only caught here.
     if watchdog.tripped() {
         return Err(stopped(&watchdog));
     }
@@ -594,7 +514,6 @@ impl Compiler {
             .get(name)
             .ok_or_else(|| rquickjs::Error::new_loading(name))?;
         let module = Module::declare(ctx.clone(), name, source.as_str())?;
-        // Every call that imports `dupin` loads its bytecode, and nothing reads its source back.
         let bytecode = module.write(WriteOptions {
             strip_source: name == HOST_MODULE,
             ..WriteOptions::default()
@@ -683,7 +602,6 @@ fn syntax(ctx: &Ctx<'_>, error: rquickjs::Error, file: &str) -> Diagnostic {
     diagnostic
 }
 
-/// Why the interrupt handler stopped JavaScript.
 #[derive(Clone, Copy)]
 enum Stop {
     Cancelled,
@@ -722,8 +640,6 @@ impl Watchdog {
     }
 }
 
-/// The first failure a resolver or loader hit while QuickJS was linking modules, which QuickJS
-/// would otherwise reduce to an error message without the file and import at fault.
 #[derive(Clone, Default)]
 struct LinkProblem(Rc<RefCell<Option<Diagnostic>>>);
 
@@ -773,7 +689,6 @@ impl Loader for PackageModules {
     }
 }
 
-/// What a sandbox runs, for the diagnostics that name it.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Work {
     Search,
@@ -797,7 +712,6 @@ impl Work {
     }
 }
 
-/// Whether a failure came from loading the module or from the call into it.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Stage {
     Module,
@@ -875,7 +789,6 @@ impl<'a> Sandbox<'a> {
             self.calls.borrow_mut().clear();
             result
         });
-        // A stop wins over whatever the guest made of it, such as a caught "interrupted" error.
         if self.watchdog.stop.get().is_some() {
             return Err(self.stopped());
         }
@@ -915,8 +828,6 @@ impl<'a> Sandbox<'a> {
     fn namespace<'js>(&self, ctx: &Ctx<'js>) -> Result<Object<'js>, Failure> {
         let loading = Module::import(ctx, self.package.entry.as_str())
             .map_err(|error| self.thrown(ctx, error, Stage::Module))?;
-        // QuickJS leaves the exception pending, and the promise unsettled, when it runs out of
-        // memory before it can reject the promise.
         if ctx.has_exception() {
             return Err(self.thrown(ctx, rquickjs::Error::Exception, Stage::Module));
         }
@@ -926,7 +837,6 @@ impl<'a> Sandbox<'a> {
             .ok_or(Failure::Js(rquickjs::Error::Unknown))
     }
 
-    /// The entry module's exported function `name`.
     fn function<'js>(&self, ctx: &Ctx<'js>, name: &str) -> Result<Function<'js>, Failure> {
         let entry = &self.package.entry;
         let namespace = self.namespace(ctx)?;
@@ -943,7 +853,6 @@ impl<'a> Sandbox<'a> {
         })
     }
 
-    /// Calls `function` and waits for the promise it may return.
     fn call<'js>(
         &self,
         ctx: &Ctx<'js>,
@@ -959,7 +868,6 @@ impl<'a> Sandbox<'a> {
         }
     }
 
-    /// `map[name]` from the entry module's exported `map`, such as `actions.save`.
     fn handler<'js>(&self, ctx: &Ctx<'js>, map: &str, name: &str) -> Result<Function<'js>, Failure> {
         let missing = || {
             Failure::Report(
@@ -981,7 +889,6 @@ impl<'a> Sandbox<'a> {
         let Some(handlers) = handlers.into_object().filter(|value| !value.is_function()) else {
             return Err(missing());
         };
-        // Only the map's own properties, so `toString` or `__proto__` can't name a handler.
         let has_own: Function = ctx.globals().get::<_, Object>("Object")?.get("hasOwn")?;
         if !has_own.call::<_, bool>((handlers.clone(), name))? {
             return Err(missing());
@@ -990,7 +897,6 @@ impl<'a> Sandbox<'a> {
         handler.into_function().ok_or_else(missing)
     }
 
-    /// Sends the requests the guest queued since the last turn of the promise loop.
     fn flush(&self, ctx: &Ctx<'_>) -> Result<(), Failure> {
         let outbox = self.calls.borrow_mut().take_outbox();
         let mut bridge = self.bridge.borrow_mut();
@@ -1022,8 +928,6 @@ impl<'a> Sandbox<'a> {
         Ok(())
     }
 
-    /// Runs promise jobs until `promise` settles, the job budget is spent or nothing is left to
-    /// run.
     fn settle<'js>(
         &self,
         ctx: &Ctx<'js>,
@@ -1072,8 +976,6 @@ impl<'a> Sandbox<'a> {
                 }
                 continue;
             }
-            // A module resumed from a top-level `await` runs in a job, and QuickJS leaves the
-            // exception pending there too when it runs out of memory.
             if ctx.has_exception() {
                 return Err(self.thrown(ctx, rquickjs::Error::Exception, stage));
             }
@@ -1090,8 +992,6 @@ impl<'a> Sandbox<'a> {
         }
     }
 
-    /// Turns a JavaScript exception into a failure, recognizing the limits QuickJS reports as
-    /// exceptions.
     fn thrown(&self, ctx: &Ctx<'_>, error: rquickjs::Error, stage: Stage) -> Failure {
         if self.watchdog.stop.get().is_some() {
             return Failure::Stopped;
@@ -1108,7 +1008,6 @@ impl<'a> Sandbox<'a> {
         let value = ctx.catch();
         let thrown = describe_thrown(&value);
         let entry = &self.package.entry;
-        // QuickJS throws `null` when it has no memory left to build the "out of memory" error.
         if value.is_null() || thrown.message.contains("out of memory") {
             return Failure::Report(memory_limit().file(entry));
         }
@@ -1183,11 +1082,9 @@ fn memory_limit() -> Diagnostic {
     .hint("Build smaller strings and arrays, and return only the items Dupin shows.")
 }
 
-/// Why a call inside a sandbox failed, before the sandbox decides what to report.
 pub(crate) enum Failure {
     Js(rquickjs::Error),
     Report(Diagnostic),
-    /// The watchdog stopped JavaScript; the sandbox reports why.
     Stopped,
 }
 
@@ -1206,7 +1103,6 @@ impl From<Diagnostic> for Failure {
 struct Thrown {
     message: String,
     location: Option<(String, u32, u32)>,
-    /// A thrown `DupinError`'s `code`.
     code: Option<String>,
 }
 
@@ -1243,7 +1139,6 @@ fn describe_exception(exception: &Exception<'_>) -> Thrown {
     }
 }
 
-/// The innermost `file:line:column` in a QuickJS stack, such as `    at search (main.js:3:9)`.
 fn location(stack: &str) -> Option<(String, u32, u32)> {
     stack.lines().find_map(|line| {
         let frame = line.trim().strip_prefix("at ")?;

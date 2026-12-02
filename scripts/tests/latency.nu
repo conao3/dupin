@@ -38,8 +38,6 @@ def verdict [baseline, candidate: record]: nothing -> string {
 }
 
 def main [] {
-
-    # The tolerance is 10% or 1 ms, whichever is larger.
     assert equal (verdict (result a native 5.0) (result a native 5.9)) ok
     assert equal (verdict (result a native 5.0) (result a native 6.1)) regressed
     assert equal (verdict (result a native 20.0) (result a native 21.9)) ok
@@ -47,8 +45,6 @@ def main [] {
     assert equal (verdict (result a native 20.0) (result a extension 3.0)) ok
     assert equal (verdict null (result a extension 3.0)) new
 
-    # Parity allows 10% or half a millisecond, which catches Dictionary's port before its call
-    # overhead was cut: its p95 was 2.33 ms at best, against native's recorded 1.38 ms.
     let parity = {|baseline: record, candidate: record|
         verdicts [
             {baseline: $baseline, candidate: $candidate}
@@ -58,15 +54,12 @@ def main [] {
     assert equal (do $parity (result a native 1.38) (result a extension 2.33)) regressed
     assert equal (do $parity (result a native 20.0) (result a extension 21.9)) ok
 
-    # A feature with no native implementation is held to its own budget instead.
     let budgeted = {|p95|
         result a extension $p95 | insert budget_ms 5.0
     }
     assert equal (verdict null (do $budgeted 4.9)) ok
     assert equal (verdict null (do $budgeted 5.1)) regressed
 
-    # A port is held to its run's native implementation or, once that is deleted, to the one
-    # recorded from the last commit that had it; a recorded scenario must still be measured.
     let recorded = [
         (
             {
@@ -88,9 +81,6 @@ def main [] {
     assert equal ($pairs | each { $in.baseline?.implementation? | default none }) [native "native at b11a968" none]
     assert equal ($pairs | get candidate.id) [a b c]
     assert equal (verdicts $pairs 10.0 1ms | get verdict) [ok ok new]
-    # `compare` may report that as new, but `parity` may not: c has no native result, no
-    # recorded one and no budget, as a port whose native implementation was deleted without
-    # recording its baseline would.
     assert equal (unheld $pairs) ["c [extension]"]
     assert equal (unheld (parity-pairs [
         (result c extension 1.0 | insert budget_ms 5.0)
@@ -110,8 +100,6 @@ def main [] {
     ) 1.0
     assert equal (unmeasured $run $recorded) []
 
-    # A recorded native result holds a port only when the same benchmark measured both: one
-    # from another version of it, or from before results carried one, is stale.
     let settings = {
         samples: 210
         warmup: 10
@@ -135,7 +123,6 @@ def main [] {
     assert equal (do $held "earlier" $current) ["b [extension]"]
     assert equal (do $held null $current) ["b [extension]"]
     assert equal (do $held null null) ["b [extension]"]
-    # The run's own native result needs no fingerprint, and neither does a port held to a budget.
     assert equal (stale (parity-pairs [
         (result b native 1.0)
         (result b extension 2.4)
@@ -144,8 +131,6 @@ def main [] {
         (result c extension 1.0 | insert budget_ms 5.0)
     ] $recorded)) []
 
-    # The fingerprint follows what is typed and how the run measures it, not which
-    # implementation answers.
     assert equal (fingerprint ($scenario | update id other | update feature other) $settings) $current
     assert not equal (fingerprint ($scenario | update typed "ran") $settings) $current
     assert not equal (fingerprint ($scenario | update prefix "def ") $settings) $current
@@ -155,9 +140,6 @@ def main [] {
         (result a extension 2.5)
     ] $recorded) [b]
 
-    # A recorded baseline is scaled to this run's machine by the control recorded with it: the
-    # median p95 of its scenarios this run, over theirs then. The tolerance applies to the scaled
-    # figure, unchanged.
     let control = {
         scenarios: [
             {id: s1, benchmark: s1, p95_ms: 2.0}
@@ -189,8 +171,6 @@ def main [] {
         limit_ms: 3.0
         verdict: ok
     }
-    # Unscaled, a machine a quarter slower would fail that port against a 2.5 ms limit; and on a
-    # faster one, a port a third slower than native would pass it.
     assert equal (
         verdicts ($slow | each { reject control }) 10.0 $PARITY_FLOOR
         | get 0.verdict
@@ -200,7 +180,6 @@ def main [] {
     ] ++ (do $measured 1.5 1.5)) $controlled
     assert equal (verdicts $fast 10.0 $PARITY_FLOOR | get 0.limit_ms) 2.0
     assert equal (verdicts $fast 10.0 $PARITY_FLOOR | get 0.verdict) regressed
-    # A pair held to the run's own native result is not scaled.
     let same_run = parity-pairs [
         (result b native 2.0)
         (do $port 2.4)
@@ -208,8 +187,6 @@ def main [] {
     assert equal ($same_run | get 0.control) null
     assert equal (uncontrolled $same_run) []
     assert equal (verdicts $same_run 10.0 $PARITY_FLOOR | get 0.scale) null
-    # A recorded baseline without a control, or a run without one of its scenarios, can't be
-    # scaled, so it fails rather than being held to another machine's figure.
     assert equal (
         uncontrolled (
             parity-pairs [
@@ -228,7 +205,6 @@ def main [] {
     assert equal (uncontrolled (parity-pairs [
         (do $port 2.4)
     ] $controlled)) ["b [extension]"]
-    # A control scenario measured by another benchmark than the recorded one is stale.
     let other_control = [
         (do $port 2.4)
         (result s1 native 2.0 | insert benchmark earlier)
@@ -236,8 +212,6 @@ def main [] {
     ]
     assert equal (stale (parity-pairs $other_control $controlled)) ["b [extension]"]
 
-    # `baseline` records the control from the same results, and refuses results without it or
-    # without the feature, whose control would skew the recorded one.
     let tmp = mktemp --directory
     let report = {|results: list<record>|
         {schema: 1, commit: "abc1234", results: $results}
@@ -289,7 +263,6 @@ def main [] {
     assert not equal $partial.exit_code 0
     rm --recursive $tmp
 
-    # Every keypress must search the feature's provider; only a pass's last must show its rows.
     let pass = [
         {
             searched: [apps.search web.keywords]
@@ -316,8 +289,6 @@ def main [] {
     ]
     assert equal (unanswered $typed_over web.keywords 2) 0
 
-    # A port answers its built-in's own command, so only the package behind it tells the port
-    # from the row the feature answers with while the package hasn't loaded.
     let ported = [
         {
             searched: [dictionary.lookup]
@@ -332,8 +303,6 @@ def main [] {
     assert equal (unanswered $ported dictionary.lookup 1) 1
     assert equal (unanswered $stand_in dictionary.lookup 1) 0
 
-    # A variant that turns a package on beside a feature it doesn't answer must show the
-    # package at the end of each pass: rows from it, or rows carrying its kind actions.
     let composed = [
         {
             searched: [apps.search]
@@ -370,8 +339,6 @@ def main [] {
     assert equal ($script.keys | length) 6
     let typed = $script.events | where type == type | get text | str join
     assert equal $typed "cal tomcal tom"
-    # A pass resets and types the prefix at once, then each measured key a gap apart; the next
-    # pass starts a gap after the last one's final key.
     let keys = $script.keys | each { math round --precision 3 }
     assert equal $keys [
         0.35
@@ -383,7 +350,6 @@ def main [] {
     ]
     assert equal ($script.events | last | get name) end
 
-    # A port names what it changes; the rest comes from the implementation it extends.
     let implementations = {
         native: {
             config: "native.toml"
@@ -410,8 +376,6 @@ def main [] {
         extensions: "ports"
     }
 
-    # Choosing one implementation keeps what it extends, so a variant of native measures alone
-    # with native's config and provider, and each group of a display carries resolved setups.
     let features = {
         search: {
             native: {config: "native.toml", provider: apps.search}
@@ -444,8 +408,6 @@ def main [] {
     ]
     assert equal (display-groups $features absent) []
 
-    # A baseline measures another checkout's native implementations, read from it, with this
-    # catalogue's scenarios, and nothing else that checkout declares.
     let checkout = mktemp --directory
     mkdir ($checkout | path join scripts/latency)
     {
@@ -510,7 +472,6 @@ def main [] {
     assert error { native-at {features: {}, scenarios: []} $empty }
     rm --recursive $empty
 
-    # Every implementation in the catalogue resolves, and every scenario names a feature it has.
     let catalogue = open ($env.FILE_PWD | path dirname | path join latency scenarios.toml)
     for feature in ($catalogue.features | transpose name implementations) {
         for label in ($feature.implementations | columns) {
@@ -527,14 +488,9 @@ def main [] {
         assert ($scenario.feature in ($catalogue.features | columns)) $"($scenario.id) has no feature"
     }
 
-    # Every implementation besides native has something for `parity` to hold it to: the
-    # feature's native implementation, a recorded native baseline of each of its scenarios, or
-    # its own budget.
     let baseline = open ($env.FILE_PWD | path dirname | path join latency native-baseline.json)
     | get results
     | get id
-    # Every recorded baseline says which benchmark measured it and what that run measured of the
-    # control, or `parity` could never use it.
     assert equal (
         open ($env.FILE_PWD | path dirname | path join latency native-baseline.json)
         | get results
@@ -590,8 +546,6 @@ def json-block []: string -> record {
     $in | split row "```json\n" | get 1 | split row "\n```" | first | from json
 }
 
-# The pull request comment: main's results scaled by the native control as `parity` scales a
-# recorded baseline, held to `compare`'s tolerance, and rendered for a person or an agent.
 def pull-request-report [] {
     let control = {|p95: float|
         [
@@ -612,8 +566,6 @@ def pull-request-report [] {
     let tolerance = $COMPARE_TOLERANCE
     let floor = $COMPARE_FLOOR
 
-    # A runner half as fast again measures everything half as slow again; scaled by the control,
-    # that is no regression, though unscaled it would be.
     let slower_runner = against-main (do $run 3.0 3.2 1.5) $main $tolerance $floor
     assert equal $slower_runner.scale 1.5
     let x = $slower_runner.rows | where id == x.k | first
@@ -628,7 +580,6 @@ def pull-request-report [] {
     assert equal ($slower_runner.rows | where id == fresh.k | get 0.pr_p95_ms) 1.0
     assert equal ($slower_runner.rows | where id == gone.k | get 0.main_p95_ms) 1.0
 
-    # A regression on the same runner is flagged, with its stages scaled like the total.
     let slower_pr = against-main (do $run 3.0 4.3 2.9) $main $tolerance $floor
     let x = $slower_pr.rows | where id == x.k | first
     assert equal $x.verdict regressed
@@ -646,12 +597,10 @@ def pull-request-report [] {
         delta_ms: 1.4
     }
 
-    # The control is what the scale is made of, so it is held to main's unscaled.
     let slower_control = against-main (do $run 3.5 2.0 1.0) $main $tolerance $floor
     let search = $slower_control.rows | where id == search.a | first
     assert equal ($search | select control scale limit_ms verdict) {control: true, scale: null, limit_ms: 3.0, verdict: regressed}
 
-    # Nothing is scaled without the same control scenarios on both sides.
     assert equal (
         against-main (do $run 3.0 3.2 1.5) ($main | where id != search.b) $tolerance $floor
         | get scale
@@ -673,7 +622,6 @@ def pull-request-report [] {
         run_url: "https://example.com/run"
     }
 
-    # Nothing regressed: one line, with the rest collapsed.
     let quiet = render $slower_runner $run_record $context
     let lines = $quiet | lines
     assert equal $lines.0 "<!-- dupin-latency -->"
@@ -695,7 +643,6 @@ def pull-request-report [] {
     )
     assert equal ($quiet | json-block | get regressed) []
 
-    # A regression says what is slower, where the time went and what to do, and repeats it as JSON.
     let loud = render $slower_pr $run_record $context
     let lines = $loud | lines
     assert equal $lines.3 ":warning: **1 scenario is slower than main after scaling, beyond 10% or 1 ms, whichever is larger: `x.k`.** Latency never blocks merging; this comment is for whoever works on or reviews this pull request."
@@ -725,13 +672,11 @@ def pull-request-report [] {
     ]
     assert equal $summary.regressed.0.stages.merge_ms {main_ms: 1.5, pr_ms: 2.9, delta_ms: 1.4}
 
-    # A slower control warns that scaling may hide a slowdown every keypress pays for.
     assert (
         render $slower_control $run_record $context
         | str contains "they are slower themselves"
     )
 
-    # Without main's results there is only this run's.
     let alone = render (against-main (do $run 3.0 3.2 1.5) null $tolerance $floor) null $context
     assert (
         $alone
@@ -739,8 +684,6 @@ def pull-request-report [] {
     )
     assert not ($alone | str contains "Machine-readable")
 
-    # The report reads a pull request's results with a token that can comment, so anything that
-    # is not a scenario's name or a time is refused.
     let good = timed x.k x extension 2.0 1.0
     assert equal ([$good] | checked-results | get 0.stages) {
         dispatch_ms: {p95: 0.1}
@@ -748,7 +691,6 @@ def pull-request-report [] {
         merge_ms: {p95: 1.0}
         layout_ms: {p95: 0.5}
     }
-    # `fetch-main` writes main's results checked, and `report` checks them again.
     assert equal ([$good] | checked-results | checked-results) ([$good] | checked-results)
     assert error { [($good | update id "[x](https://example.com)")] | checked-results }
     assert error { [($good | update implementation "native\n# heading")] | checked-results }
@@ -773,7 +715,6 @@ def pull-request-report [] {
         | get run.base
     ) ""
 
-    # `report` renders the files `run` and `fetch-main` write, and fails on one it refuses.
     let tmp = mktemp --directory
     let script = $env.FILE_PWD | path dirname | path join latency.nu
     let written = {|search: float, x: float, merge: float|

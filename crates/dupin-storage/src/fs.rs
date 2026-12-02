@@ -18,9 +18,6 @@ fn private_options() -> OpenOptions {
     options
 }
 
-/// Creates `path` with `bytes` only if it doesn't exist, all at once: a hard link either
-/// publishes the finished file or fails with `AlreadyExists`, so a crash or a racing writer
-/// can't leave a partial file behind.
 pub fn create_new_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let dir = path.parent().unwrap_or(Path::new("."));
     let staged = Staged::write(dir, bytes)?;
@@ -31,9 +28,6 @@ pub fn create_new_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
 
 static SCRATCH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Stops flushing writes to disk for the rest of the process, for a headless run or a fixture
-/// whose stores are thrown away when it ends. Every write stays atomic; only a crash or power
-/// loss could lose one.
 pub fn scratch_process() {
     SCRATCH.store(true, std::sync::atomic::Ordering::Relaxed);
 }
@@ -42,7 +36,6 @@ fn durable() -> bool {
     !SCRATCH.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// A temporary file in `tmp`, written and flushed, ready to be renamed into place.
 pub struct Staged {
     path: PathBuf,
     committed: bool,
@@ -65,7 +58,6 @@ impl Staged {
         Ok(staged)
     }
 
-    /// Replaces `dest` in one step, so a reader sees the old file or the new one, never part.
     pub fn commit(mut self, dest: &Path) -> io::Result<()> {
         fs::rename(&self.path, dest)?;
         self.committed = true;
@@ -88,7 +80,6 @@ pub fn remove_if_exists(path: &Path) -> io::Result<()> {
     }
 }
 
-/// Makes a rename or removal in the directory durable, not only the file's contents.
 pub fn sync_parent(path: &Path) -> io::Result<()> {
     match path.parent() {
         Some(parent) => sync_dir(parent),

@@ -17,8 +17,6 @@ fn clipboard(access: OsAccess) -> (Arc<Fixture>, Clipboard<Arc<Fixture>>) {
     (board, clipboard)
 }
 
-/// A clipboard that follows the policy the returned cell holds, as Dupin's follows clipboard
-/// history's.
 fn following(access: OsAccess) -> (Arc<Fixture>, Clipboard<Arc<Fixture>>, Arc<Mutex<Policy>>) {
     let board = Arc::new(Fixture::new(access));
     let policy = Arc::new(Mutex::new(Policy {
@@ -231,7 +229,6 @@ fn invalid_writes_are_refused() {
     );
 }
 
-/// A folder granted as the `notes` scope, and a handle to `a.txt` inside it.
 fn scoped_file() -> (tempfile::TempDir, Files, Handle) {
     let folder = tempfile::tempdir().unwrap();
     std::fs::write(folder.path().join("a.txt"), "a").unwrap();

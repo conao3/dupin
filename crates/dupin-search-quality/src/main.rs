@@ -1,7 +1,3 @@
-//! `dupin-search-quality --corpus <corpus.toml> --cases <cases.toml> [--out <results.json>]`:
-//! where the row each case wants is after every character of its query, as JSON.
-//! `scripts/search-quality.nu` runs it and reads the results.
-
 mod bench;
 mod fixture;
 
@@ -57,7 +53,6 @@ fn run(args: Vec<String>) -> Result<(), String> {
     }
 }
 
-/// Every case of `cases` over `corpus`, with the rank of its row after each keystroke.
 fn measure(corpus: &str, cases: &str) -> Result<serde_json::Value, String> {
     let bench = Bench::new(Corpus::parse(corpus)?, dupin_mac::kinds::Rows::native())?;
     let measured = Cases::parse(cases)?
@@ -189,7 +184,6 @@ mod tests {
         assert!(measure(CORPUS, &twice).is_err());
     }
 
-    /// The cases CI measures run without error, and the scenario of #300 stays fixed.
     #[test]
     fn the_repository_cases_run() {
         let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/search-quality");

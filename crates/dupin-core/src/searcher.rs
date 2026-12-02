@@ -6,27 +6,13 @@ use std::thread;
 
 use crate::{Batch, Item, Page, Provider, Request};
 
-/// What a [`Searcher`] hands back: a batch of new results for one generation, or the end of it.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Delivery {
-    Batch {
-        generation: u64,
-        items: Vec<Item>,
-    },
-    /// Rows under a section heading or with details, from [`Provider::search_batches`].
-    Presented {
-        generation: u64,
-        batch: Batch,
-    },
-    Done {
-        generation: u64,
-    },
-    Failed {
-        generation: u64,
-    },
-    Expired {
-        generation: u64,
-    },
+    Batch { generation: u64, items: Vec<Item> },
+    Presented { generation: u64, batch: Batch },
+    Done { generation: u64 },
+    Failed { generation: u64 },
+    Expired { generation: u64 },
 }
 
 impl Delivery {
@@ -55,17 +41,11 @@ struct Mailbox {
     closed: bool,
 }
 
-/// Runs one provider on its own long-lived thread, newest request wins.
-///
-/// A request supersedes every earlier one: queued ones never start, and a running one sees
-/// `Request::is_cancelled` and its later batches are dropped here before they reach `deliver`.
-/// `deliver` runs on the worker thread; hand its value to the UI thread from there.
 pub struct Searcher {
     jobs: Arc<(Mutex<Mailbox>, Condvar)>,
     current: Arc<AtomicU64>,
 }
 
-/// Generation 0 means "nothing current": `cancel` stores it and requests start at 1.
 const NONE: u64 = 0;
 
 impl Searcher {
@@ -85,7 +65,6 @@ impl Searcher {
         Searcher { jobs, current }
     }
 
-    /// Start a search for `generation` (above 0), superseding any other.
     pub fn search(
         &self,
         generation: u64,
@@ -106,7 +85,6 @@ impl Searcher {
         self.jobs.1.notify_one();
     }
 
-    /// Stop the running search and drop queued ones.
     pub fn cancel(&self) {
         self.current.store(NONE, Ordering::Release);
         self.jobs.0.lock().unwrap().job = None;

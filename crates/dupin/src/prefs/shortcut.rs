@@ -1,9 +1,3 @@
-//! A shortcut shown as one compact keycap at a row's trailing edge, which records a new chord
-//! when pressed. Every row in Settings that records a shortcut uses it.
-//!
-//! The capture follows rune-kit's `ShortcutRecorder` (MIT), whose machine is private to its
-//! wide, text-field-shaped control.
-
 use std::rc::Rc;
 
 use rune::{El, Mods, PhysicalInput, PhysicalKeyCode, Shortcut, ShortcutError, col, icon, row, text};
@@ -12,16 +6,12 @@ use rune_theme_opencode::icons::CLOSE;
 
 use super::Prefs;
 
-/// The widest a refusal under the keycap wraps at.
 const ERROR_MAX_W: f32 = 220.0;
 
-/// A recorded shortcut and its capture: idle, capturing a chord, or swallowing the repeats and
-/// release of the key that ended one.
 #[derive(Clone, Debug, Default)]
 pub(super) struct ShortcutState {
     shortcut: Option<Shortcut>,
     phase: Phase,
-    /// The modifiers held now, which a capture shows as it waits for a key.
     held: Mods,
     unregistered: bool,
 }
@@ -30,8 +20,6 @@ pub(super) struct ShortcutState {
 enum Phase {
     #[default]
     Idle,
-    /// `refusal` is the last chord refused, until a new chord starts; `finishing` is the key
-    /// that ended or refused it.
     Capturing {
         refusal: Option<Refusal>,
         finishing: Option<PhysicalKeyCode>,
@@ -41,7 +29,6 @@ enum Phase {
     },
 }
 
-/// Why a chord was refused, and the chord (None for a refused clear or a key that can't be one).
 #[derive(Clone, Debug)]
 struct Refusal {
     error: ShortcutError,
@@ -70,7 +57,6 @@ impl ShortcutState {
         matches!(self.phase, Phase::Capturing { .. })
     }
 
-    /// The shortcut isn't registered: recording the same chord proposes it again.
     pub(super) fn mark_unregistered(&mut self) {
         self.unregistered = true;
     }
@@ -86,13 +72,10 @@ impl ShortcutState {
         self.refusal().map(|refusal| &refusal.error)
     }
 
-    /// The chord the last change refused, until another chord starts.
     pub(super) fn refused(&self) -> Option<&Shortcut> {
         self.refusal().and_then(|refusal| refusal.chord.as_ref())
     }
 
-    /// What the keycap shows: the refused chord, the modifiers held while capturing, or the
-    /// shortcut, each in Apple's order, ⌃⌥⇧⌘ then the key.
     pub(super) fn keycaps(&self) -> Vec<String> {
         if let Some(chord) = self.refused() {
             chord.keycaps()
@@ -118,7 +101,6 @@ impl ShortcutState {
         }
     }
 
-    /// Ends the capture, still swallowing the repeats and release of the key that ended it.
     pub(super) fn cancel(&mut self) {
         self.phase = match self.finishing() {
             Some(key) => Phase::Swallowing { key },
@@ -133,7 +115,6 @@ impl ShortcutState {
         }
     }
 
-    /// Pressing another modifier starts a new chord, so the refused one and its error go.
     fn hold(&mut self, mods: Mods) {
         let held = self.held;
         let pressed = (mods.ctrl && !held.ctrl)
@@ -219,8 +200,6 @@ impl ShortcutState {
         }
     }
 
-    /// Applies `result`, the registration of `next`: the shortcut on success, or a capture that
-    /// shows the refused chord.
     fn finish(&mut self, next: Option<Shortcut>, result: Result<(), ShortcutError>) {
         match result {
             Ok(()) => {
@@ -253,7 +232,6 @@ fn is_modifier(key: PhysicalKeyCode) -> bool {
 type Access = Rc<dyn Fn(&mut Prefs) -> &mut ShortcutState>;
 type Change = Rc<dyn Fn(&mut Prefs, Option<&Shortcut>) -> Result<(), ShortcutError>>;
 
-/// Proposes `next` through `change` and records the outcome on the state `access` reaches.
 fn propose(s: &mut Prefs, access: &Access, change: &Change, next: Option<Shortcut>) {
     let state = access(s);
     if state.shortcut == next && !state.unregistered {
@@ -264,20 +242,15 @@ fn propose(s: &mut Prefs, access: &Access, change: &Change, next: Option<Shortcu
     access(s).finish(next, result);
 }
 
-/// A row's shortcut: a keycap that records a chord when pressed (Escape cancels, Backspace
-/// clears), and a button that clears a recorded one. `change` registers the proposed chord
-/// before releasing the old one; an error keeps the old one and shows the refused chord.
 pub(super) struct ShortcutKeycap<'a> {
     key: String,
     label: String,
     state: &'a ShortcutState,
     locked: bool,
-    /// Words a conflict instead of the stock refusal, naming what holds the chord.
     conflict: Option<String>,
 }
 
 impl<'a> ShortcutKeycap<'a> {
-    /// `label` names what the shortcut does ("Show Dupin"); the keys are its value.
     pub(super) fn new(key: impl Into<String>, label: impl Into<String>, state: &'a ShortcutState) -> Self {
         Self {
             key: key.into(),
@@ -368,7 +341,6 @@ impl<'a> ShortcutKeycap<'a> {
                 },
             );
 
-        // The clear button leads, so the keycap keeps the row's trailing edge set or unset.
         let mut controls = row().gap(4.0).center_y();
         if state.shortcut().is_some() && !recording && !self.locked {
             let (access, change) = (access.clone(), change.clone());
@@ -412,7 +384,6 @@ impl<'a> ShortcutKeycap<'a> {
                     .max_w(ERROR_MAX_W),
             );
         }
-        // Disabling stops the input but draws the keycap as it was.
         if self.locked {
             root.layer_opacity(0.5)
         } else {

@@ -1,7 +1,3 @@
-//! Sealing: the keys each namespace derives from the key that seals it, the key tag every
-//! sealed file starts with, and the associated data that binds every sealed piece to its
-//! identity rather than to its path.
-
 use chacha20poly1305::aead::{AeadInOut, KeyInit};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 use hkdf::Hkdf;
@@ -15,13 +11,11 @@ use crate::key::{DataKey, KEY_LEN};
 pub const NONCE_LEN: usize = 24;
 pub const TAG_LEN: usize = 16;
 pub const ID_LEN: usize = 16;
-/// The format version, written into every file and authenticated with it.
 pub const VERSION: u8 = 2;
 pub const KEY_TAG_LEN: usize = 1 + ID_LEN + 4;
 
 const SALT: &[u8] = b"dupin-storage v2";
 
-/// The key a file is sealed under: this device's data key, or one epoch of a sync vault key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum KeySource {
     Device,
@@ -29,8 +23,6 @@ pub enum KeySource {
 }
 
 impl KeySource {
-    /// The plaintext tag a sealed file starts with: a kind byte, then the vault ID and epoch,
-    /// which are zero for the device key.
     pub fn tag(&self) -> [u8; KEY_TAG_LEN] {
         let mut tag = [0u8; KEY_TAG_LEN];
         if let KeySource::Vault { id, epoch } = self {
@@ -56,8 +48,6 @@ fn hkdf(key: &DataKey) -> Hkdf<Sha256> {
     Hkdf::<Sha256>::new(Some(SALT), key.as_bytes())
 }
 
-/// HKDF info that names the purpose, the key source and, for namespace keys, the namespace,
-/// each length-prefixed so no two lists collide.
 fn info(purpose: &str, source: &KeySource, namespace: Option<&str>) -> Vec<u8> {
     let tag = source.tag();
     let mut parts: Vec<&[u8]> = vec![purpose.as_bytes(), &tag];
@@ -89,11 +79,8 @@ fn hmac(key: &[u8], parts: &[&[u8]]) -> [u8; 32] {
     mac.finalize().into_bytes().into()
 }
 
-/// One XChaCha20-Poly1305 cipher and the associated data that opens with it.
 struct Sealer {
     cipher: XChaCha20Poly1305,
-    /// Everything every piece sealed with this cipher authenticates: format, key tag and,
-    /// for a namespace, its ID.
     common: Vec<Vec<u8>>,
 }
 
@@ -106,8 +93,6 @@ impl Sealer {
     }
 
     fn seal_with(&self, nonce: [u8; NONCE_LEN], aad: &[u8], plaintext: &[u8]) -> Result<Vec<u8>, Error> {
-        // Room for the tag up front, so encrypting in place never reallocates and frees a
-        // buffer that still holds plaintext.
         let mut buffer = Zeroizing::new(Vec::with_capacity(plaintext.len() + TAG_LEN));
         buffer.extend_from_slice(plaintext);
         self.cipher
@@ -138,7 +123,6 @@ fn cipher(key: &[u8; KEY_LEN]) -> XChaCha20Poly1305 {
     XChaCha20Poly1305::new_from_slice(key).expect("the key is 32 bytes")
 }
 
-/// The keys of one namespace under one key source.
 pub struct NamespaceKeys {
     source: KeySource,
     namespace_id: [u8; ID_LEN],
@@ -149,11 +133,9 @@ pub struct NamespaceKeys {
 }
 
 impl NamespaceKeys {
-    /// `key` must be the key `source` names: the data key for [`KeySource::Device`].
     pub fn derive(key: &DataKey, source: KeySource, namespace: &str) -> Self {
         let hkdf = hkdf(key);
         let derive = |purpose| info(purpose, &source, Some(namespace));
-        // The name a synced folder knows the namespace by, so it never shows the plain name.
         let namespace_id = expand::<ID_LEN>(&hkdf, &derive("namespace-id"));
         Self {
             source,
@@ -180,13 +162,10 @@ impl NamespaceKeys {
         self.sealer.aad(kind, parts)
     }
 
-    /// A fresh random nonce and the ciphertext with its tag appended.
     pub fn seal(&self, aad: &[u8], plaintext: &[u8]) -> Result<([u8; NONCE_LEN], Vec<u8>), Error> {
         self.sealer.seal(aad, plaintext)
     }
 
-    /// Seals a blob under a nonce derived from its handle, so every device that stores the
-    /// same content writes the same bytes.
     pub fn seal_blob(
         &self,
         handle: &[u8; 32],
@@ -211,8 +190,6 @@ impl NamespaceKeys {
         self.sealer.open(nonce, aad, ciphertext)
     }
 
-    /// A blob's name: a keyed hash, so equal content shares one file without the name
-    /// revealing to anyone without the key whether a guessed file is stored.
     pub fn blob_handle(&self, content: &[u8]) -> [u8; 32] {
         let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(self.blob_mac.as_ref())
             .expect("HMAC takes any key length");
@@ -220,14 +197,11 @@ impl NamespaceKeys {
         mac.finalize().into_bytes().into()
     }
 
-    /// The record ID an owner's logical key maps to, so the key itself is never written.
     pub fn key_id(&self, key: &str) -> [u8; ID_LEN] {
         let mac = hmac(self.name.as_ref(), &[b"record-key", key.as_bytes()]);
         *mac.first_chunk().expect("an HMAC-SHA256 is 32 bytes")
     }
 
-    /// A tag the host vouches for `value` with, apart from every record ID, which an owner can
-    /// name by any key it likes.
     pub fn host_tag(&self, purpose: &str, value: &str) -> [u8; 32] {
         hmac(
             self.name.as_ref(),
@@ -236,7 +210,6 @@ impl NamespaceKeys {
     }
 }
 
-/// The key that seals `storage.state`, which belongs to the device, not to a namespace.
 pub struct StateKeys {
     sealer: Sealer,
 }

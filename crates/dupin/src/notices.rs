@@ -1,13 +1,8 @@
-//! The licences and copyright notices of the third-party code and data Dupin ships, which the
-//! app build writes to `Contents/Resources/ThirdPartyNotices.txt` (packaging/notices.nu). A
-//! build run from the source tree has none.
-
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 const FILE: &str = "ThirdPartyNotices.txt";
 
-/// The running Dupin.app's notices, if it carries them.
 pub fn path() -> Option<&'static Path> {
     static PATH: OnceLock<Option<PathBuf>> = OnceLock::new();
     PATH.get_or_init(|| {
@@ -21,7 +16,6 @@ fn in_app(executable: &Path) -> Option<PathBuf> {
     crate::extensions::bundled::resources(executable).map(|resources| resources.join(FILE))
 }
 
-/// The notices' text, or why there is none.
 pub fn read() -> Result<(PathBuf, String), String> {
     let path = path().ok_or(
         "this Dupin isn't running from Dupin.app, so it has no third-party notices; \

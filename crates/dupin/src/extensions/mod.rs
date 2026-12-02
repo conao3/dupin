@@ -1,9 +1,3 @@
-//! Extensions, each routed by one keyword: those bundled with Dupin and the user's own in
-//! `extensions/<name>/` beside config.toml. Each is a JavaScript package compiled and run by
-//! QuickJS-ng in the sandboxed extension host process. Guests get the query and return rows, or
-//! hand over a catalogue Dupin matches itself. They reach host services only through the broker
-//! bridge, which checks each request against the scopes a package declares and the user granted.
-
 pub mod access;
 pub mod bundled;
 mod catalogue;
@@ -52,49 +46,30 @@ pub struct Extension {
     pub folder_name: String,
     pub name: String,
     pub version: String,
-    /// `None` for a package that ships as a built-in answering the main search.
     pub keyword: Option<String>,
-    /// The package's folder, which row icons are relative to.
     pub root: PathBuf,
-    /// The package's own icon: its keyword chip's, its heading's in Settings and that of each
-    /// row that names none.
     pub icon: Option<dupin_core::Icon>,
-    /// The package asked for its catalogue to answer the default search too.
     pub default_search: bool,
-    /// The package's `search` answers its keyword before anything is typed.
     pub empty_query: bool,
-    /// How its catalogue is matched, which also decides whether picks rank it.
     pub matching: dupin_core::catalogue::Matching,
     preferences: preferences::Preferences,
-    /// What the package exports, once a call has linked it.
     exports: OnceLock<Exports>,
     catalogue: catalogue::Cached,
     web_searches_noted: AtomicBool,
-    /// A thread waits to search again once the catalogue outlives its `ttl`.
     waking: AtomicBool,
-    /// What the broker knows the package by: its `name`, or `bundled:<name>` for one that
-    /// ships with Dupin.
     pub package: PackageId,
-    /// The revision grants are for: package.json and every module Dupin runs.
     pub revision: Revision,
-    /// The most the package may do, as the broker read it from package.json.
     pub capabilities: Capabilities,
-    /// The filters and kind actions it offers `[advanced]`.
     pub provides: manifest::Provides,
-    /// The bytecode the extension host compiled, which only the host ever loads.
     compiled: Compiled,
 }
 
-/// Which helper asks a package for its catalogue: the resident one a search waits for, or one
-/// of its own for a refresh nobody waits for, which may run a program for as long as it takes
-/// without holding up the searches of every package that shares the resident one.
 #[derive(Clone, Copy)]
 enum Fetching {
     Resident,
     Alone,
 }
 
-/// Where an extension was found. A user extension with a bundled one's `name` replaces it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Origin {
     Bundled,
@@ -112,15 +87,10 @@ impl std::fmt::Debug for Extension {
 }
 
 impl Extension {
-    /// Whether an `enter` effect of this package may hand its query to the command `command`
-    /// names. The command's package receives the text, so only a package that ships with Dupin
-    /// may name another: any other could pass what it read to one allowed to send it elsewhere.
     pub(crate) fn may_enter(&self, command: &str) -> bool {
         command == self.id || self.package.as_str().starts_with(BUNDLED_PREFIX)
     }
 
-    /// Links the package and reports which of `search` and `items` its entry exports, which
-    /// must be at least one.
     pub fn check(&self, deadline: Instant) -> Result<Exports, RunError> {
         if let Some(exports) = self.exports.get() {
             return Ok(*exports);
@@ -129,7 +99,6 @@ impl Extension {
         Ok(*self.exports.get_or_init(|| exports))
     }
 
-    /// Asks the guest for `query`, answering its host requests with `services`.
     pub fn query(
         &self,
         query: &str,
@@ -141,8 +110,6 @@ impl Extension {
         host().search(&self.compiled, query, limit, deadline, &is_cancelled, services)
     }
 
-    /// Runs `filters[name]` on one batch of a source it is composed onto. It reaches no host
-    /// service, so it has no external effects or persistent state.
     pub fn filter(
         &self,
         name: &str,
@@ -161,8 +128,6 @@ impl Extension {
         )
     }
 
-    /// Asks the guest's `views[name]` for the page `page` describes, answering its host
-    /// requests with `services`.
     pub fn view(
         &self,
         name: &str,
@@ -182,8 +147,6 @@ impl Extension {
         )
     }
 
-    /// Runs `actions[name](data)`, which the user chose from one of the package's rows on
-    /// `page`, and asks for the catalogue again if the handler invalidated it.
     pub fn act(
         &self,
         name: &str,
@@ -208,8 +171,6 @@ impl Extension {
         Ok(acted)
     }
 
-    /// Runs `events[name](event)` for something Dupin watched on the package's behalf, and
-    /// asks for the catalogue again if the handler invalidated it.
     pub fn event(
         &self,
         name: &str,
@@ -232,15 +193,6 @@ impl Extension {
         Ok(handled)
     }
 
-    /// The catalogue's rows for `query`, asking the package for its catalogue first when Dupin
-    /// holds none, it went stale, its preferences changed or it was made under another
-    /// generation than `call`'s. Its host requests go through `call`, as a search's do. Typing
-    /// never cancels that, since the next keystroke needs the same catalogue. Every part of it
-    /// must arrive before `deadline`, the search's own, so a slow catalogue fails with its own
-    /// diagnostic before the search expires. For the main search, `role` holds off asking again
-    /// after a failure. With the `refresher` the launcher holds the package by, a catalogue that
-    /// has only outlived its `ttl` answers from the rows held while a thread of its own asks the
-    /// package again.
     pub fn catalogue(
         &self,
         query: &str,
@@ -262,10 +214,6 @@ impl Extension {
             refresher.refresh_in_background(settings.clone(), call);
         }
         let never = || false;
-        // A keyword's catalogue loads in a helper of its own, as a refresh does: the load goes
-        // on after the user leaves the keyword, so the next search can use what it read, and
-        // however long its host services take, it never holds up the main search's packages
-        // in the resident helper. The main search waits for its own catalogues either way.
         let fetching = match role {
             Role::Keyword => Fetching::Alone,
             Role::DefaultSearch | Role::MainSearch => Fetching::Resident,
@@ -286,11 +234,6 @@ impl Extension {
         Ok(rows)
     }
 
-    /// Searches again, through [`on_catalogue_refreshed`], once the rows just listed outlive
-    /// their `ttl`, so a catalogue the panel goes on listing is asked for again without a
-    /// keystroke. That search finds it stale and refreshes it in the background, and the
-    /// refresh searches again once it lands; when the panel no longer lists the catalogue, the
-    /// launcher doesn't search, and nothing wakes it until it is next listed.
     fn wake_when_stale(self: &Arc<Self>) {
         let Some(expires) = self.catalogue.expires() else {
             return;
@@ -311,8 +254,6 @@ impl Extension {
         }
     }
 
-    /// Asks the package again for its stale catalogue on a thread of its own, through `call`'s
-    /// services and under its generation, as the search that found it stale would have.
     fn refresh_in_background(self: &Arc<Self>, settings: Arc<Preferences>, call: &Call) {
         let extension = Arc::clone(self);
         let services = call.services.clone();
@@ -341,10 +282,6 @@ impl Extension {
         }
     }
 
-    /// Asks `host` for the parts of the package's catalogue. Every part of one catalogue is
-    /// asked for with the same settings, which may hold thousands of snippets, so their
-    /// preferences are encoded once, and again only for other settings; asked for alone, they
-    /// share one helper, started for the first.
     fn fetch<'a>(
         &'a self,
         host: &'a Host,
@@ -388,8 +325,6 @@ impl Extension {
         }
     }
 
-    /// The catalogue's web searches, each with the row it shows before a query is typed, asking
-    /// the package first as [`Extension::catalogue`] does.
     pub fn web_searches(
         &self,
         deadline: Instant,
@@ -412,8 +347,6 @@ impl Extension {
             .map_err(|error| self.located(error))
     }
 
-    /// What [`Extension::web_searches`] would return, if Dupin can answer it now without asking
-    /// the package or waiting.
     pub fn held_web_searches(&self) -> Option<Vec<(Item, WebSearch)>> {
         if !self.exports.get()?.items {
             return Some(Vec::new());
@@ -421,14 +354,11 @@ impl Extension {
         self.catalogue.held_web_searches(&self.settings())
     }
 
-    /// Whether the row `id` is one of this package's. A built-in's port keeps the built-in's
-    /// row IDs, which name no package, so it owns none by ID.
     pub fn owns_row(&self, id: &str) -> bool {
         let prefix = catalogue::Convert::entry_id(self, "");
         !prefix.is_empty() && id.starts_with(&prefix)
     }
 
-    /// Logs, once, that the package's web searches reach only its own keyword.
     fn note_keyword_only_web_searches(&self) {
         let Some(keyword) = &self.keyword else {
             return;
@@ -444,26 +374,20 @@ impl Extension {
         ));
     }
 
-    /// Drops the catalogue Dupin holds, so its next use asks for it from the start.
     pub fn forget_catalogue(&self) {
         self.catalogue.forget();
     }
 
-    /// What `ctx.preferences` holds for the package's calls.
     pub fn preferences(&self) -> serde_json::Value {
         self.preferences_with(&self.settings())
     }
 
-    /// The config.toml settings the package is handed, or in a render of one of its fixtures,
-    /// the fixture's preferences.
     fn settings(&self) -> Arc<Preferences> {
         fixtures::headless()
             .and_then(|fixture| fixture.preferences(self))
             .unwrap_or_else(|| preferences::of(&self.package))
     }
 
-    /// The package's declared preferences with `settings`, a built-in's config.toml settings
-    /// for the package Dupin shipped for it.
     fn preferences_with(&self, settings: &Preferences) -> serde_json::Value {
         let mut values = self.preferences.values(&self.id);
         if let serde_json::Value::Object(values) = &mut values {
@@ -472,7 +396,6 @@ impl Extension {
         values
     }
 
-    /// A catalogue's failure, named after the package's entry when nothing else locates it.
     fn located(&self, error: RunError) -> RunError {
         match error {
             RunError::Failed(diagnostic) if diagnostic.file.is_none() => {
@@ -483,25 +406,16 @@ impl Extension {
     }
 }
 
-/// Hands over the copies of the fixture `dupin ext render` renders that the headless
-/// launcher's script `clock` has reached.
 pub(crate) fn play_headless_copies(clock: f64) {
     if let Some(fixture) = fixtures::headless() {
         fixture.play_events(clock);
     }
 }
 
-/// The one extension host every JavaScript extension shares, which starts a trust domain's
-/// helper on that domain's first query. Every bundled package's calls queue for one helper, and
-/// the wait counts against each call's deadline. A headless run renders as a fixture replays,
-/// and a test checks what a guest does however busy the other tests keep the machine, so both
-/// hold guests to the processor time they spend; the launcher a person waits on keeps the wall
-/// clock.
 fn host() -> &'static Host {
     launcher_wide!(
         Host,
         match headless_environment() {
-            // A recording is a real launch, whose calls keep the wall clock's deadlines.
             Some(environment) if crate::recording::active() => {
                 Host::fixed(Box::new(helper_command), Some(environment))
             }
@@ -512,30 +426,22 @@ fn host() -> &'static Host {
     )
 }
 
-/// The moment `within` from now on the extension host's clock, which every deadline of a call
-/// to an extension is measured against.
 pub fn deadline_in(within: std::time::Duration) -> Instant {
     host_now() + within
 }
 
-/// The moment on the extension host's clock.
 pub fn host_now() -> Instant {
     host().now()
 }
 
-/// The process ID and processor time of the helper that runs `extension`'s searches.
 #[cfg(test)]
 pub(crate) fn helper_processor_time(extension: &Extension) -> Option<(u32, std::time::Duration)> {
     host().helper_processor_time(&extension.compiled)
 }
 
-/// Where the launcher reads the time it measures guests' timestamps against, such as how long
-/// ago a catalogue row is from: the clock its guests see, so a headless run shows the same any
-/// day, or else the wall clock.
 #[derive(Clone, Copy)]
 pub(crate) struct Clock {
     fixed: Option<i64>,
-    /// Unix milliseconds.
     wall: fn() -> u64,
 }
 
@@ -547,7 +453,6 @@ impl Clock {
         }
     }
 
-    /// One that stands at `now`, in Unix milliseconds.
     pub(crate) fn fixed(now: i64) -> Self {
         Self {
             fixed: Some(now),
@@ -555,29 +460,22 @@ impl Clock {
         }
     }
 
-    /// Whether it stands at one moment, as the guests' clock does in a fixture.
     pub(crate) fn is_fixed(self) -> bool {
         self.fixed.is_some()
     }
 
-    /// Unix milliseconds.
     pub(crate) fn now_ms(self) -> u64 {
         self.fixed
             .map_or_else(self.wall, |now| u64::try_from(now).unwrap_or(0))
     }
 }
 
-/// The clock and seed of the fixture `dupin ext render` renders, which it hands the headless
-/// launcher it starts, or else the clock of the headless calendar fixtures, so guests see the
-/// same day the fixture events are laid out around. A launcher with a window reads it only
-/// while it is a recording, which shows those fixtures too.
 fn headless_environment() -> Option<dupin_js_runtime::Environment> {
     static ENVIRONMENT: OnceLock<Option<dupin_js_runtime::Environment>> = OnceLock::new();
     *ENVIRONMENT.get_or_init(read_headless_environment)
 }
 
 fn read_headless_environment() -> Option<dupin_js_runtime::Environment> {
-    // A recording shows the calendar fixtures too, on the day they are laid out around.
     if crate::recording::active() {
         return Some(dupin_js_runtime::Environment {
             now: dupin_mac::FIXTURE_CLOCK,
@@ -598,8 +496,6 @@ fn read_headless_environment() -> Option<dupin_js_runtime::Environment> {
         .filter(dupin_js_runtime::Environment::is_valid)
 }
 
-/// Dupin's own executable as the extension host, with nothing inherited it doesn't need. A
-/// headless run's guests keep to the calendar fixtures' UTC unless it names a zone.
 fn helper_command() -> std::io::Result<dupin_spawn::Command> {
     let mut command = dupin_spawn::Command::new(std::env::current_exe()?);
     command.env_clear().current_dir("/");
@@ -626,34 +522,26 @@ fn helper_command() -> std::io::Result<dupin_spawn::Command> {
     Ok(command)
 }
 
-/// What a scan of the extensions folder found: the valid extensions, sorted by folder name,
-/// and one line for each folder that was skipped.
 #[derive(Clone, Debug, Default)]
 pub struct Catalog {
     pub extensions: Vec<Arc<Extension>>,
     pub problems: Vec<String>,
 }
 
-/// `$XDG_CONFIG_HOME/dupin/extensions`, beside config.toml.
 pub fn directory() -> Option<PathBuf> {
     Some(crate::settings::path()?.parent()?.join("extensions"))
 }
 
-/// The backdrop shaders one package contributes, as its manifest declares them.
 #[derive(Clone, Debug)]
 pub struct PackageShaders {
-    /// The package's `name`, which `backdrop = "ext:<package>/<shader>"` names it by.
     pub package: String,
     pub title: String,
     pub version: String,
-    /// The package's folder, which each shader's `file` is relative to.
     pub root: PathBuf,
-    /// The package runs no code: it only contributes shaders.
     pub shader_pack: bool,
     pub shaders: Vec<dupin_extension_install::shaders::Shader>,
 }
 
-/// The shaders the package in `folder` contributes, read without running it.
 pub fn shaders_of(folder: &Path) -> Result<PackageShaders, Diagnostic> {
     let manifest = manifest::read(&manifest::Stamps::read(folder)?)?;
     Ok(PackageShaders {
@@ -666,10 +554,6 @@ pub fn shaders_of(folder: &Path) -> Result<PackageShaders, Diagnostic> {
     })
 }
 
-/// Every package in the extensions folder that contributes shaders, in the order the scanner
-/// reads them, the first of two with one `name` only. A package whose manifest can't be read, or
-/// that the scanner keeps off because it no longer matches what was installed, is left out:
-/// Settings → Extensions reports it.
 pub fn shader_packages() -> Vec<PackageShaders> {
     static INTEGRITY: Mutex<Option<dupin_extension_install::Integrity>> = Mutex::new(None);
     let Some(entries) = directory().and_then(|directory| std::fs::read_dir(directory).ok()) else {
@@ -694,8 +578,6 @@ pub fn shader_packages() -> Vec<PackageShaders> {
     packages
 }
 
-/// Checks the user's extensions folder against the installed extensions list, keeping off an
-/// installed package that reuses a bundled package's name.
 fn user_integrity() -> Option<dupin_extension_install::Integrity> {
     let installed = installed::shared()?;
     let bundled = bundled::directory()
@@ -708,8 +590,6 @@ fn user_integrity() -> Option<dupin_extension_install::Integrity> {
     ))
 }
 
-/// The folders in the extensions folder that may hold a package, sorted: not hidden, as a
-/// staged install is.
 fn package_folders(entries: std::fs::ReadDir) -> Vec<PathBuf> {
     let mut folders: Vec<_> = entries
         .filter_map(Result::ok)
@@ -721,8 +601,6 @@ fn package_folders(entries: std::fs::ReadDir) -> Vec<PathBuf> {
     folders
 }
 
-/// Why a folder must stay off: it no longer matches the installed extensions list, or isn't a
-/// bundled package this build sealed.
 type Integrity = Box<dyn FnMut(&Path) -> Option<String> + Send>;
 
 #[derive(Default)]
@@ -730,9 +608,7 @@ struct Scanner {
     loaded: HashMap<PathBuf, LoadedExtension>,
     previous: Option<Catalog>,
     integrity: Option<Integrity>,
-    /// Whether the folder holds the packages that ship with Dupin.
     bundled: bool,
-    /// The package folders the last scan read.
     folders: Vec<PathBuf>,
 }
 
@@ -755,9 +631,6 @@ impl Scanner {
         Some(catalog)
     }
 
-    /// The files the last scan read packages from: each folder's package.json, and the modules
-    /// and icon of each package it loaded or, of one it couldn't load, the modules its manifest
-    /// leads to.
     fn files(&self) -> Vec<PathBuf> {
         let mut files = Vec::new();
         for folder in &self.folders {
@@ -837,17 +710,13 @@ fn folder_name(folder: &Path) -> std::borrow::Cow<'_, str> {
 struct LoadedExtension {
     manifests: manifest::Stamps,
     entry: String,
-    /// Every JavaScript file the package was compiled from.
     files: Vec<FileStamp>,
-    /// What the bytecode was compiled from, so a revision whose files are unchanged reuses it.
     content: blake3::Hash,
-    /// The image file `dupin.icon` names, so a replaced or retargeted image loads again.
     icon: Option<IconStamp>,
     extension: Arc<Extension>,
 }
 
 struct IconStamp {
-    /// As the manifest names it.
     name: String,
     stamp: FileStamp,
 }
@@ -895,34 +764,26 @@ impl FileStamp {
     }
 }
 
-/// Reads the extension in `folder` as the scanner does, for `dupin ext` to check or run.
 pub fn load_folder(folder: &Path) -> Result<Arc<Extension>, Diagnostic> {
     load(folder, None, false).map(|loaded| loaded.extension)
 }
 
-/// Loads the package in `folder` as one bundled with Dupin, without checking its seal.
 #[cfg(test)]
 pub(crate) fn load_bundled(folder: &Path) -> Result<Arc<Extension>, Diagnostic> {
     load(folder, None, true).map(|loaded| loaded.extension)
 }
 
-/// What `dupin ext check` found in a package: the shaders it contributes, each compiled, and
-/// unless it is a shader pack, its linked code.
 pub struct Checked {
     pub shaders: PackageShaders,
     pub extension: Option<Arc<Extension>>,
 }
 
-/// Checks the package in `folder`: compiles its shaders as the backdrop would and, unless it only
-/// contributes shaders, loads and links its code as [`check_folder`] does.
 pub fn check_package(folder: &Path) -> Result<Checked, Diagnostic> {
     let shaders = crate::shader::check_package(folder)?;
     let extension = (!shaders.shader_pack).then(|| check_folder(folder)).transpose()?;
     Ok(Checked { shaders, extension })
 }
 
-/// Loads the extension in `folder` as the scanner does and links it: what `dupin ext check`
-/// reports, and what `dupin ext build` and `dupin ext dev` require before a result is kept.
 pub fn check_folder(folder: &Path) -> Result<Arc<Extension>, Diagnostic> {
     let extension = load_folder(folder)?;
     extension
@@ -945,11 +806,8 @@ fn load(
     })
 }
 
-/// What loading a package that only contributes shaders fails with: the scanner skips it.
 const SHADER_PACK: &str = "shader-pack";
 
-/// `compile` reads the package's files only after they are stamped, so an edit that lands while
-/// they are read leaves a stamp that no longer matches, and the next scan loads it again.
 fn load_with(
     folder: &Path,
     previous: Option<LoadedExtension>,
@@ -1013,9 +871,6 @@ fn load_with(
     })
 }
 
-/// The icon `declared` names, and for an image file its stamp: the file must be inside the
-/// package folder, as [`dupin_js_runtime::package_file`] checks, or the package fails to load,
-/// as it would for a module.
 fn package_icon(
     folder: &Path,
     declared: Option<&manifest::PackageIcon>,
@@ -1033,9 +888,6 @@ fn package_icon(
     }
 }
 
-/// The revision grants are for: package.json and every module Dupin runs (`content`), so a
-/// change to the declaration or the code is another revision and what Dupin never reads isn't.
-/// Home Manager names the same revision in its declared grants, through `dupin ext revision`.
 fn package_revision(folder: &Path, content: &blake3::Hash) -> Result<Revision, Diagnostic> {
     let package = std::fs::read(folder.join(manifest::PACKAGE_JSON)).map_err(|error| {
         Diagnostic::new("invalid-manifest", format!("Couldn't read it: {error}")).file(manifest::PACKAGE_JSON)
@@ -1050,9 +902,6 @@ fn package_revision(folder: &Path, content: &blake3::Hash) -> Result<Revision, D
 
 pub(crate) const BUNDLED_PREFIX: &str = "bundled:";
 
-/// What the broker knows a package by: `name` in its package.json, whatever its folder is called.
-/// A bundled package is `bundled:<name>`, which no package.json name can be, so grants and
-/// choices never pass between it and a package in the extensions folder that reuses its name.
 fn package_id(manifest: &manifest::Manifest, bundled: bool) -> Result<PackageId, Diagnostic> {
     let prefix = if bundled { BUNDLED_PREFIX } else { "" };
     PackageId::new(format!("{prefix}{}", manifest.id)).map_err(|error| {
@@ -1062,8 +911,6 @@ fn package_id(manifest: &manifest::Manifest, bundled: bool) -> Result<PackageId,
     })
 }
 
-/// What the broker knows the package in `folder` by, the revision Dupin gives it, which
-/// declared grants name, and what it declares.
 pub fn declaration_of(folder: &Path) -> Result<(PackageId, Revision, Capabilities), Diagnostic> {
     let manifests = manifest::Stamps::read(folder)?;
     let manifest = manifest::read(&manifests)?;
@@ -1098,7 +945,6 @@ fn compile(
     Ok((compiled, content))
 }
 
-/// Names and texts with their lengths, so moving text between files changes the hash.
 fn content_hash(sources: &Sources) -> blake3::Hash {
     let mut hasher = blake3::Hasher::new();
     let parts =
@@ -1110,7 +956,6 @@ fn content_hash(sources: &Sources) -> blake3::Hash {
     hasher.finalize()
 }
 
-/// The files the package with `entry` would be compiled from now, to compare with a loaded revision.
 fn revision(folder: &Path, entry: &str) -> Result<Vec<FileStamp>, Diagnostic> {
     dupin_js_runtime::source_files(folder, entry)?
         .into_iter()
@@ -1135,9 +980,6 @@ fn read_capped(path: &Path, cap: usize) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-/// Scans now and after changes under `directory`, delivering changed catalogues in order. The
-/// user's folder holds packages the installed extensions list pins; the bundled folder only the
-/// packages this build sealed.
 pub fn watch(
     directory: PathBuf,
     origin: Origin,
@@ -1157,10 +999,6 @@ pub fn watch(
         bundled: origin == Origin::Bundled,
         ..Scanner::default()
     };
-    // `dupin ext render` starts typing a fixed moment after the launcher starts, which a first
-    // scan compiling every package on a worker can outlast; scanned here, before the first
-    // frame, the packages are registered by then, and the worker's first scan finds them
-    // unchanged.
     if fixtures::headless().is_some()
         && let Some(catalog) = scanner.update(&directory, None)
     {
@@ -1245,8 +1083,6 @@ pub(crate) mod tests {
         }
     }
 
-    /// Not a test: [`helper_command`] starts this test binary, running only this function, as
-    /// the extension host.
     #[test]
     fn extension_host() {
         if std::env::var_os(EXTENSION_HOST_ENV).is_some() {
@@ -1254,7 +1090,6 @@ pub(crate) mod tests {
         }
     }
 
-    /// An extension that routes and lists like any other but has no code to run.
     pub(crate) fn extension(name: &str, keyword: &str) -> Extension {
         let id = name.to_lowercase().replace(' ', "-");
         Extension {
@@ -1334,9 +1169,6 @@ pub(crate) mod tests {
         (watcher, source, received)
     }
 
-    /// Waits for the watch to deliver a catalogue with `keyword`, however long its scans take:
-    /// each one may start a helper to compile a package, which on a busy machine is slow, and a
-    /// watch that never delivers hangs the test for the harness to report.
     fn wait_for_keyword(received: &mpsc::Receiver<Catalog>, keyword: Option<&str>) {
         loop {
             let catalog = received
@@ -1869,7 +1701,6 @@ pub(crate) mod tests {
         assert_eq!(catalog.problems.len(), 2, "{problems}");
         assert!(scanner.update(root, None).is_none());
 
-        // An edit to an imported file, not only to the entry, is a new revision.
         fs::write(
             root.join("b-js/lib/title.js"),
             "export const title = 'second edit';",

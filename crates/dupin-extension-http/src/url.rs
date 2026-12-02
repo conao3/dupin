@@ -42,7 +42,6 @@ impl fmt::Display for Host {
     }
 }
 
-/// An origin as the scope names it: scheme, host and port, with nothing else.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Origin {
     pub(crate) scheme: Scheme,
@@ -51,7 +50,6 @@ pub struct Origin {
 }
 
 impl Origin {
-    /// Parses `https://host[:port]`, optionally with a trailing `/`.
     pub fn parse(text: &str) -> Result<Self, String> {
         let url = Url::parse(text, false)?;
         if url.path_and_query != "/" || text.contains('?') || text.contains('#') {
@@ -78,9 +76,6 @@ impl fmt::Display for Origin {
     }
 }
 
-/// An absolute URL in the one canonical spelling Dupin hands curl. Anything that two parsers
-/// could read differently (user info, backslashes, numeric host shorthands, spaces, non-ASCII) is
-/// rejected rather than rewritten, so the host Dupin checked is the host curl connects to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Url {
     pub(crate) origin: Origin,
@@ -136,7 +131,6 @@ impl Url {
         })
     }
 
-    /// Resolves a `Location` header against this URL.
     pub(crate) fn join(&self, reference: &str) -> Result<Self, String> {
         let allow_http = self.allows_http();
         let has_scheme = reference.split_once(':').is_some_and(|(scheme, _)| {
@@ -224,8 +218,6 @@ fn parse_host(host: &str) -> Result<Host, String> {
             return Err(format!("bad host label `{label}`"));
         }
     }
-    // Resolvers read `127.1`, `0x7f.0.0.1` and `2130706433` as IPv4 addresses. Only the strict
-    // dotted quad may name one, so a numeric-looking host is never sent to DNS as a name.
     let last = labels.last().copied().unwrap_or_default();
     if last.bytes().all(|b| b.is_ascii_digit()) || last.starts_with("0x") {
         return host

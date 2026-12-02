@@ -19,9 +19,6 @@ dupin-shader = { workspace = true }
 rune = { workspace = true }
 rune-theme-opencode = { workspace = true }
 
-# Only for the browser, so a workspace build of the app doesn't take them on: a browser has no
-# system fonts to find, so the page draws with the Inter Rune bundles, and falls back to WebGL2
-# where WebGPU is missing.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 rune = { workspace = true, features = ["embedded-fonts", "webgl"] }
 wasm-bindgen = "0.2"

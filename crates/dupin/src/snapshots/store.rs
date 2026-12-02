@@ -1,18 +1,9 @@
-//! Saved snapshots: the `snapshots` namespace of encrypted storage, one record per snapshot
-//! under its ID. A snapshot holds a query and the results it showed, so it is never written in
-//! the clear; snapshots stay on this Mac ([sync design](../../../../docs/design/sync.md#what-syncs)).
-//!
-//! One [`Store`] per process owns the namespace. Every call blocks on the disk, and on the
-//! Keychain the first time, so it runs on the snapshot writer's thread or a search worker,
-//! never the UI thread.
-
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use dupin_core::snapshots::{MAX_BYTES, MAX_ENTRIES, MAX_ENTRY_BYTES, Snapshot};
 use dupin_storage::{Error, Limits, NewRecord, Storage};
 
 pub const NAMESPACE: &str = "snapshots";
-/// What Settings calls the store when it can't be opened.
 const NAME: &str = "Saved snapshots";
 
 const LIMITS: Limits = Limits {
@@ -25,13 +16,10 @@ const LIMITS: Limits = Limits {
 pub struct Store {
     storage: Option<Arc<Storage>>,
     namespace: Option<dupin_storage::Store>,
-    /// Newest first.
     entries: Vec<Snapshot>,
     problem: Option<String>,
 }
 
-/// The launcher's store: the data directory's storage, a scratch one holding the
-/// `DUPIN_HEADLESS_SNAPSHOTS` fixture in a headless run, and none in unit tests.
 pub fn shared() -> &'static Mutex<Store> {
     static STORE: OnceLock<Mutex<Store>> = OnceLock::new();
     STORE.get_or_init(|| {
@@ -51,8 +39,6 @@ pub fn lock(store: &Mutex<Store>) -> MutexGuard<'_, Store> {
 }
 
 impl Store {
-    /// Reads the saved snapshots, if any were ever saved. With none, it reads no key until the
-    /// first save.
     pub fn open(storage: Option<Arc<Storage>>) -> Self {
         let mut store = Self {
             storage,
@@ -70,12 +56,10 @@ impl Store {
         store
     }
 
-    /// Newest first.
     pub fn list(&self) -> &[Snapshot] {
         &self.entries
     }
 
-    /// Why the saved snapshots couldn't be read, while they can't.
     pub fn problem(&self) -> Option<&str> {
         self.problem.as_deref()
     }
@@ -127,8 +111,6 @@ impl Store {
         Ok(())
     }
 
-    /// The open namespace, opening and reading it on first use, and again after it failed, as
-    /// a Keychain that was locked may have been unlocked since.
     fn namespace(&mut self) -> Result<&dupin_storage::Store, String> {
         if self.namespace.is_none() {
             let read = self.read();
@@ -166,8 +148,6 @@ impl Store {
                 .map_err(|error| error.to_string())?;
             for record in page.records {
                 match serde_json::from_value::<Snapshot>(record.data) {
-                    // A record is stored under its snapshot's ID, so a body naming another ID
-                    // was moved or forged and is left out.
                     Ok(snapshot)
                         if snapshot.validate().is_ok() && namespace.key_id(&snapshot.id) == record.id =>
                     {
@@ -186,8 +166,6 @@ impl Store {
     }
 }
 
-/// A scratch store, gone with the process, holding the snapshots listed in
-/// `DUPIN_HEADLESS_SNAPSHOTS`, a JSON list, as if they had been saved.
 fn headless_storage() -> Option<Arc<Storage>> {
     let path = std::env::var_os("DUPIN_HEADLESS_SNAPSHOTS")?;
     dupin_storage::scratch_process();

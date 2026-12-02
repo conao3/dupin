@@ -12,36 +12,17 @@ import type {
 	Views,
 } from 'dupin';
 
-/**
- * Asked again this often while the keyword shows the list, so a contact added or changed in
- * Contacts shows up without Dupin holding the list for long.
- */
 const TTL_SECONDS = 300;
-/** The most contacts one read, and one part of the catalogue, holds. */
 const PAGE = 500;
-/**
- * Stop reading into a part past this much row text, below the 1 MiB a part may carry; one read
- * of contacts makes rows of at most about 768 KiB.
- */
 const PART_TEXT_BYTES = 224 * 1024;
-/**
- * Stop listing before Dupin's limits for one catalogue, 10,000 rows, 8 MiB of text and 29 parts,
- * which it enforces by dropping the whole list, keeping room for the row that says so.
- */
 const MAX_ROWS = 9_999;
 const MAX_TEXT_BYTES = 7 * 1024 * 1024;
 const MAX_PARTS = 28;
 
-/** What Dupin explains above the list itself, so the list is only empty. */
 const QUIET = new Set(['needs-consent', 'os-denied']);
 
-/** UTF-8 bytes, which the guest has no `TextEncoder` to count. */
 const bytes = (text: string) => encodeURIComponent(text).replace(/%[0-9A-F]{2}/g, '.').length;
 
-/**
- * The organisation, every address and number, and each number's digits alone, so typing any
- * part of them finds the contact.
- */
 function matchText(contact: Contact): string {
 	return [
 		contact.organization,
@@ -73,7 +54,6 @@ function row(contact: Contact): CatalogueItem {
 	};
 }
 
-/** Where the next part starts, and what the parts so far hold, as `items` hands it back. */
 interface Progress {
 	start: ContactsPage;
 	parts: number;
@@ -82,10 +62,8 @@ interface Progress {
 }
 
 const CUT_ID = 'more-contacts';
-/** The cursor of the part that holds only the row saying the list was cut, after a full one. */
 const CUT_CURSOR = /^more-contacts:(\d+)$/;
 
-/** The last row of a list cut short at `shown` contacts. */
 function cutRow(shown: number): CatalogueItem {
 	return {
 		id: CUT_ID,
@@ -95,7 +73,6 @@ function cutRow(shown: number): CatalogueItem {
 	};
 }
 
-/** The cursor as `parts:rows:text:offset:after`, last since a contact's ID holds colons. */
 function progress(ctx: ItemsContext): Progress {
 	const fields = (ctx.reason === 'more' ? (ctx.cursor ?? '') : '').split(':');
 	const [parts, rows, text, offset] = fields.slice(0, 4).map(Number);
@@ -108,18 +85,11 @@ function progress(ctx: ItemsContext): Progress {
 	};
 }
 
-/**
- * Every contact, in the order Contacts lists them, a part at a time. Until macOS and you allow
- * reading them, the list is empty and Dupin says what is missing, then reads it again.
- * A list past what one catalogue holds ends with a row that says so.
- */
 export async function items(ctx: ItemsContext): Promise<CatalogueList | CatalogueUpdate> {
 	const cutAt = ctx.reason === 'more' ? CUT_CURSOR.exec(ctx.cursor ?? '') : null;
 	if (cutAt) return { type: 'update', append: [cutRow(Number(cutAt[1]))], ttl: TTL_SECONDS };
 	const done = progress(ctx);
 	try {
-		// A read stops early at its own text budget, so a part takes as many reads as fit, and a
-		// list of long contacts doesn't need more parts than Dupin takes.
 		const rows: CatalogueItem[] = [];
 		let text = 0;
 		let next: ContactsPage | null = done.start;
@@ -139,19 +109,16 @@ export async function items(ctx: ItemsContext): Promise<CatalogueList | Catalogu
 		const shown = done.rows + rows.length;
 		let more = {};
 		if (cut) {
-			// A full part leaves the row that says so to a part of its own.
 			if (rows.length < PAGE) rows.push(cutRow(shown));
 			else more = { more: true, cursor: `${CUT_ID}:${shown}` };
 		} else if (next !== null) {
 			const cursor = [parts, shown, done.text + text, next.offset ?? 0, next.after ?? ''];
 			more = { more: true, cursor: cursor.join(':') };
 		}
-		// The first part replaces what Dupin holds; each further part adds to it.
 		return done.parts === 0
 			? { items: rows, ttl: TTL_SECONDS, ...more }
 			: { type: 'update', append: rows, ttl: TTL_SECONDS, ...more };
 	} catch (error) {
-		// Dupin lists the request to allow it, or where macOS's refusal is changed, above.
 		if (error instanceof DupinError && QUIET.has(error.code)) return { items: [] };
 		throw error;
 	}
@@ -196,7 +163,6 @@ function sections(contact: Contact): Section[] {
 }
 
 export const actions: Actions = {
-	/** Opens the contact's page, titled with its name. */
 	show(data) {
 		const { id, name } = data as { id: string; name: string };
 		return { type: 'push', view: 'contact', title: name, state: { id } };
@@ -204,7 +170,6 @@ export const actions: Actions = {
 };
 
 export const views: Views = {
-	/** A contact's addresses and numbers: Enter writes to or calls one, ⌘K shows the rest. */
 	async contact(ctx) {
 		const { id } = ctx.state as { id: string };
 		const contact = await contacts.get(id);

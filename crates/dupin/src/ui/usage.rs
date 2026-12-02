@@ -4,7 +4,6 @@ use crate::sync::UsageUpdate;
 use super::Ui;
 
 impl Ui {
-    /// A Settings → Sync action, answered back to Settings.
     pub(crate) fn sync_request(&self, action: SyncAction) {
         let prefs = self.prefs.clone();
         self.sync.request(action, move |result| {
@@ -12,8 +11,6 @@ impl Ui {
         });
     }
 
-    /// Usage history from the sync worker: this Mac's saved log, the other Macs', or a removed
-    /// Mac's to fold into this one's. Ranking takes it from the next search on.
     pub(super) fn usage_changed(&mut self, update: UsageUpdate) {
         match update {
             UsageUpdate::Loaded { own, others } => {

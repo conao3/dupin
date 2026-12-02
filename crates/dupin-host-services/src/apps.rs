@@ -1,12 +1,3 @@
-//! The `apps` capability: the apps that run now with a place in the Dock, and hiding or quitting
-//! one of them.
-//!
-//! Only regular apps are listed, never agents, background processes or Dupin itself, and a
-//! request reaches only an app the list holds, so a package can't hide or quit anything else.
-//! Quitting asks the app as the Dock's Quit does, and Force Quit stops it as the Force Quit
-//! window does; neither sends an Apple event of a package's own, so no Automation access is
-//! needed. Dupin waits a moment for the app to end and says whether it did, never longer.
-
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -15,7 +6,6 @@ use crate::service::{Authority, ServiceError, bounded};
 
 const MAX_NAME_BYTES: usize = 256;
 const MAX_PATH_BYTES: usize = 4096;
-/// How long Dupin waits for an app it asked to quit to end before saying it hasn't yet.
 pub const QUIT_WAIT: Duration = Duration::from_secs(2);
 const POLL: Duration = Duration::from_millis(50);
 
@@ -26,44 +16,31 @@ pub struct RunningApp {
     #[serde(default)]
     pub bundle_id: Option<String>,
     pub pid: u32,
-    /// The app bundle's absolute path, where macOS reports one.
     #[serde(default)]
     pub path: Option<String>,
-    /// In front of every other app.
     #[serde(default)]
     pub active: bool,
     #[serde(default)]
     pub hidden: bool,
 }
 
-/// Which app a request names: by its process, or by its bundle's path, as an app row has it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Target {
     Pid(u32),
     Path(String),
 }
 
-/// What hiding or quitting did to the app it reached.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Outcome {
     pub app: RunningApp,
-    /// Hidden, or ended within [`QUIT_WAIT`].
     pub done: bool,
 }
 
-/// Where the apps come from: NSWorkspace in `dupin-mac`, [`Fixture`] in tests.
 pub trait Apps: Send + Sync {
-    /// The regular apps that run now, Dupin left out.
     fn running(&self) -> Vec<RunningApp>;
-    /// `path` with its links resolved, as [`Apps::running`] reports a bundle's path.
     fn resolve(&self, path: &str) -> Option<String>;
-    /// Whether the app took the request to hide. `authority` is checked once the app is found,
-    /// just before it is asked.
     fn hide(&self, pid: u32, authority: Authority<'_>) -> Result<bool, ServiceError>;
-    /// Ask the app to quit, or with `force` stop it; whether the request reached it.
-    /// `authority` is checked once the app is found, just before it is asked.
     fn quit(&self, pid: u32, force: bool, authority: Authority<'_>) -> Result<bool, ServiceError>;
-    /// Whether the process still runs.
     fn alive(&self, pid: u32) -> bool;
 }
 
@@ -93,7 +70,6 @@ impl<A: Apps> Service<A> {
             .collect()
     }
 
-    /// The listed app `target` names, or none when no such app runs.
     fn find(&self, target: &Target) -> Option<RunningApp> {
         let running = self.running();
         match target {
@@ -109,7 +85,6 @@ impl<A: Apps> Service<A> {
         }
     }
 
-    /// Hides the app, or none when no such app runs.
     pub fn hide(&self, target: &Target, authority: Authority<'_>) -> Result<Option<Outcome>, ServiceError> {
         let Some(app) = self.find(target) else {
             return Ok(None);
@@ -118,8 +93,6 @@ impl<A: Apps> Service<A> {
         Ok(Some(Outcome { app, done }))
     }
 
-    /// Asks the app to quit, or with `force` stops it, and waits up to [`QUIT_WAIT`] for it to
-    /// end; none when no such app runs. An app that is asking to save, or refuses, isn't done.
     pub fn quit(
         &self,
         target: &Target,
@@ -147,8 +120,6 @@ impl<A: Apps> Service<A> {
     }
 }
 
-/// A fixed list of running apps: hiding one marks it hidden, quitting ends it unless it is
-/// among `refuse`, which only a forced quit ends.
 #[derive(Debug, Default)]
 pub struct Fixture {
     apps: std::sync::Mutex<Vec<RunningApp>>,

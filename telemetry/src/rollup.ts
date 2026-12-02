@@ -18,7 +18,6 @@ const versionRowSchema = z.object({ version: z.string(), users: usersSchema });
 const channelRowSchema = z.object({ channel: z.string(), users: usersSchema });
 const countRowSchema = z.object({ users: usersSchema, maxSampleInterval: usersSchema });
 const samplingRowSchema = z.object({ maxSampleInterval: usersSchema });
-// Every breakdown is public, so an archived day and a published day share one shape; publication only bounds the groups.
 const dailyRollupSchema = z.object({
 	date: z.iso.date(),
 	generatedAt: z.iso.datetime({ offset: true }),

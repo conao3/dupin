@@ -1,7 +1,3 @@
-//! A minimal reader for the `dupin` key of package.json: what an installer needs before the
-//! launcher's own loader sees the package. `capabilities` is checked by the capability broker,
-//! so the scopes recorded in the installed extensions list are the ones it grants.
-
 use std::io::Read;
 use std::path::Path;
 
@@ -13,23 +9,17 @@ pub(crate) const PACKAGE_JSON: &str = "package.json";
 const DEFAULT_MAIN: &str = "main.js";
 pub(crate) const MAX_PACKAGE_JSON_BYTES: u64 = 64 * 1024;
 
-/// What an installer needs to know about a package, read without running it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Package {
-    /// package.json's `name`: the extension's id and its folder name.
     pub(crate) name: String,
     pub(crate) version: String,
     pub(crate) title: String,
-    /// `None` for a shader pack, which runs no code.
     pub(crate) keyword: Option<String>,
-    /// Relative to the package folder; `None` for a shader pack.
     pub(crate) main: Option<String>,
     pub(crate) shaders: Vec<crate::shaders::Shader>,
-    /// Each declared scope as the capability broker names it, such as `files:notes`, sorted.
     pub(crate) capabilities: Vec<String>,
 }
 
-/// Reads and checks package.json in `folder`.
 pub(crate) fn read(folder: &Path) -> Result<Package, Error> {
     let file = std::fs::File::open(folder.join(PACKAGE_JSON)).map_err(|error| {
         Error::new("missing-manifest", format!("couldn't be read: {error}"))
@@ -43,7 +33,6 @@ pub(crate) fn read(folder: &Path) -> Result<Package, Error> {
     parse_bytes(&bytes)
 }
 
-/// Checks the bytes of a package.json.
 pub(crate) fn parse_bytes(bytes: &[u8]) -> Result<Package, Error> {
     if bytes.len() as u64 > MAX_PACKAGE_JSON_BYTES {
         return Err(Error::new("invalid-manifest", "is larger than 64 KiB").file(PACKAGE_JSON));
@@ -149,8 +138,6 @@ fn parse(package: &Map<String, Value>) -> Result<Package, Error> {
     })
 }
 
-/// The scopes `capabilities` declares, named as the capability broker keys its grants, such as
-/// `http:https://api.example.com`, `files:notes` or `clipboard:write`.
 fn scopes(capabilities: &Value) -> Result<Vec<String>, Error> {
     let capabilities = dupin_broker::Capabilities::parse(capabilities).map_err(|diagnostics| {
         let diagnostic = &diagnostics[0];
@@ -184,8 +171,6 @@ fn valid_keyword(keyword: &str) -> bool {
         && !keyword.chars().any(|ch| ch.is_whitespace() || ch.is_control())
 }
 
-/// The keyword another folder in the extensions directory answers, so an install can refuse to
-/// take it.
 pub(crate) fn keyword_of(folder: &Path) -> Option<String> {
     read(folder).ok().and_then(|package| package.keyword)
 }

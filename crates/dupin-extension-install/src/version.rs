@@ -1,6 +1,3 @@
-//! Which tag counts as the newest version of a repository.
-
-/// The highest `1.2.3` or `v1.2.3` tag; a pre-release (`v2.0.0-beta.1`) ranks below its release.
 pub(crate) fn newest_version(tags: &[String]) -> Option<&str> {
     tags.iter()
         .filter_map(|tag| version_key(tag).map(|key| (key, tag)))
@@ -8,8 +5,6 @@ pub(crate) fn newest_version(tags: &[String]) -> Option<&str> {
         .map(|(_, tag)| tag.as_str())
 }
 
-/// One dot-separated pre-release identifier, ordered as SemVer orders them: numbers by value,
-/// and below any name.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum PreRelease {
     Number(u64),

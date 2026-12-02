@@ -11,26 +11,17 @@ const TS_SOURCE: &str = "src/main.ts";
 const JS_SOURCE: &str = "src/main.js";
 const TS_MAIN: &str = "dist/main.js";
 const TS_MAIN_DIR: &str = "dist";
-/// The icon a new package starts with, which its author swaps for one of their own.
 const DEFAULT_ICON: &str = "sf:puzzlepiece.extension";
-/// The version Dupin's own checks bundle the scaffold with.
 const ROLLDOWN_VERSION: &str = "1.3.2";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Template {
-    /// `src/main.js`, run as written.
     JavaScript,
-    /// `src/main.ts`, run as written once Dupin erases its types.
     TypeScript,
-    /// `src/main.ts` and its npm dependencies, bundled into `dist/main.js`, with a workflow that
-    /// commits the bundle.
     Bundled,
 }
 
-/// Creates a package in `dir`, which must not exist or be empty. Its name is the folder's name.
-/// Returns the files written, relative to `dir`.
 pub fn scaffold(dir: &Path, template: Template) -> Result<Vec<PathBuf>, Diagnostic> {
-    // `.` and `..` have no name of their own; the folder they lead to does.
     let resolved = match dir.file_name() {
         Some(_) => None,
         None => dir.canonicalize().ok(),
@@ -73,7 +64,6 @@ pub fn scaffold(dir: &Path, template: Template) -> Result<Vec<PathBuf>, Diagnost
 }
 
 fn files(name: &str, title: &str, template: Template) -> Vec<(&'static str, String)> {
-    // Written by hand to keep the conventional key order; serde_json's maps sort their keys.
     let string = |value: &str| Value::from(value).to_string();
     let (source, main) = match template {
         Template::JavaScript => (String::new(), format!(",\n\t\t\"main\": {}", string(JS_SOURCE))),

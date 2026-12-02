@@ -1,12 +1,3 @@
-//! What a package lets the user choose, from the `preferences` of its manifest, and what is
-//! chosen now. A feature that ships as a bundled package sets the values from its own Settings
-//! rows; any other package gets the defaults it declares.
-//!
-//! The package Dupin shipped for a built-in that reads config.toml is also handed that
-//! built-in's settings, by its package ID, so settings made before the port keep working and a
-//! changed copy, which is third-party, never sees them. A catalogue loaded with other settings
-//! than the current ones is asked for again from the start.
-
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock, RwLock};
 
@@ -27,7 +18,6 @@ const HINT: &str = "Declare `{ \"name\": { \"type\": \"checkbox\", \"title\": \"
 enum Kind {
     Checkbox,
     Select(Vec<String>),
-    /// A whole number from `min` to `max`.
     Number(i64, i64),
 }
 
@@ -37,7 +27,6 @@ struct Preference {
     default: Value,
 }
 
-/// The preferences a package declares, by name.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Preferences(Vec<(String, Preference)>);
 
@@ -172,7 +161,6 @@ impl Preferences {
         Ok(Self(preferences))
     }
 
-    /// Every declared preference: the value `package`'s feature chose, else its default.
     pub(super) fn values(&self, package: &str) -> Value {
         let chosen = lock_read().get(package).cloned().unwrap_or_default();
         let values: Map<String, Value> = self
@@ -210,8 +198,6 @@ fn lock_read() -> std::sync::RwLockReadGuard<'static, HashMap<String, Map<String
     chosen().read().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// Chooses the values the package called `package` sees, from its feature's settings, whatever
-/// copy of it runs. Returns whether they changed.
 pub(crate) fn choose(package: &str, values: Map<String, Value>) -> bool {
     let mut chosen = chosen()
         .write()
@@ -223,7 +209,6 @@ pub(crate) fn choose(package: &str, values: Map<String, Value>) -> bool {
     true
 }
 
-/// The config.toml settings a built-in hands the package it shipped as.
 pub(crate) type Settings = dupin_js_runtime::Preferences;
 
 fn held() -> &'static RwLock<HashMap<String, Arc<Settings>>> {
@@ -235,7 +220,6 @@ fn none() -> &'static Arc<Settings> {
     NONE.get_or_init(Arc::default)
 }
 
-/// Sets the config.toml settings of `package`, and says whether they changed.
 pub(crate) fn set(package: &str, settings: Settings) -> bool {
     let mut held = held().write().unwrap_or_else(std::sync::PoisonError::into_inner);
     if held.get(package).is_some_and(|current| **current == settings) {
@@ -248,7 +232,6 @@ pub(crate) fn set(package: &str, settings: Settings) -> bool {
     true
 }
 
-/// The config.toml settings of `package`: the same value until they are set again.
 pub(crate) fn of(package: &PackageId) -> Arc<Settings> {
     held()
         .read()

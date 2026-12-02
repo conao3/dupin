@@ -1,13 +1,8 @@
-//! `[advanced]`: recomposing the built-in sources, filters and kinds. Absent, the feature
-//! manifest supplies the whole composition, so an empty config.toml behaves as it always has.
-
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-/// The most actions one kind takes from config.toml.
 pub const MAX_KIND_ACTIONS: usize = 16;
-/// The most action IDs a kind's `hide` or `order` lists.
 const MAX_ARRANGED: usize = 32;
 const MAX_TITLE_BYTES: usize = 128;
 const MAX_TEMPLATE_BYTES: usize = 4096;
@@ -15,12 +10,10 @@ const MAX_TEMPLATE_BYTES: usize = 4096;
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields, try_from = "AdvancedValues")]
 pub struct Advanced {
-    /// Each native source's filter stages, by source name.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub sources: BTreeMap<String, SourceStages>,
     #[serde(skip_serializing_if = "Routes::is_empty")]
     pub commands: Routes,
-    /// Actions added to every row of a kind.
     #[serde(skip_serializing_if = "KindActions::is_empty")]
     pub kinds: KindActions,
 }
@@ -31,7 +24,6 @@ impl Advanced {
     }
 }
 
-/// The filter stages a source's matches pass through, by the names Dupin registers them under.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct SourceStages {
@@ -44,7 +36,6 @@ pub struct SourceStages {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Routes {
-    /// The main search.
     #[serde(skip_serializing_if = "Route::is_empty")]
     pub default: Route,
 }
@@ -58,7 +49,6 @@ impl Routes {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Route {
-    /// Native sources searched after the route's own, by source name.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub append_sources: Vec<String>,
 }
@@ -87,7 +77,6 @@ impl KindActions {
         *self == Self::default()
     }
 
-    /// Each kind's name, configuration and the placeholders its URL actions fill.
     fn each(&self) -> [(&'static str, &KindConfig, &'static [&'static str]); 4] {
         [
             ("text", &self.text, &["{text}"]),
@@ -98,8 +87,6 @@ impl KindActions {
     }
 }
 
-/// The IDs of the kind `kind`'s own actions that `hide` and `order` may name; none for a kind
-/// that takes neither.
 fn native_actions(kind: &str) -> Option<&'static [&'static str]> {
     match kind {
         "file" => Some(&crate::kind::FILE_ACTIONS),
@@ -113,10 +100,8 @@ fn native_actions(kind: &str) -> Option<&'static [&'static str]> {
 pub struct KindConfig {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub actions: Vec<KindAction>,
-    /// Actions left out of the action screen, by native action ID or `<package>/<action>`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub hide: Vec<String>,
-    /// Actions listed first in the action screen, in this order, named as `hide` names them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub order: Vec<String>,
 }
@@ -163,25 +148,18 @@ impl KindConfig {
     }
 }
 
-/// An action the user adds to a kind: a script command that receives the row's value as its
-/// one argument, an HTTP(S) URL template the value is percent-encoded into, or a kind action
-/// an extension provides.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct KindAction {
     pub title: String,
-    /// The file name of a script in the scripts folder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) script: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) url: Option<String>,
-    /// `<package>/<action>`: an action the package's manifest provides for this kind.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) extension: Option<String>,
 }
 
-/// The package and name of a contribution an extension provides, written `<package>/<name>`:
-/// its package.json `name`, and the name its manifest provides the filter or action under.
 pub fn contribution(reference: &str) -> Option<(&str, &str)> {
     let (package, name) = reference.split_once('/')?;
     let package_ok = (1..=64).contains(&package.len())
@@ -270,7 +248,6 @@ impl KindAction {
     }
 }
 
-/// A script is named by its file name in the scripts folder, as a script binding names one.
 fn check_script(script: &str) -> Result<(), String> {
     if script.is_empty()
         || script.contains('/')
@@ -284,8 +261,6 @@ fn check_script(script: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// An HTTP or HTTPS URL with a host and no credentials, whose placeholders, at least one, are
-/// all ones the kind fills and sit after the host.
 fn check_template(template: &str, placeholders: &[&str]) -> Result<(), String> {
     let allowed = placeholders.join(", ");
     let invalid = || {

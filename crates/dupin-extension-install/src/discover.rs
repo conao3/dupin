@@ -1,7 +1,3 @@
-//! `dupin ext search`: the GitHub repositories tagged [`TOPIC`], each with what its package.json
-//! on the default branch requests. Nobody reviews them, so everything GitHub or a repository
-//! sends is shown only as plain, bounded text and nothing is installed.
-
 use serde::Deserialize;
 
 use crate::Error;
@@ -10,45 +6,33 @@ use crate::manifest::{self, MAX_PACKAGE_JSON_BYTES};
 use crate::source::{github_name, valid_rev};
 use crate::tree::Stage;
 
-/// The topic a repository carries to be listed.
 pub const TOPIC: &str = "dupin-extension";
-/// The most repositories one search lists; each costs a package.json download.
 const MAX_LISTED: usize = 20;
-/// The longest query GitHub accepts, less the topic qualifier Dupin adds.
 const MAX_QUERY_BYTES: usize = 200;
 const MAX_SEARCH_BYTES: u64 = 1024 * 1024;
 const MAX_DESCRIPTION_CHARS: usize = 200;
 const MAX_TEXT_CHARS: usize = 120;
-/// How many package.json downloads run at once.
 const PARALLEL_READS: usize = 8;
 
-/// What one search found.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Found {
-    /// How many repositories GitHub says match, listed or not.
     pub total: u64,
-    /// GitHub stopped searching before it had looked at every repository.
     pub incomplete: bool,
     pub repositories: Vec<Repository>,
 }
 
-/// One repository as `dupin ext search` lists it. Every string is plain text: no control or
-/// bidirectional formatting characters, one line, bounded in length.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Repository {
     pub owner: String,
     pub repo: String,
     pub description: Option<String>,
     pub stars: u64,
-    /// The day of the last push, as `YYYY-MM-DD`.
     pub pushed: Option<String>,
     pub default_branch: String,
-    /// What package.json on the default branch declares, or why it can't be read as a package.
     pub package: Result<Manifest, String>,
 }
 
 impl Repository {
-    /// `github:owner/repo`, which `dupin ext install` takes.
     pub fn source(&self) -> String {
         format!("github:{}/{}", self.owner, self.repo)
     }
@@ -58,17 +42,13 @@ impl Repository {
     }
 }
 
-/// The `dupin` key of a listed repository's package.json.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Manifest {
     pub name: String,
     pub version: String,
     pub title: String,
-    /// `None` for a shader pack.
     pub keyword: Option<String>,
-    /// The names of the backdrop shaders it contributes.
     pub shaders: Vec<String>,
-    /// The capability scopes it requests, as the broker names them.
     pub capabilities: Vec<String>,
 }
 
@@ -101,9 +81,6 @@ struct Owner {
 }
 
 impl GitHub {
-    /// Lists the repositories tagged [`TOPIC`] that match `query`, most stars first, reading each
-    /// one's package.json from its default branch. A repository GitHub lists without the topic,
-    /// or under a name `dupin ext install` wouldn't take, is left out.
     pub fn search(&self, query: Option<&str>) -> Result<Found, Error> {
         let query = query.map(str::trim).filter(|query| !query.is_empty());
         if let Some(query) = query
@@ -220,8 +197,6 @@ impl GitHub {
         })
     }
 
-    /// The package.json of `item`'s default branch, read from the raw host without the token,
-    /// since a listed repository is public.
     fn package(&self, item: &Item, out: &std::path::Path) -> Result<Manifest, String> {
         let branch = plain(&item.default_branch, MAX_TEXT_CHARS);
         let url = format!(
@@ -269,8 +244,6 @@ impl GitHub {
     }
 }
 
-/// `text` as one line a terminal shows literally: control and invisible formatting characters
-/// dropped, each run of whitespace one space, and at most `max` characters before an ellipsis.
 fn plain(text: &str, max: usize) -> String {
     let mut out = String::new();
     let mut count = 0;
@@ -298,7 +271,6 @@ fn plain(text: &str, max: usize) -> String {
     out
 }
 
-/// Characters that reorder or hide the text around them.
 fn invisible(ch: char) -> bool {
     matches!(
         ch,
@@ -314,7 +286,6 @@ fn invisible(ch: char) -> bool {
     )
 }
 
-/// The date of an ISO 8601 timestamp such as `2026-10-01T09:00:00Z`.
 fn day(timestamp: &str) -> Option<String> {
     let date = timestamp.get(..10)?;
     let shape = date.bytes().enumerate().all(|(index, byte)| {
@@ -327,7 +298,6 @@ fn day(timestamp: &str) -> Option<String> {
     shape.then(|| date.to_owned())
 }
 
-/// `text` as a URL query value.
 fn encode(text: &str) -> String {
     let mut encoded = String::new();
     for byte in text.bytes() {

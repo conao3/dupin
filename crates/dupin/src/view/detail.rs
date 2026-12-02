@@ -103,7 +103,6 @@ pub(super) fn detail_card(
 struct Renderer<'a> {
     t: &'a ResolvedTheme,
     accent: Color,
-    /// The result key the detail belongs to, so a pressed link opens only while it is shown.
     result: String,
 }
 

@@ -1,6 +1,3 @@
-//! Each package's `storage` capability: a `dupin-storage` namespace of its own, opened with the
-//! quota and retention its declaration names, bounded by Dupin's maxima.
-
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::time::Duration;
@@ -11,23 +8,16 @@ use sha2::{Digest, Sha256};
 
 use crate::services::Failure;
 
-/// Every extension namespace starts with this, and no native feature's does, so neither can
-/// open the other's data.
 const NAMESPACE_PREFIX: &str = "ext-";
-/// The most one package may keep, whatever it declares.
 const MAX_QUOTA_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_RETENTION_DAYS: u32 = 3650;
 const MAX_ENTRIES: usize = 10_000;
-/// One record's JSON and the blobs the guest sends with it, which cross from the guest whole.
 pub(crate) const MAX_ITEM_BYTES: u64 = 1024 * 1024;
-/// One record with a copied image the host stores for it, which never crosses to the guest.
 const MAX_STORED_ITEM_BYTES: u64 =
     MAX_ITEM_BYTES + dupin_host_services::clipboard::MAX_WATCHED_IMAGE_BYTES as u64;
 const SWEEP_EVERY: Duration = Duration::from_hours(1);
 const DAY: Duration = Duration::from_hours(24);
 
-/// Where an installed package came from. A user's copy of a bundled package, even an
-/// unmodified one, keeps its data apart from the bundled package's.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Origin {
     #[default]
@@ -35,8 +25,6 @@ pub enum Origin {
     Bundled,
 }
 
-/// The namespace `package` stores into. Package IDs are up to 512 bytes of almost anything,
-/// and a namespace is a short file name, so it is named by a hash of the ID and its origin.
 pub fn namespace(package: &PackageId, origin: Origin) -> String {
     let tag = match origin {
         Origin::User => "u",
@@ -52,8 +40,6 @@ pub fn namespace(package: &PackageId, origin: Origin) -> String {
     format!("{NAMESPACE_PREFIX}{tag}-{hex}")
 }
 
-/// The name a Git-installed package's namespace syncs under: the same on every Mac that
-/// installed it from the same source, and apart from every other package's.
 pub fn synced_namespace(source: &str, package: &PackageId) -> String {
     let mut hash = Sha256::new();
     hash.update(b"dupin extension sync\0");
@@ -65,7 +51,6 @@ pub fn synced_namespace(source: &str, package: &PackageId) -> String {
     format!("{NAMESPACE_PREFIX}s-{hex}")
 }
 
-/// What a package's declared quota and retention allow, within Dupin's maxima.
 pub(crate) fn limits(quota_bytes: u64, retention_days: Option<u32>) -> Limits {
     let quota = quota_bytes.clamp(1, MAX_QUOTA_BYTES);
     Limits {
@@ -78,14 +63,11 @@ pub(crate) fn limits(quota_bytes: u64, retention_days: Option<u32>) -> Limits {
 
 type ErrorSink = Arc<dyn Fn(&str, &Error) + Send + Sync>;
 
-/// One package's open namespace. Deleting the data closes it for good, so a call that opened
-/// it before the deletion fails instead of writing into a namespace nothing lists any more.
 pub struct Namespace {
     store: RwLock<Option<Arc<Store>>>,
 }
 
 impl Namespace {
-    /// Runs `op` on the store; a deletion waits until it returns.
     pub fn with<R>(&self, op: impl FnOnce(&Store) -> Result<R, Error>) -> Result<R, Failure> {
         let store = self.store.read().unwrap_or_else(PoisonError::into_inner);
         let store = store
@@ -95,12 +77,8 @@ impl Namespace {
     }
 }
 
-/// What the host does for a namespace that may sync: which name a package syncs under, and
-/// opening it under the vault key while sync is on.
 pub trait SyncHost: Send + Sync {
     fn synced_name(&self, package: &crate::PackageId) -> Option<String>;
-    /// `namespace` opened to sync as `synced`, or `None` while sync is off, when it opens on
-    /// this Mac alone.
     fn open(
         &self,
         storage: &dupin_storage::Storage,
@@ -108,14 +86,10 @@ pub trait SyncHost: Send + Sync {
         synced: &str,
         limits: Limits,
     ) -> Option<Result<Store, Error>>;
-    /// The store opened to sync, for the sync worker to carry.
     fn opened(&self, namespace: &str, synced: &str, store: &Arc<Store>);
-    /// `synced` no longer syncs on this Mac: its grant was revoked.
     fn left(&self, synced: &str);
 }
 
-/// Packages' namespaces under one [`dupin_storage::Storage`], each opened on first use and kept
-/// open, with a sweeper applying its retention while nothing is written.
 pub struct PackageStorage {
     storage: Arc<dupin_storage::Storage>,
     open: Mutex<HashMap<String, Opened>>,
@@ -127,14 +101,10 @@ struct Opened {
     namespace: Arc<Namespace>,
     limits: Limits,
     sweeper: Sweeper,
-    /// The name it was asked to sync under: the package holds `storage:sync`. Whether it does
-    /// sync then follows whether sync is on.
     synced: Option<String>,
 }
 
 impl PackageStorage {
-    /// `storage` may be shared with the host's other users of it, such as sync, so the device's
-    /// clock and ID stay one per process.
     pub fn new(storage: impl Into<Arc<dupin_storage::Storage>>) -> Self {
         Self {
             storage: storage.into(),
@@ -144,14 +114,11 @@ impl PackageStorage {
         }
     }
 
-    /// Lets granted packages' namespaces sync through `host`.
     pub fn with_sync(mut self, host: Arc<dyn SyncHost>) -> Self {
         self.sync = Some(host);
         self
     }
 
-    /// Closes `namespace` so its next request opens it again, under the key sync now calls
-    /// for. A call holding it waits for the switch.
     pub fn reopen(&self, namespace: &str) {
         let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(opened) = open.remove(namespace) {
@@ -167,8 +134,6 @@ impl PackageStorage {
         }
     }
 
-    /// Closes every namespace a granted package asked to sync, so each reopens under the key
-    /// sync now calls for: sync was turned on or off.
     pub fn reopen_synced(&self) {
         let names: Vec<String> = self
             .open
@@ -200,7 +165,6 @@ impl PackageStorage {
         Ok((store, synced.map(str::to_owned)))
     }
 
-    /// Where a background sweep's failure goes, with the namespace it was in.
     pub fn on_error(mut self, report: impl Fn(&str, &Error) + Send + Sync + 'static) -> Self {
         self.on_error = Arc::new(report);
         self
@@ -214,7 +178,6 @@ impl crate::services::Storage for PackageStorage {
 
     fn open(&self, namespace: &str, limits: Limits, synced: Option<&str>) -> Result<Arc<Namespace>, Failure> {
         let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
-        // A grant given or revoked since it opened: open it again under the other key.
         let wants = synced.filter(|_| self.sync.is_some());
         if let Some(opened) = open.get(namespace)
             && opened.synced.as_deref() != wants
@@ -253,7 +216,6 @@ impl crate::services::Storage for PackageStorage {
                 opened.namespace.with(|store| store.set_limits(limits))?;
                 opened.limits = limits;
             } else {
-                // Reads never apply retention themselves, and the sweeper runs only hourly.
                 opened.namespace.with(Store::sweep)?;
             }
             return Ok(opened.namespace.clone());
@@ -278,7 +240,6 @@ impl crate::services::Storage for PackageStorage {
     }
 
     fn discard(&self, namespace: &str) -> Result<(), Failure> {
-        // Held to the end, so no call reopens the namespace while it is being deleted.
         let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(Opened {
             namespace: opened,
@@ -287,8 +248,6 @@ impl crate::services::Storage for PackageStorage {
         }) = open.remove(namespace)
         {
             drop(sweeper);
-            // The only strong reference once the sweeper has stopped, so dropping it unlocks
-            // the namespace for the deletion below.
             drop(
                 opened
                     .store
@@ -301,11 +260,8 @@ impl crate::services::Storage for PackageStorage {
     }
 }
 
-/// What a guest learns of a storage error.
 fn failure(error: Error) -> Failure {
     let code = match &error {
-        // The bridge refuses a record past Dupin's own item bound before it reaches the store,
-        // so a record too large for the store is one larger than the quota.
         Error::QuotaExceeded { .. } | Error::TooLarge { .. } => "quota-exceeded",
         Error::TooManyBlobs { .. } => "too-large",
         Error::NotFound | Error::Corrupt(_) => "not-found",
@@ -434,8 +390,6 @@ mod tests {
         assert_eq!(fresh.with(|store| Ok(store.usage().entries)).unwrap(), 0);
     }
 
-    /// Stands in for the host's sync: opens under one vault while `on`, and records what it
-    /// was told.
     struct FakeSync {
         on: std::sync::atomic::AtomicBool,
         vault: dupin_storage::VaultKey,

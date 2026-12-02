@@ -8,7 +8,6 @@
     }:
     let
       expected = "pnpm@${config.packages.pnpm.version}";
-      # Each pnpm project in the repository pins the pnpm the development shell provides.
       projects = [
         "website"
         "telemetry"

@@ -1,6 +1,3 @@
-//! What an extension folder declares, read without running guest code: the `dupin` key of its
-//! package.json.
-
 use std::path::{Component, Path};
 
 use dupin_broker::{RowField, RowKind};
@@ -10,12 +7,9 @@ use serde_json::{Map, Value};
 use super::{FileStamp, read_capped};
 
 pub const PACKAGE_JSON: &str = "package.json";
-/// The manifest of the Wasm extensions Dupin no longer runs, read only to say so.
 pub const WASM_MANIFEST: &str = "extension.toml";
-/// package.json also carries the author's tooling: scripts, dependencies and the like.
 const MAX_PACKAGE_JSON_BYTES: usize = 64 * 1024;
 const DUPIN_KEYS: &str = "`title`, `keyword`, and optionally `icon`, `main`, `defaultSearch`, `emptyQuery`, `match`, `preferences`, `capabilities`, `provides` and `shaders`";
-/// Every key the `dupin` object may hold, as sdk/dupin.d.ts declares them.
 const DUPIN_KEY_NAMES: [&str; 11] = [
     "title",
     "keyword",
@@ -30,9 +24,7 @@ const DUPIN_KEY_NAMES: [&str; 11] = [
     "shaders",
 ];
 const PROVIDES_HINT: &str = "`provides` takes `filters`, as `{ \"<name>\": { \"stage\": \"matcher\" | \"sorter\" } }`, and `kinds`, as `{ \"<kind>\": { \"<action>\": { \"field\": \"<field>\", \"title\"?: \"<title>\", \"default\"?: true, \"confirm\"?: true, \"when\"?: \"running\" } } }`; see docs/features/advanced.md.";
-/// The longest title a kind action composed by default may have, as config.toml's titles.
 const MAX_KIND_TITLE_BYTES: usize = 128;
-/// Filters, and kind actions for each kind, one package may provide.
 const MAX_CONTRIBUTIONS: usize = 8;
 const DEFAULT_SEARCH_HINT: &str =
     "Set `\"defaultSearch\": true` to list the package's `items()` in the main search, or leave it out.";
@@ -44,42 +36,29 @@ pub(super) struct Manifest {
     pub id: String,
     pub name: String,
     pub version: String,
-    /// `None` only for a package that ships as a built-in answering the main search, or a
-    /// shader pack.
     pub keyword: Option<String>,
-    /// What its keyword chip, Settings and its rows without an icon of their own show.
     pub icon: Option<PackageIcon>,
-    /// Relative to the folder: a JavaScript or TypeScript module.
     pub entry: String,
-    /// The package's `items()` catalogue also answers the default search.
     pub default_search: bool,
-    /// `search` answers the keyword before anything is typed.
     pub empty_query: bool,
-    /// How the `items()` catalogue is matched.
     pub matching: dupin_core::catalogue::Matching,
     pub preferences: super::preferences::Preferences,
-    /// The most the package may do; the user grants each scope.
     pub capabilities: dupin_broker::Capabilities,
     pub provides: Provides,
-    /// The backdrop shaders it contributes.
     pub shaders: Vec<Shader>,
 }
 
 pub use dupin_extension_install::shaders::Shader;
 
 impl Manifest {
-    /// A package that only contributes shaders runs no code, so the extension host never sees it.
     pub fn is_shader_pack(&self) -> bool {
         self.keyword.is_none() && !self.shaders.is_empty()
     }
 }
 
-/// A package's own icon, as its manifest names it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PackageIcon {
-    /// An SF Symbol, by its name.
     Symbol(String),
-    /// An image file, relative to the folder, which may not have been found yet.
     File(String),
 }
 
@@ -99,32 +78,21 @@ fn parse_icon(icon: &str) -> Result<PackageIcon, Diagnostic> {
     })
 }
 
-/// What a package offers `[advanced]` to compose onto Dupin's own sources and kinds.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Provides {
-    /// Its `filters` exports by name, with the stage each is.
     pub filters: std::collections::BTreeMap<String, dupin_js_runtime::FilterStage>,
-    /// Its `actions` exports that act on rows of a kind, by kind and name.
     pub kinds: std::collections::BTreeMap<(RowKind, String), KindProvision>,
 }
 
-/// How a package declares one kind action.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KindProvision {
-    /// The one field of the row it receives.
     pub field: RowField,
-    /// What the action screen calls it when Dupin composes it by default.
     pub title: Option<String>,
-    /// Composed onto every row of the kind while the package runs, unless config.toml excludes
-    /// or places it.
     pub default: bool,
-    /// Ask before running it.
     pub confirm: bool,
     pub availability: Option<dupin_core::kind::Availability>,
 }
 
-/// The `provides` value of a manifest, checked against the scopes `capabilities` declares: a
-/// filter sees titles, a matcher also the query, and a kind action the one field it names.
 fn parse_provides(value: &Value, capabilities: &dupin_broker::Capabilities) -> Result<Provides, Diagnostic> {
     use dupin_broker::{Scope, ScopeKey};
     let problem = |field: &str, message: String| {
@@ -334,8 +302,6 @@ fn parse_provides(value: &Value, capabilities: &dupin_broker::Capabilities) -> R
     Ok(provides)
 }
 
-/// The manifest files in one folder, so a later scan can tell whether any appeared, changed or
-/// went away.
 #[derive(PartialEq, Eq)]
 pub(super) struct Stamps {
     package: Option<FileStamp>,
@@ -363,10 +329,6 @@ impl Stamps {
     }
 }
 
-/// A package.json with a `dupin` key makes an extension. A folder that holds a Wasm guest's
-/// extension.toml and no such key is told that Wasm extensions are gone, not that package.json
-/// is missing, since a folder of that shape once loaded. A package.json that can't be read is
-/// reported before that: it may be the port in progress, and its own error locates the fix.
 pub(super) fn read(stamps: &Stamps) -> Result<Manifest, Diagnostic> {
     let package = stamps
         .package
@@ -521,8 +483,6 @@ fn javascript(package: &Map<String, Value>, dupin: &Value) -> Result<Manifest, D
     })
 }
 
-/// The capability broker's own reading of the declaration, so what Settings lists and what a
-/// call is checked against can't differ. The first problem is reported; fixing it shows the next.
 pub(super) fn parse_capabilities(capabilities: &Value) -> Result<dupin_broker::Capabilities, Diagnostic> {
     dupin_broker::Capabilities::parse(capabilities).map_err(|problems| {
         let problem = &problems[0];
@@ -536,8 +496,6 @@ pub(super) fn parse_capabilities(capabilities: &Value) -> Result<dupin_broker::C
     })
 }
 
-/// `path` spelt as the folder-relative file name the loaders compare entries with, or `None`
-/// when it could lead outside the folder.
 fn relative_inside(path: &str) -> Option<String> {
     let mut parts = Vec::new();
     for part in Path::new(path).components() {

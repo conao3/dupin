@@ -27,7 +27,6 @@ impl Seen {
 
 type Handler = dyn Fn(&Seen, &mut TcpStream) + Send + Sync;
 
-/// A plain-HTTP server on loopback that records every request it answers.
 struct Server {
     port: u16,
     seen: Arc<Mutex<Vec<Seen>>>,
@@ -407,8 +406,6 @@ fn a_redirect_to_a_private_address_is_blocked() {
 
 #[test]
 fn curl_connects_to_the_address_that_was_checked() {
-    // `rebind.test` resolves only through the service's resolver. If curl looked the name up
-    // again, it would fail; reaching the server proves the checked address was pinned.
     let server = Server::respond(OK_JSON);
     let origin = format!("http://rebind.test:{}", server.port);
     let scope = scope(&[(&origin, &[Method::Get])]);
@@ -807,8 +804,6 @@ fn curl_starts_without_forking_the_host() {
     use std::sync::Once;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    // On macOS a fork() child of a multithreaded process runs libSystem's atfork handlers, which
-    // abort it with SIGKILL when another thread held a lazy-initialization gate at fork time.
     static FORKS: AtomicUsize = AtomicUsize::new(0);
     static COUNT_FORKS: Once = Once::new();
     extern "C" fn count_fork() {

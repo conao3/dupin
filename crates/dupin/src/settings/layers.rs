@@ -11,7 +11,6 @@ pub type LockedKeys = BTreeSet<String>;
 #[derive(Clone, Default)]
 pub struct Paths {
     pub base: Option<PathBuf>,
-    /// Where Settings saves over a read-only base.
     pub overlay: Option<Arc<super::overlay::Overlay>>,
 }
 
@@ -52,7 +51,6 @@ pub(super) struct Effective {
 }
 
 impl Layers {
-    /// config.toml as it was read, empty when there is none.
     pub fn base_source(&self) -> &str {
         self.base.as_deref().unwrap_or_default()
     }
@@ -85,9 +83,6 @@ impl Layers {
         })
     }
 
-    /// What an invalid configuration still sets, for a launch with no previous configuration to
-    /// keep: each top-level key is read on its own over the defaults, so an unknown or invalid
-    /// key costs only itself. The configuration stays invalid; this never feeds a save.
     fn readable(&self) -> (Config, LockedKeys) {
         let Ok(mut table) = top_level(self.base_source(), "config.toml") else {
             return (Config::default(), LockedKeys::new());
@@ -140,8 +135,6 @@ pub fn load(paths: &Paths) -> (Config, LockedKeys, Option<String>) {
     }
 }
 
-/// The stored overlay as TOML, from the running launcher when it holds the overlay, as it does
-/// whenever this is another process, such as `dupin ext install`.
 pub fn read_overlay(overlay: &super::overlay::Overlay) -> Result<Option<String>, String> {
     match overlay.read() {
         Ok(source) => Ok(source),

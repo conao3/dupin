@@ -1,10 +1,7 @@
-# Evaluates the Home Manager module against stand-ins for the Home Manager options it sets, so
-# the check needs no Home Manager input.
 {
   lib,
   pkgs,
   module,
-  # The scopes the real package's bundled packages declare, by their package.json names.
   bundledExtensions,
 }:
 let
@@ -43,8 +40,6 @@ let
             _module.args.pkgs = pkgs;
             programs.dupin = {
               enable = true;
-              # Stands in for `dupin ext revision --json`, which names the package in the folder
-              # and its revision.
               package =
                 pkgs.writeShellScriptBin "dupin" ''
                   [ "$1 $2 $4" = "ext revision --json" ] \
@@ -64,8 +59,6 @@ let
   fixture = ./hm-extension;
   notes = ./hm-extension-notes;
   plain = evaluate { settings.hotkey = "alt+space"; };
-  # `[advanced]` is part of `settings`, with arrays of tables for a kind's actions, and so are
-  # `[aliases]`, `[bindings]` and the device-local `[sync]`.
   advanced = evaluate {
     settings.sync.folder = "~/Library/Mobile Documents/com~apple~CloudDocs/Dupin";
     settings.bindings = {
@@ -129,17 +122,14 @@ let
   };
   bundledOnly = evaluate { bundledExtensions.running-apps.enable = true; };
   unbundled = evaluate { bundledExtensions.word-count.enable = true; };
-  # Bundled once, and examples now: a declaration of one fails as any other name would.
   unbundledExample = evaluate { bundledExtensions.window-management.enable = true; };
   undeclared = evaluate { bundledExtensions.calendar.deny = [ "clipboard:read" ]; };
-  # A scope the broker can't read is a type error, whichever option names it.
   rejects =
     dupin:
     let
       inherit ((evaluate dupin).programs.dupin) extensions bundledExtensions;
     in
     !(builtins.tryEval (builtins.deepSeq [ extensions bundledExtensions ] true)).success;
-  # Two folders of one package, whose grants would both apply to it.
   clashing = evaluate {
     extensions = [
       { src = fixture; }

@@ -48,9 +48,6 @@ fn start(providers: &mut Providers) {
     providers.add(SNAPSHOTS, Arc::new(SnapshotsProvider));
 }
 
-/// The saved snapshots, by title, from the metadata the Snapshots window lists, which the
-/// keyword reads from the store itself only if the window hasn't. It answers only its own
-/// keyword, so the main search never reads it.
 struct SnapshotsProvider;
 
 impl Provider for SnapshotsProvider {
@@ -72,7 +69,6 @@ impl Provider for SnapshotsProvider {
     }
 }
 
-/// The snapshots whose titles match `query`, best first, or all of them newest first.
 fn rows(entries: &[SnapshotSummary], query: &str, limit: usize) -> Vec<(SnapshotSummary, Vec<usize>)> {
     let query = query.trim();
     let mut found: Vec<_> = entries
@@ -109,7 +105,6 @@ fn item(summary: SnapshotSummary, matched: Vec<usize>, sources: &[String]) -> It
         "Open in Snapshots",
         Action::OpenSnapshots(Some(summary.id.clone())),
     )];
-    // Resuming runs the search again, which only a command that still exists can.
     let resumes = sources.contains(&summary.mode);
     if resumes {
         actions.push(

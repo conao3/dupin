@@ -1,17 +1,3 @@
-//! Starting a child process that holds only the descriptors it is given.
-//!
-//! On macOS, std creates sockets, socket pairs, pipes and accepted connections first and marks
-//! them close-on-exec afterwards, since macOS has no `SOCK_CLOEXEC`, `pipe2` or `accept4`. A
-//! child that [`std::process::Command`] starts on another thread in that gap keeps the
-//! descriptor for good. [`Command`] starts every child with `posix_spawn` and
-//! `POSIX_SPAWN_CLOEXEC_DEFAULT` instead, so the child gets its standard streams and the
-//! descriptors [`Command::fd`] names, and nothing else, whatever the rest of the process opens
-//! meanwhile. It never forks, so no atfork handler runs in a child of a multithreaded process.
-//!
-//! Its API follows [`std::process::Command`]'s, with the same defaults: [`Command::spawn`] and
-//! [`Command::status`] inherit the standard streams, and [`Command::output`] gives the child no
-//! input and captures its output.
-
 use std::collections::BTreeMap;
 use std::ffi::{CString, OsStr, OsString, c_char, c_int};
 use std::fs::File;
@@ -24,10 +10,8 @@ use std::path::{Path, PathBuf};
 use std::process::{ChildStderr, ChildStdin, ChildStdout, ExitStatus, Output};
 use std::ptr;
 
-/// Where `execvp` looks for a program when the child's environment has no `PATH`.
 const DEFAULT_PATH: &str = "/usr/bin:/bin";
 
-/// A process to start, built like [`std::process::Command`].
 #[derive(Debug)]
 pub struct Command {
     program: OsString,
@@ -42,7 +26,6 @@ pub struct Command {
     process_group: Option<libc::pid_t>,
 }
 
-/// What one of a child's standard streams is connected to.
 #[derive(Debug)]
 pub struct Stdio(Source);
 
@@ -54,12 +37,10 @@ enum Source {
 }
 
 impl Stdio {
-    /// `/dev/null`.
     pub fn null() -> Self {
         Self(Source::Null)
     }
 
-    /// A new pipe, whose other end the [`Child`] holds.
     pub fn piped() -> Self {
         Self(Source::Piped)
     }
@@ -78,7 +59,6 @@ impl From<File> for Stdio {
 }
 
 impl Command {
-    /// `program`, found on the child's `PATH` unless it names a path.
     pub fn new(program: impl AsRef<OsStr>) -> Self {
         Self {
             program: program.as_ref().to_owned(),
@@ -132,7 +112,6 @@ impl Command {
         self
     }
 
-    /// Starts the child with no environment but what [`Command::env`] adds afterwards.
     pub fn env_clear(&mut self) -> &mut Self {
         self.clear_env = true;
         self.env.clear();
@@ -159,8 +138,6 @@ impl Command {
         self
     }
 
-    /// Gives the child `source` as descriptor `target`, which must be above the standard
-    /// streams.
     pub fn fd(&mut self, target: RawFd, source: impl Into<OwnedFd>) -> &mut Self {
         assert!(
             target > libc::STDERR_FILENO,
@@ -171,7 +148,6 @@ impl Command {
         self
     }
 
-    /// Puts the child in process group `group`, or, with 0, in a new group it leads.
     pub fn process_group(&mut self, group: libc::pid_t) -> &mut Self {
         self.process_group = Some(group);
         self
@@ -185,24 +161,20 @@ impl Command {
         self.args.iter().map(OsString::as_os_str)
     }
 
-    /// The variables this command sets, and, as `None`, those it removes.
     pub fn get_envs(&self) -> impl Iterator<Item = (&OsStr, Option<&OsStr>)> {
         self.env
             .iter()
             .map(|(key, value)| (key.as_os_str(), value.as_deref()))
     }
 
-    /// Starts the child, by default with the parent's standard streams.
     pub fn spawn(&mut self) -> io::Result<Child> {
         self.start(Defaults::Inherit)
     }
 
-    /// Runs the child to completion, by default with the parent's standard streams.
     pub fn status(&mut self) -> io::Result<ExitStatus> {
         self.start(Defaults::Inherit)?.wait()
     }
 
-    /// Runs the child to completion, by default with no input and its output captured.
     pub fn output(&mut self) -> io::Result<Output> {
         self.start(Defaults::Capture)?.wait_with_output()
     }
@@ -252,8 +224,6 @@ impl Command {
                 .iter()
                 .map(|(target, source)| (source.as_raw_fd(), *target)),
         );
-        // A source may sit on another mapping's target, which an earlier dup2 in the child would
-        // overwrite, so every source moves above all targets first.
         let above_targets = mapped
             .iter()
             .map(|&(_, target)| target)
@@ -325,8 +295,6 @@ impl Command {
         })
     }
 
-    /// The child's environment: the parent's with this command's changes, or only what was set
-    /// after [`Command::env_clear`].
     fn environment(&self) -> Vec<(OsString, OsString)> {
         let mut environment: BTreeMap<OsString, OsString> = if self.clear_env {
             BTreeMap::new()
@@ -342,8 +310,6 @@ impl Command {
         environment.into_iter().collect()
     }
 
-    /// The program to execute: itself when it names a path, or else the first executable of
-    /// that name on the child's `PATH`, as `execvp` searches it.
     fn resolve(&self, environment: &[(OsString, OsString)]) -> io::Result<CString> {
         if self.program.as_bytes().contains(&b'/') {
             return Ok(CString::new(self.program.as_bytes())?);
@@ -385,7 +351,6 @@ impl Defaults {
     }
 }
 
-/// How one standard stream of the child is set up.
 #[derive(Clone, Copy)]
 enum Plan {
     Inherit,
@@ -394,7 +359,6 @@ enum Plan {
     Fd(RawFd),
 }
 
-/// A started child, like [`std::process::Child`]: dropping it neither kills nor reaps it.
 #[derive(Debug)]
 pub struct Child {
     pid: libc::pid_t,
@@ -409,7 +373,6 @@ impl Child {
         self.pid.cast_unsigned()
     }
 
-    /// Sends SIGKILL, unless the child was already reaped.
     pub fn kill(&mut self) -> io::Result<()> {
         if self.status.is_some() {
             return Ok(());
@@ -421,7 +384,6 @@ impl Child {
         Ok(())
     }
 
-    /// Closes the child's input, then waits for it to exit.
     pub fn wait(&mut self) -> io::Result<ExitStatus> {
         drop(self.stdin.take());
         if let Some(status) = self.status {
@@ -440,7 +402,6 @@ impl Child {
         Ok(status)
     }
 
-    /// The child's exit status if it has exited, without waiting.
     pub fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
         if let Some(status) = self.status {
             return Ok(Some(status));
@@ -458,7 +419,6 @@ impl Child {
         }
     }
 
-    /// Closes the child's input, reads its piped output to the end and waits for it to exit.
     pub fn wait_with_output(mut self) -> io::Result<Output> {
         drop(self.stdin.take());
         let (stdout, stderr) = read_both(self.stdout.take(), self.stderr.take())?;
@@ -471,8 +431,6 @@ impl Child {
     }
 }
 
-/// Reads both streams to the end at once, so a child filling one pipe never stalls on it while
-/// the other is read.
 fn read_both(stdout: Option<ChildStdout>, stderr: Option<ChildStderr>) -> io::Result<(Vec<u8>, Vec<u8>)> {
     let mut out = Vec::new();
     let mut err = Vec::new();
@@ -542,7 +500,6 @@ fn set_nonblocking(file: &File) -> io::Result<()> {
     Ok(())
 }
 
-/// A close-on-exec copy of `fd` numbered at least `floor`.
 fn duplicate_above(fd: RawFd, floor: RawFd) -> io::Result<OwnedFd> {
     // SAFETY: fcntl only duplicates a descriptor the caller keeps open.
     let copy = unsafe { libc::fcntl(fd, libc::F_DUPFD_CLOEXEC, floor) };
@@ -554,7 +511,6 @@ fn duplicate_above(fd: RawFd, floor: RawFd) -> io::Result<OwnedFd> {
 }
 
 unsafe extern "C" {
-    /// Keeps `fd` open in the child despite `POSIX_SPAWN_CLOEXEC_DEFAULT`.
     fn posix_spawn_file_actions_addinherit_np(
         actions: *mut libc::posix_spawn_file_actions_t,
         fd: c_int,
@@ -602,8 +558,6 @@ impl Drop for FileActions {
 struct Attributes(libc::posix_spawnattr_t);
 
 impl Attributes {
-    /// No descriptor beyond those the file actions name, an empty signal mask and the default
-    /// SIGPIPE disposition instead of the parent's, as std gives a child, and `group` if any.
     fn new(group: Option<libc::pid_t>) -> io::Result<Self> {
         let mut attributes = MaybeUninit::uninit();
         // SAFETY: init fills `attributes`, which is used only once it succeeded.

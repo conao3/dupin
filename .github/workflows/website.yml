@@ -1,9 +1,5 @@
 name: Website
 
-# dupin.app: built on every pull request that changes it, and deployed with `cf deploy` when the
-# change reaches main. The site renders docs/, the logo and VERSION, and serves the launcher,
-# backdrop and Appearance demos built from the app's crates, so those count as changes.
-
 on:
   push:
     branches: [main]
@@ -12,7 +8,6 @@ on:
       - docs/**
       - assets/logo/**
       - VERSION
-      # The launcher, backdrop and Appearance demos, built from the app's crates and search fixtures.
       - crates/dupin-backdrop/**
       - crates/dupin-core/**
       - crates/dupin-panel/**
@@ -27,7 +22,6 @@ on:
       - rust-toolchain.toml
       - scripts/web-demo.nu
       - scripts/search-quality/corpus.toml
-      # The toolchain and wasm-bindgen CLI the job installs from the flake.
       - flake.nix
       - flake.lock
       - nix/**
@@ -39,7 +33,6 @@ on:
       - docs/**
       - assets/logo/**
       - VERSION
-      # The launcher, backdrop and Appearance demos, built from the app's crates and search fixtures.
       - crates/dupin-backdrop/**
       - crates/dupin-core/**
       - crates/dupin-panel/**
@@ -54,7 +47,6 @@ on:
       - rust-toolchain.toml
       - scripts/web-demo.nu
       - scripts/search-quality/corpus.toml
-      # The toolchain and wasm-bindgen CLI the job installs from the flake.
       - flake.nix
       - flake.lock
       - nix/**
@@ -65,10 +57,7 @@ on:
 permissions: {}
 
 concurrency:
-  # Website Preview Cleanup shares a pull request's group, so a Preview upload and its deletion
-  # never run at once.
   group: website-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || 'production' }}
-  # A deployment that started finishes; a newer push to a pull request replaces its build.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -77,17 +66,13 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-      # setup-nix's Hestia cache checks for evicted packs up front.
       actions: read
-      # The Preview upload checks the pull request is still open.
       pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-nix-cache
-      # The demos are Rust built for wasm with rust-toolchain.toml's toolchain, and the
-      # wasm-bindgen CLI must match the wasm-bindgen in Cargo.lock.
       - run: >-
           nix profile install --inputs-from .
           nixpkgs#nodejs nixpkgs#pnpm_12 nixpkgs#just nixpkgs#nushell
@@ -95,8 +80,6 @@ jobs:
       - run: just web-demo
       - run: just website::check
 
-      # Until the repository has the credentials, a run skips the deployment and says why
-      # instead of failing. A pull request from a fork gets no secrets, so it gets no Preview.
       - name: Check for Cloudflare credentials
         id: credentials
         if: >-

@@ -10,13 +10,9 @@ use driver.nu [
 ]
 use ../e2e-state.nu is-focused-query
 
-# Turns the Audio example on, allows it to see the sound devices, and shows what it lists: the
-# Output or Input section on a Mac with devices, or, on a runner, which has none, the example's
-# own row saying so.
 export def audio-stage [out: path] {
     let ready = {|r| $r.ok and $r.data?.match?.ref_id? != null }
     let log = $out | path join dupin.log
-    # The stage before leaves the panel open, and the hotkey would close it rather than summon.
     let closed = log-count $log 'dupin-trace: panel closed '
     press $out audio-close-before escape | ignore
     wait-for-log --after $closed $log 'dupin-trace: panel closed '

@@ -1,7 +1,3 @@
-//! The `calculator` service: fend works an expression out for the bundled Calculator, with the
-//! European Central Bank's reference rates while currency conversion is on. The package decides
-//! what counts as a calculation and how its answer reads; Dupin keeps what fend may be handed.
-
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
@@ -36,12 +32,8 @@ impl Currency {
 }
 
 const MAX_EXPRESSION_BYTES: usize = 512;
-// fend recurses into each bracket. The package nests a conversion one level deeper than what
-// was typed, which it allows 16 levels.
 const MAX_PARENTHESIS_DEPTH: usize = 17;
 const MAX_ANSWER_BYTES: usize = 256;
-/// The processor time fend may spend on one expression on the thread working it out: what an
-/// expression costs, which a busy Mac keeping the thread waiting doesn't add to.
 const EVALUATION_BUDGET: Duration = Duration::from_millis(50);
 
 #[derive(Clone, Default)]
@@ -63,7 +55,6 @@ impl services::Calculator for Calculator {
 
 struct Budget<'a> {
     cancelled: &'a AtomicBool,
-    /// The thread's processor time at which fend is stopped.
     until: Duration,
 }
 
@@ -73,7 +64,6 @@ impl Interrupt for Budget<'_> {
     }
 }
 
-/// The processor time the calling thread has used, or none left to spend where it can't be read.
 fn thread_processor_time() -> Duration {
     let mut time = libc::timespec {
         tv_sec: 0,
@@ -149,9 +139,6 @@ fn evaluation(
     Some(answer)
 }
 
-/// Whether fend may be handed `expression`: it accepts unclosed brackets, recurses into each
-/// one, and its left shift ignores interrupts, so only balanced, shallow arithmetic, units and
-/// currencies reach it, whatever the package asks.
 fn admissible(expression: &str) -> bool {
     if expression.len() > MAX_EXPRESSION_BYTES {
         return false;
@@ -187,7 +174,6 @@ impl ExchangeRateFnV2 for RateLookup {
         if let Some(rate) = self.rates.as_ref().and_then(|rates| rates.values.get(currency)) {
             return Ok(*rate);
         }
-        // Allow fend to validate the expression. The answer reports the missing rate instead.
         self.missing.get_or_init(|| currency.to_owned());
         Ok(1.0)
     }

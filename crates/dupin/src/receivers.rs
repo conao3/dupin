@@ -2,8 +2,6 @@ use dupin_core::kind::Kinds;
 use dupin_core::{Action, Item, ItemAction, Payload};
 use dupin_js_runtime::web_search::WebSearch;
 
-/// What Send to… offers for `payload`: its kinds' choices, then the web searches its text can
-/// fill.
 pub fn for_payload(kinds: &Kinds, payload: &Payload, web: &[(Item, WebSearch)]) -> Vec<ItemAction> {
     let mut receivers = kinds.send_to(payload);
     if let Some(query) = payload.nonblank_text() {

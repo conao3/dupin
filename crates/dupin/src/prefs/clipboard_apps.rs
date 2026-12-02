@@ -1,5 +1,3 @@
-//! Clipboard exclusions use the same policy for history and extensions.
-
 use std::collections::HashMap;
 
 use dupin_core::Config;
@@ -11,8 +9,6 @@ use super::Prefs;
 use super::controls::{card, searchable_setting_with_lock, setting};
 use crate::icons;
 
-/// The names of the excluded apps the defaults don't list, by bundle identifier, looked up once
-/// each, or `None` for one Launch Services doesn't know.
 #[derive(Default)]
 pub(super) struct AppNames(HashMap<String, Option<String>>);
 

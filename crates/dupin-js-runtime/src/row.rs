@@ -1,6 +1,3 @@
-//! The rows an extension answers with, after the reader has checked them, and the same checks
-//! again for rows that crossed from the extension host, which Dupin can't trust.
-
 use dupin_plugin_protocol::{MAX_URL_BYTES, is_web_url};
 use serde::{Deserialize, Serialize};
 
@@ -10,44 +7,32 @@ pub(crate) const MAX_TITLE_BYTES: usize = 512;
 pub(crate) const MAX_SUBTITLE_BYTES: usize = 2048;
 pub(crate) const MAX_ID_BYTES: usize = 128;
 pub(crate) const MAX_TEXT_BYTES: usize = 16 * 1024;
-/// A copy or paste action's text, as long as a snippet's.
 pub(crate) const MAX_ACTION_TEXT_BYTES: usize = 64 * 1024;
 pub(crate) const MAX_KEYWORDS: usize = 16;
 pub(crate) const MAX_KEYWORD_BYTES: usize = 64;
-/// As much text as a clipboard change carries, so a history can be found by all of it.
 pub(crate) const MAX_MATCH_TEXT_BYTES: usize = 64 * 1024;
 pub(crate) const MAX_FILE_BYTES: usize = 4096;
-/// Milliseconds since the epoch that JavaScript's `Date` can hold.
 pub(crate) const MAX_TIME_MS: u64 = 8_640_000_000_000_000;
 pub(crate) const MAX_SECTION_BYTES: usize = 128;
 pub(crate) const MAX_ICON_BYTES: usize = 256;
-/// Above the handles storage and the clipboard watch hand out, which are 64 hex digits.
 pub(crate) const MAX_IMAGE_HANDLE_BYTES: usize = 128;
-/// Image formats the launcher draws as a row's icon.
 const ICON_EXTENSIONS: [&str; 6] = ["png", "jpg", "jpeg", "svg", "pdf", "icns"];
-/// What the launcher's Markdown renderer reads before it cuts the rest.
 pub(crate) const MAX_MARKDOWN_BYTES: usize = 32 * 1024;
 pub(crate) const MAX_METADATA: usize = 12;
 pub(crate) const MAX_LABEL_BYTES: usize = 64;
 pub(crate) const MAX_METADATA_TEXT_BYTES: usize = 512;
-/// Every action of a row, counting the Open URL and Copy that `url` and `text` add.
 pub(crate) const MAX_ACTIONS: usize = 8;
 pub(crate) const MAX_ACTION_TITLE_BYTES: usize = 512;
 pub(crate) const MAX_HANDLER_BYTES: usize = 64;
 const MAX_DATA_BYTES: usize = 4096;
 const MAX_DATA_DEPTH: usize = 16;
-/// What a page holds for its view between calls.
 const MAX_STATE_BYTES: usize = 16 * 1024;
-/// Accessories one row shows at its end.
 pub(crate) const MAX_ACCESSORIES: usize = 3;
 pub(crate) const MAX_ACCESSORY_BYTES: usize = 64;
 
-/// Rows one `items()` answer may add or replace, and IDs it may remove.
 pub const MAX_PAGE_ROWS: usize = 500;
-/// Text in one `items()` answer, the largest any answer carries.
 pub const MAX_PAGE_BYTES: usize = 1024 * 1024;
 pub(crate) const MAX_CURSOR_BYTES: usize = 256;
-/// A day: a catalogue that changes less often can wait for an action to invalidate it.
 pub(crate) const MAX_TTL_SECONDS: u32 = 24 * 60 * 60;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -57,24 +42,18 @@ pub struct Row {
     pub title: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub subtitle: String,
-    /// Other names, matched as the title is.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub aliases: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub keywords: Vec<String>,
-    /// More text a catalogue that matches words finds the row by.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub match_text: Option<String>,
-    /// Milliseconds since the epoch the row is from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time: Option<u64>,
-    /// An absolute path whose Finder icon the row shows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file: Option<String>,
-    /// A package-relative image path, or `sf:` and an SF Symbol's name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
-    /// An image the package keeps, drawn scaled down in place of `icon` and `file`'s.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image: Option<RowImage>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -83,36 +62,27 @@ pub struct Row {
     pub detail: Option<RowDetail>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub actions: Vec<RowAction>,
-    /// Makes the catalogue row a web search, which Dupin fills and opens itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub web_search: Option<WebSearch>,
-    /// Shown at the row's end.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub accessories: Vec<Accessory>,
-    /// Shown beside the title as the second of two values, as a calculation is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub answer: Option<String>,
 }
 
-/// One line at a row's end: plain text, a tag Dupin draws as a label, when the row's data was
-/// read, which Dupin writes as how long ago, or the state of what the row stands for.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Accessory {
     Text(String),
     Tag(String),
-    /// Milliseconds since the epoch.
     Freshness(u64),
     State(RowState),
 }
 
-/// What Dupin says of a row whose source it couldn't read as it is now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RowState {
-    /// Its source can't be reached.
     Offline,
-    /// It is older than its source says it should be.
     Stale,
 }
 
@@ -138,7 +108,6 @@ impl Accessory {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RowDetail {
-    /// Shown large above the metadata.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image: Option<RowImage>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -147,14 +116,10 @@ pub struct RowDetail {
     pub metadata: Vec<Metadata>,
 }
 
-/// An image a row names by an opaque handle, never by its bytes. Dupin resolves it only within
-/// the package's own storage, when it draws the row.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum RowImage {
-    /// A blob stored with one of the package's records.
     Blob(String),
-    /// A file a clipboard watch delivered to the package, with the handle it came with.
     File(CopiedFileImage),
 }
 
@@ -186,23 +151,17 @@ pub struct Metadata {
 pub struct RowAction {
     pub title: String,
     pub effect: RowEffect,
-    /// Dupin fills the placeholders of a copy or paste action's text when the action is
-    /// chosen, so the package never sees the clipboard or the time.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub template: bool,
-    /// ⌘Enter runs it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub alternate: bool,
-    /// What Dupin asks before it runs, with the action's title as the button.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub confirm: Option<String>,
-    /// It acts on the row's `file`, so it isn't offered while the file is gone.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub needs_file: bool,
 }
 
 impl RowAction {
-    /// An action Enter or the action list runs, without asking first.
     pub fn new(title: impl Into<String>, effect: RowEffect) -> Self {
         Self {
             title: title.into(),
@@ -221,24 +180,20 @@ pub enum RowEffect {
     Copy {
         text: String,
     },
-    /// Pastes the text into the app in front of Dupin, which copying alone leaves to the user.
     Paste {
         text: String,
     },
     OpenUrl {
         url: String,
     },
-    /// Shows a file selected in Finder; it opens nothing.
     Reveal {
         path: String,
     },
-    /// Calls `actions[handler](data)` in the package.
     Run {
         handler: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         data: Option<serde_json::Value>,
     },
-    /// Opens the package's `views[view]` on a page of its own, which holds `state` for it.
     Push {
         view: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -246,18 +201,14 @@ pub enum RowEffect {
     },
 }
 
-/// What one `items()` call answered.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CataloguePage {
     pub change: PageChange,
-    /// Seconds until the catalogue should be asked again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ttl: Option<u32>,
-    /// Handed back to `items()` with the next call, so it can answer with only what changed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cursor: Option<String>,
-    /// Ask again at once, with `cursor`, for the next part.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub more: bool,
 }
@@ -265,8 +216,9 @@ pub struct CataloguePage {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PageChange {
-    /// The whole catalogue, or its first part when `more` is set.
-    Reset { rows: Vec<Row> },
+    Reset {
+        rows: Vec<Row>,
+    },
     Update {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         prepend: Vec<Row>,
@@ -279,13 +231,10 @@ pub enum PageChange {
     },
 }
 
-/// Why the host is calling `items()`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Reason {
-    /// Nothing is held: the first use, or after a failure or a reload.
     Load,
-    /// The previous answer said there is more.
     More,
     Expired,
     Invalidated,
@@ -302,8 +251,6 @@ impl Reason {
     }
 }
 
-/// Which export answered, which decides the fields and limits that apply: `aliases` and
-/// `keywords` only mean something to a catalogue.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
     Search,
@@ -311,7 +258,6 @@ pub enum Source {
 }
 
 impl Row {
-    /// A row with only an ID and a title.
     pub fn new(id: impl Into<String>, title: impl Into<String>) -> Self {
         Self {
             id: id.into(),
@@ -333,7 +279,6 @@ impl Row {
         }
     }
 
-    /// Checks every limit the reader enforced, for rows from another process.
     pub fn validate(&self, source: Source) -> Result<(), String> {
         let line = |name: &str, value: &str, cap: usize| -> Result<(), String> {
             if value.is_empty() || value.len() > cap || value.chars().any(char::is_control) {
@@ -431,7 +376,6 @@ impl Row {
         validate_actions(&self.actions, source)
     }
 
-    /// The text the row carries, counted toward an answer's limit.
     pub fn text_bytes(&self) -> usize {
         let detail = self.detail.as_ref().map_or(0, RowDetail::text_bytes);
         let actions = actions_text_bytes(&self.actions);
@@ -468,7 +412,6 @@ impl RowDetail {
                 .sum::<usize>()
     }
 
-    /// Checks the limits the reader enforced.
     pub(crate) fn validate(&self) -> Result<(), String> {
         if let Some(image) = &self.image {
             check_image(image).map_err(|message| format!("`detail.image` {message}"))?;
@@ -509,7 +452,6 @@ pub(crate) fn actions_text_bytes(actions: &[RowAction]) -> usize {
 }
 
 impl CataloguePage {
-    /// Checks the page's own limits and each of its rows.
     pub fn validate(&self) -> Result<(), String> {
         let (rows, removed): (Vec<&Row>, &[String]) = match &self.change {
             PageChange::Reset { rows } => (rows.iter().collect(), &[]),
@@ -558,7 +500,6 @@ fn line(name: &str, value: &str, cap: usize) -> Result<(), String> {
     }
 }
 
-/// Checks a row's or a detail view's actions, as the reader did.
 pub(crate) fn validate_actions(actions: &[RowAction], source: Source) -> Result<(), String> {
     if actions.len() > MAX_ACTIONS {
         return Err("too many `actions`".into());
@@ -613,15 +554,11 @@ pub(crate) fn validate_actions(actions: &[RowAction], source: Source) -> Result<
     Ok(())
 }
 
-/// The path inside the package `icon` names, when [`check_icon`] accepts it and it names an image
-/// file rather than a symbol.
 pub fn image_path(icon: &str) -> Option<&str> {
     (!icon.starts_with(dupin_plugin_protocol::symbol::SYMBOL_PREFIX) && check_icon(icon).is_ok())
         .then_some(icon)
 }
 
-/// `sf:` and an SF Symbol's name, or a path inside the package to an image format the launcher
-/// draws.
 pub fn check_icon(icon: &str) -> Result<(), String> {
     use dupin_plugin_protocol::symbol::{MAX_SYMBOL_NAME, SYMBOL_PREFIX, is_symbol_name};
     if let Some(name) = icon.strip_prefix(SYMBOL_PREFIX) {
@@ -659,8 +596,6 @@ pub fn check_icon(icon: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// A handle shaped as storage and the clipboard watch hand them out, and for a copied file, an
-/// absolute path. Whether the package may draw it is decided when Dupin draws it.
 pub(crate) fn check_image(image: &RowImage) -> Result<(), String> {
     let handle = |handle: &str| {
         if handle.is_empty()
@@ -685,7 +620,6 @@ pub(crate) fn check_image(image: &RowImage) -> Result<(), String> {
     }
 }
 
-/// An absolute path to show the Finder icon of. The row only names it; nothing reads it.
 pub(crate) fn check_file(file: &str) -> Result<(), String> {
     if !file.starts_with('/') || file.len() > MAX_FILE_BYTES || file.chars().any(char::is_control) {
         return Err(format!(
@@ -695,11 +629,6 @@ pub(crate) fn check_file(file: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// What a row may open: a web URL; a `dict://` URL, which only shows a word in Dictionary; or,
-/// outside a catalogue, which Dupin keeps beyond the call that made it, a link shaped as a host
-/// service gives one: the `link` the calendar service gave an event, which only shows that event
-/// in Calendar, one the contacts service gave a contact, or a [held link](is_held_link). The
-/// extension host lets a row open such a link only once a reply of its own call gave it.
 pub(crate) fn is_openable(url: &str, source: Source) -> bool {
     if url.len() > MAX_URL_BYTES {
         return false;
@@ -709,14 +638,10 @@ pub(crate) fn is_openable(url: &str, source: Source) -> bool {
         || (source == Source::Search && (is_calendar_link(url) || is_contact_link(url) || is_held_link(url)))
 }
 
-/// A link the host keeps for a package and names to its guest by number only, such as the one
-/// that joins a calendar event's call, which a guest must not read: `held://` and the number.
 pub fn held_link(number: u64) -> String {
     format!("{HELD_LINK}{number}")
 }
 
-/// Whether `url` is a [held link](held_link). Only the host knows what it opens, and only a
-/// row of the call it was handed to may offer it.
 pub fn is_held_link(url: &str) -> bool {
     url.strip_prefix(HELD_LINK).is_some_and(|number| {
         (1..=20).contains(&number.len())
@@ -727,8 +652,6 @@ pub fn is_held_link(url: &str) -> bool {
 
 const HELD_LINK: &str = "held://";
 
-/// Whether `url` only shows a word in Dictionary, which any row may open without a host
-/// service having given it.
 pub fn is_dictionary_url(url: &str) -> bool {
     url.len() <= MAX_URL_BYTES
         && url.strip_prefix("dict://").is_some_and(|word| !word.is_empty())
@@ -745,8 +668,6 @@ fn is_calendar_link(url: &str) -> bool {
         })
 }
 
-/// A link as the contacts service writes them: the contact in Contacts, a new message to one
-/// of its addresses, or a call or FaceTime call to one of its numbers.
 fn is_contact_link(url: &str) -> bool {
     let all = |text: &str, allowed: fn(u8) -> bool| !text.is_empty() && text.bytes().all(allowed);
     let dialled = |number: &str| {
@@ -771,13 +692,10 @@ fn is_contact_link(url: &str) -> bool {
 const CALENDAR_LINK: &str = "ical://ekevent/";
 const CALENDAR_LINK_QUERY: &str = "?method=show&options=more";
 
-/// The name of an export in the package's `actions` object.
 pub(crate) fn check_handler(handler: &str) -> Result<(), String> {
     check_name(handler, "run")
 }
 
-/// The name of a function in one of the package's exported maps, such as `actions` or `views`,
-/// which `field` gives.
 pub(crate) fn check_name(name: &str, field: &str) -> Result<(), String> {
     let valid = !name.is_empty()
         && name.len() <= MAX_HANDLER_BYTES
@@ -811,7 +729,6 @@ pub(crate) fn check_data(data: &serde_json::Value) -> Result<(), String> {
     check_json(data, "data", MAX_DATA_BYTES)
 }
 
-/// A page's state, which Dupin holds for its view and hands back with every call there.
 pub(crate) fn check_state(state: &serde_json::Value) -> Result<(), String> {
     check_json(state, "state", MAX_STATE_BYTES)
 }

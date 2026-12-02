@@ -8,7 +8,6 @@ use crate::commands::{Configure, ConfiguredCommands, Providers, id, presentation
 use crate::ui::Ui;
 
 pub(crate) const CALCULATOR: &str = "calculator.evaluate";
-/// The bundled extension, in extensions/calculator, that answers calculations.
 pub(crate) const PACKAGE: &str = "calculator";
 
 pub(super) const FEATURE: Feature = Feature {
@@ -50,9 +49,6 @@ fn reload(ui: &mut Ui, config: &Config, _: &mut ConfiguredCommands) -> bool {
         && default_query(ui)
 }
 
-/// The calculator in the main search: the bundled extension's answer to what is typed there.
-/// Every calculation has a digit in it, so the package never sees, nor is run for, a query
-/// without one. Unlike under a keyword, a package that is off or failing shows nothing here.
 struct Calculations {
     port: Arc<Port>,
 }
@@ -123,9 +119,6 @@ mod tests {
         assert_eq!(package.0.load(Ordering::Relaxed), 1);
     }
 
-    /// The bundled package, answering the main search with Dupin's own calculator, as the
-    /// launcher runs it; `bundled` says whether it is the shipped package or a copy with nothing
-    /// granted.
     fn main_search(bundled: bool) -> (Calculations, dupin_extension_bridge::Bridge, PackageId) {
         let folder = crate::extensions::bundled::directory().unwrap().join(PACKAGE);
         let extension = if bundled {

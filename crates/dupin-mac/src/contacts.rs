@@ -16,15 +16,12 @@ use objc2_foundation::{NSArray, NSCopying, NSSecureCoding, NSString};
 
 use crate::privacy::{Permission, Prompts, contacts_authorization};
 
-/// `CNErrorCodeRecordDoesNotExist`: no contact has the identifier asked for.
 const RECORD_DOES_NOT_EXIST: isize = 200;
 
 thread_local! {
     static STORE: Retained<CNContactStore> = unsafe { CNContactStore::new() };
 }
 
-/// The people in Contacts, for the extension `contacts` service. It only reads Contacts access,
-/// never requests it: the app asks on a deliberate action routed from it.
 pub struct ContactStore(Prompts);
 
 impl ContactStore {
@@ -91,7 +88,6 @@ impl service::Contacts for ContactStore {
     }
 }
 
-/// Contacts answers with no contacts when access was taken away meanwhile.
 fn revoked() -> Result<(), ServiceError> {
     match contacts_authorization() {
         CNAuthorizationStatus::Authorized | CNAuthorizationStatus::Limited => Ok(()),
@@ -99,7 +95,6 @@ fn revoked() -> Result<(), ServiceError> {
     }
 }
 
-/// The identifier, organisation, addresses, numbers, and whatever writing the full name needs.
 fn keys() -> Retained<NSArray<ProtocolObject<dyn CNKeyDescriptor>>> {
     // SAFETY: These are Contacts' own key constants and the formatter's key descriptor.
     unsafe {
@@ -146,7 +141,6 @@ fn card(contact: &CNContact) -> Card {
     }
 }
 
-/// The value's label as this Mac's language writes it, such as “home” for `_$!<Home>!$_`.
 fn label<T: Message + NSCopying + NSSecureCoding>(value: &CNLabeledValue<T>) -> Option<String> {
     // SAFETY: Contacts localises any label, its own or a custom one.
     unsafe {

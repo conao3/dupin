@@ -31,7 +31,6 @@ pub fn header(
         presentation.placeholder.as_str()
     };
     let field = query_field(query, placeholder, t, accent);
-    // A form takes what is typed into its fields, so the field shows the form's title.
     let field = match form_title {
         Some(title) => text(title)
             .key("form-title")
@@ -61,7 +60,6 @@ pub fn header(
         .folder()
         .map(|folder| folder.file_name().unwrap_or(folder.as_os_str()).to_string_lossy());
     let page_chip = page.map(|page| page_chip(page, presentation.chip.as_deref()));
-    // The command's icon shows only beside the command's own name.
     let (chip, icon) = if let Some(chip) = destination_chip.as_deref() {
         (Some(chip), None)
     } else if renaming {
@@ -95,8 +93,6 @@ pub fn header(
     bar
 }
 
-/// The panel's input: the search, or the open action screen's filter. The host binds its
-/// handlers.
 pub fn query_field(query: &TextEdit, placeholder: &str, t: &ResolvedTheme, accent: Color) -> El {
     text_input(query, t.font(TextStyle::new(22.0, 400.0).lh(30.0)))
         .key("query")
@@ -109,7 +105,6 @@ pub fn query_field(query: &TextEdit, placeholder: &str, t: &ResolvedTheme, accen
         .placeholder(placeholder, t.text_secondary)
 }
 
-/// What the field is for, beside it.
 pub fn mode_chip(chip: &str, icon: Option<El>, t: &ResolvedTheme, accent: Color) -> El {
     row()
         .key("mode")

@@ -3,7 +3,6 @@ use std::sync::Mutex;
 
 use super::*;
 
-/// Answers requests by operation after `delay`, and records each request.
 #[derive(Default)]
 struct Fixture {
     delay: Duration,
@@ -109,8 +108,6 @@ fn a_catalogue_reaches_host_services_as_a_search_does() {
 #[test]
 fn a_finished_request_reaches_the_guest_at_once() {
     skip_inside_a_sandbox!();
-    // Checks that come after the deadline, so a reply that waited for one never reaches the
-    // guest in time, however busy the machine is.
     let within = Duration::from_secs(5);
     let host = Host::ticking(
         Box::new(|| helper_command("tests::helper_entry")),
@@ -207,13 +204,11 @@ fn a_service_slower_than_the_call_has_its_late_reply_dropped() {
     let search = |query: &str, within: Duration| {
         host.search(&package, query, 10, Instant::now() + within, &|| false, &services)
     };
-    // Started first, so the short deadline below is the guest's, not the helper's start.
     assert_eq!(
         titles(&search("quick", Duration::from_secs(5)).unwrap()),
         ["quick"]
     );
 
-    // `Outlived` answers only once the run has ended, so the call can end only by its deadline.
     let result = search("hold", Duration::from_millis(100));
     assert_eq!(failed(result).code, "deadline");
     let (late, _) = outlived
@@ -225,7 +220,6 @@ fn a_service_slower_than_the_call_has_its_late_reply_dropped() {
     assert_matches!(&late[..], [(_, true)], "the call had ended");
     drop(late);
 
-    // The helper that gave up on the request still answers the next call.
     assert_eq!(
         titles(&search("quick", Duration::from_secs(5)).unwrap()),
         ["quick"]
@@ -293,7 +287,6 @@ fn actions_and_events_waiting_on_a_service_never_hold_up_searches() {
     }
 }
 
-/// Gave the guest one calendar link.
 struct Issued;
 
 const ISSUED: &str = "ical://ekevent/issued?method=show&options=more";
@@ -368,13 +361,10 @@ fn a_row_opens_a_dictionary_word_no_reply_gave() {
     assert_eq!(titles(&rows), ["serendipity"]);
 }
 
-/// Fails `storage.get('fail')` at once and answers any other request only once its run has
-/// ended, recording what each run's end reported.
 #[derive(Default)]
 struct Outlived {
     ended: Mutex<Vec<(u64, Vec<u32>)>>,
     over: std::sync::Condvar,
-    /// The requests answered after their run ended, and whether `cancelled` was set for them.
     late: Mutex<Vec<(HostRequest, bool)>>,
     answered_late: std::sync::Condvar,
 }
@@ -455,7 +445,6 @@ fn a_run_ends_every_request_it_left_running_and_names_the_replies_its_guest_took
     };
     assert_ne!(together, apart);
     assert_eq!((&first[..], &second[..]), (&[1][..], &[1, 2][..]));
-    // The request still running when its run ended sees the end however late it answers.
     let (late, _) = outlived
         .answered_late
         .wait_timeout_while(outlived.late.lock().unwrap(), Duration::from_secs(10), |late| {

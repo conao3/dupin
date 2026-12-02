@@ -1,8 +1,3 @@
-//! Web searches: an alias typed first in the main search, then a query Dupin fills into a URL
-//! and opens in the browser or Maps. The bundled web-search package lists config.toml's in its
-//! `items()` catalogue, and Dupin matches the alias and fills the URL itself, so typing calls
-//! into no package.
-
 use std::collections::{BTreeMap, HashSet};
 use std::sync::{Arc, RwLock};
 use std::time::Instant;
@@ -18,20 +13,14 @@ use serde_json::{Map, Value, json};
 
 use crate::extensions::{Extension, QUERY_DEADLINE, Role};
 
-/// The bundled package that lists config.toml's web searches, as the broker knows it.
 pub const WEB_SEARCH_PACKAGE: &str = "bundled:web-search";
 const MAX_NAME_CHARS: usize = 80;
 const MAX_FALLBACKS: usize = 20;
 
-/// Whether `package`'s web searches reach the main search and Send to. Only the package Dupin
-/// shipped may put an alias, fallback or URL in front of what the user types there; any other
-/// package's are listed under its own keyword alone, where it already sees the query.
 pub fn reaches_main_search(package: &PackageId) -> bool {
     package.as_str() == WEB_SEARCH_PACKAGE
 }
 
-/// The aliases the bundled package lists while config.toml sets no `web_searches`, with the
-/// names it gives them.
 pub const DEFAULT_SEARCHES: [(&str, &str); 4] = [
     ("g", "Google"),
     ("gh", "GitHub"),
@@ -39,19 +28,12 @@ pub const DEFAULT_SEARCHES: [(&str, &str); 4] = [
     ("yt", "YouTube"),
 ];
 
-/// config.toml's web searches as the bundled package receives them.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Configured {
-    /// `web_searches` and `web_fallbacks`, only what is set and only entries the package can
-    /// list, which it reads as `ctx.preferences`.
     pub preferences: Map<String, Value>,
-    /// The aliases it lists from them, or its defaults, with their names. The command
-    /// registry reserves them, so no extension keyword takes one.
     pub aliases: BTreeMap<String, String>,
 }
 
-/// config.toml's web searches for the bundled package, with a notice for the entries it can't
-/// list.
 pub fn configured(config: &Config, is_reserved: impl Fn(&str) -> bool) -> (Configured, Option<String>) {
     const CONFLICT: &str = "Some web searches were ignored because a keyword, name, or URL template is invalid or conflicts with another command.";
     let mut configured = Configured::default();
@@ -118,8 +100,6 @@ pub fn configured(config: &Config, is_reserved: impl Fn(&str) -> bool) -> (Confi
     (configured, notice)
 }
 
-/// What the command registry calls the web search named `name`, as the bundled package titles
-/// its row.
 pub fn web_search_title(name: &str) -> String {
     format!("Search {name}")
 }
@@ -131,14 +111,10 @@ fn valid_name(name: &str) -> bool {
         && !name.contains(PLACEHOLDER)
 }
 
-/// The extensions whose catalogues hold web searches the main search reaches, the
-/// keywords that take precedence over an alias, and the bridge their catalogues reach host
-/// services through.
 #[derive(Clone, Default)]
 pub struct WebSearches {
     sources: Vec<Arc<Extension>>,
     reserved: HashSet<String>,
-    /// `[aliases]` shorthands, with the alias of the search each takes a query for.
     shorthands: std::collections::HashMap<String, String>,
     bridge: Option<Bridge>,
 }
@@ -176,7 +152,6 @@ impl WebSearches {
         }
     }
 
-    /// Lets each shorthand take a query for the search whose alias it maps to.
     pub fn with_shorthands<'a>(self, shorthands: impl IntoIterator<Item = (&'a str, &'a str)>) -> Self {
         Self {
             shorthands: shorthands
@@ -187,7 +162,6 @@ impl WebSearches {
         }
     }
 
-    /// Asks the sources' catalogues through `bridge`, as the main search asks a catalogue.
     pub fn with_bridge(self, bridge: Bridge) -> Self {
         Self {
             bridge: Some(bridge),
@@ -195,10 +169,6 @@ impl WebSearches {
         }
     }
 
-    /// Each source's searches, asking a package for its catalogue when it must, without the
-    /// ones whose alias is a keyword or an earlier package's alias. A catalogue loads under
-    /// the query trigger, as one in the main search does, and holds off asking again after a
-    /// failure in the same way; one whose access changed while it loaded is left out.
     pub fn searches(&self, deadline: Instant) -> Vec<(Item, WebSearch)> {
         self.usable(self.sources.iter().flat_map(|extension| {
             let call = match &self.bridge {
@@ -226,8 +196,6 @@ impl WebSearches {
         }))
     }
 
-    /// The searches [`WebSearches::searches`] would return, if Dupin holds every source's
-    /// current catalogue and can read it without asking any package or waiting.
     pub fn held(&self) -> Option<Vec<(Item, WebSearch)>> {
         let held = self
             .sources
@@ -237,7 +205,6 @@ impl WebSearches {
         Some(self.usable(held.into_iter().flatten()))
     }
 
-    /// The package whose catalogue listed the web search a row `id` shows.
     pub fn package_of(&self, id: &str) -> Option<&PackageId> {
         self.sources
             .iter()
@@ -253,7 +220,6 @@ impl WebSearches {
     }
 }
 
-/// Each of `searches` filled with `query`: its alias, title and URL.
 pub fn search_urls<'a>(
     searches: &'a [(Item, WebSearch)],
     query: &'a str,
@@ -264,9 +230,6 @@ pub fn search_urls<'a>(
     })
 }
 
-/// The row a web search shows for `query`: its own title until something is typed, and an
-/// action that opens its URL filled with the query. `complete` offers the alias and a space
-/// to Tab while nothing is typed after it.
 pub(crate) fn item(shown: &Item, search: &WebSearch, query: &str, complete: bool) -> Option<Item> {
     if query.is_empty() && !search.accepts_empty_query() {
         return None;
@@ -304,7 +267,6 @@ pub(crate) fn item(shown: &Item, search: &WebSearch, query: &str, complete: bool
     })
 }
 
-/// A row and the alias that reaches it.
 type Reached = (Item, String);
 
 fn alias_item(searches: &WebSearches, raw: &str, deadline: Instant) -> Option<Reached> {
@@ -363,7 +325,6 @@ impl Provider for WebProvider {
         self.search_batches(request, &mut |batch| emit(batch.items))
     }
 
-    /// Each row shows the alias that reaches it as a tag.
     fn search_batches(&self, request: &Request, emit: &mut dyn FnMut(Batch)) -> Result<(), ProviderError> {
         if request.is_cancelled() || request.limit == 0 {
             return Ok(());
@@ -397,7 +358,6 @@ impl Provider for WebProvider {
     }
 }
 
-/// config.toml's `web_searches` as a table, for tests that write one.
 #[cfg(test)]
 pub(crate) fn searches(
     entries: &[(&str, &str, &str)],
@@ -499,7 +459,6 @@ mod tests {
         );
         assert!(notice.unwrap().contains("after the first 20"));
 
-        // Without `web_searches`, the package's defaults are checked as configured ones were.
         config.web_searches = None;
         config.web_fallbacks = vec!["g".into(), "google".into(), "gh".into()];
         let (web, notice) = configured(&config, |keyword| keyword == "gh");
@@ -554,7 +513,6 @@ mod tests {
         held::set(extension.package.as_str(), web.preferences);
     }
 
-    // One test, so nothing else changes the package's preferences while it runs.
     #[test]
     fn the_bundled_package_answers_aliases_fallbacks_its_keyword_and_send_to() {
         dupin_extension_host::skip_inside_a_sandbox!();
@@ -630,7 +588,6 @@ mod tests {
         let mut listed: Vec<_> = held.iter().map(|(_, search)| search.alias.as_str()).collect();
         listed.sort_unstable();
         assert_eq!(listed, DEFAULT_SEARCHES.map(|(alias, _)| alias));
-        // The registry names the defaults as the package titles them.
         for (alias, name) in DEFAULT_SEARCHES {
             let (shown, _) = held.iter().find(|(_, search)| search.alias == alias).unwrap();
             assert_eq!(shown.display_title(), web_search_title(name));
@@ -676,8 +633,6 @@ mod tests {
         let refreshed = sources.searches(crate::extensions::deadline_in(QUERY_DEADLINE));
         assert_eq!(sources.held().as_ref(), Some(&refreshed));
 
-        // config.toml's searches reach only the package Dupin shipped, not one in the
-        // extensions folder that took its name, whether a third party's or an edited copy.
         assert!(extension.preferences()["webSearches"].is_object());
         let folder = tempfile::tempdir().unwrap();
         let edited = folder.path().join("web-search");
@@ -781,7 +736,6 @@ mod tests {
                 None
             );
 
-            // Under its own keyword, where the package already sees the query, it lists them.
             let mut titles = Vec::new();
             ExtensionProvider::new(extension.clone())
                 .search(&Request::detached("x", 5), &mut |batch| {

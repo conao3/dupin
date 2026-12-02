@@ -20,8 +20,6 @@ pub fn pick_indices(values: &[serde_json::Value], query: &str) -> Vec<usize> {
         .collect()
 }
 
-/// How long Enter stays inert after a caller shows the panel, so a key the user meant for
-/// another app can't choose a result someone else put in front of them.
 const CALLER_HOLD: f64 = 0.5;
 
 #[derive(Default)]

@@ -18,17 +18,9 @@ use e2e/keys.nu key-script
 use headless-config.nu only-env
 
 const STAGE = path self docs-glass/Stage.swift
-# Wallpaper around the panel, in points, so the glass's edge shows against it.
 const MARGIN = 32
-# The website's demo frame in points, whose shape every clip is cut to.
 const FRAME = {width: 680, height: 578}
 
-# The wallpapers the glass is recorded over, drawn here rather than shipped, each a landscape: a
-# sky in bands of colour with a sun or moon, ridges of mountains fading into the haze, a treeline
-# and a lake that reflects them. Their hard edges and contrasts are what the glass visibly blurs
-# and bends. `sky` lists colours down to the horizon, `sun` sits at a fraction of the sky's
-# width and height, each ridge's `base` and `amp` are fractions of the sky's height, `haze` is
-# how much of the horizon's colour each ridge takes, and `stars` are drawn only in a dark sky.
 const WALLPAPERS = {
     dusk: {
         sky: [
@@ -174,12 +166,10 @@ def main [
             msg: $"no `glass = true` clip in ($MANIFEST | path basename) matches ($only)"
         }
     }
-    # Each instance's log, scratch home and raw recording, kept until the next run.
     let tmp = "target/docs-glass" | path expand
     rm --recursive --force $tmp
     mkdir $tmp
     let stage = $tmp | path join stage
-    # The system's Swift with the system SDK, not the dev shell's Nix one, which has no Swift.
     ^env -u SDKROOT -u DEVELOPER_DIR /usr/bin/swiftc -O -framework AppKit $STAGE -o $stage
     if (^$stage preflight | complete).exit_code != 0 {
         error make {
@@ -210,10 +200,6 @@ def main [
     $recorded | select image bytes wallpaper scale
 }
 
-# A CI runner's display is a 1x framebuffer with no 2x mode, so its clips would be half the
-# resolution of a Retina Mac's. This makes a 2x virtual display the main one, which needs no
-# permission and lasts as long as its job, and returns that job, or null when there is none and
-# the clips stay at 1x. Never on a Mac in use, whose displays it would rearrange.
 def retina-display [stage: path]: nothing -> any {
     let job = job spawn { ^$stage hidpi }
     let ready = try {
@@ -226,9 +212,6 @@ def retina-display [stage: path]: nothing -> any {
     null
 }
 
-# Liquid Glass shows what is behind it only when Reduce Transparency and Increase Contrast are
-# off, or it is drawn as a solid panel. A CI runner is a throwaway VM, so on it they are turned
-# off for the job; on a Mac in use they are only reported, since they are the user's.
 def clear-transparency-settings [stage: path, ci: bool] {
     for key in [reduceTransparency increaseContrast] {
         let value = ^defaults read com.apple.universalaccess $key | complete
@@ -246,7 +229,6 @@ def clear-transparency-settings [stage: path, ci: bool] {
     )
 }
 
-# The panel is drawn in the system appearance, and the clips are of the dark one.
 def dark-mode [] {
     let style = ^defaults read -g AppleInterfaceStyle | complete
     if ($style.stdout | str trim) == Dark { return }
@@ -274,8 +256,6 @@ def "main wallpaper" [
     ^magick $image -crop 1488x1266+770+222 +repage -quality 82 $out
 }
 
-# The image a wallpaper names: a preset drawn at 2880×2000, the shape of the 1440×1000 virtual
-# display at 2x, or a file as it is.
 def wallpaper-image [name: string, tmp: path]: nothing -> string {
     let preset = $WALLPAPERS | get --optional $name
     if $preset == null {
@@ -293,13 +273,11 @@ def wallpaper-image [name: string, tmp: path]: nothing -> string {
     $out
 }
 
-# A number in 0..1 that looks random and is the same every run.
 def scatter [n: float]: nothing -> float {
     let x = ($n | math sin) * 43758.5453
     $x - ($x | math floor)
 }
 
-# A ridge's outline: 1 at a peak and 0 in a valley, sharp at the peaks, from three waves.
 def ridge-height [x: int, seed: float]: nothing -> float {
     let t = $x / 2880.0 * 6.2832
     let a = 1.0 - (($t * 1.3 + $seed | math sin) | math abs)
@@ -308,8 +286,6 @@ def ridge-height [x: int, seed: float]: nothing -> float {
     0.55 * $a + 0.3 * $b + 0.15 * $c
 }
 
-# The landscape a preset describes, to `out`: the sky and everything above the horizon first,
-# then the lake, which is that scene turned upside down, rippled and darkened.
 def draw-landscape [
     preset: record
     tmp: path
@@ -380,19 +356,10 @@ def draw-landscape [
     )
 }
 
-# The whole environment a clip's Dupin is launched with, and nothing of this shell's: the scratch
-# home and configuration the headless clips use, a runtime directory of its own for its control
-# socket, and `DUPIN_RECORDING`, so that it lists only the fixture apps and keeps its history in a
-# scratch store, as a headless run does. The window server is reached through the session the
-# process inherits, not a variable. Telemetry is off whatever the build, so a recording never
-# sends a ping or shows its notice.
 export def recording-environment [clip: record, manifest: record, tmp: path]: nothing -> record {
     let name = image-id $clip | str replace --all / -
-    # Glass is the panel with no backdrop shader.
     let environment = scratch-environment ($clip.fixtures? | default ($tmp | path join none.json)) ($clip | reject --optional backdrop) $manifest $tmp
     let config = $environment.XDG_CONFIG_HOME | path join dupin config.toml
-    # No hotkey, so it never takes the one a Dupin already running here holds: `dupin open`
-    # shows its panel instead.
     open $config | upsert hotkey "" | upsert auto_update false | to toml | save --force $config
     let runtime = $tmp | path join $"($name)-runtime"
     mkdir $runtime
@@ -404,8 +371,6 @@ export def recording-environment [clip: record, manifest: record, tmp: path]: no
     }
 }
 
-# One clip: Dupin over the wallpaper, its steps pressed in time, the screen recorded around the
-# panel with the captions below it.
 def record-clip [
     clip: record
     manifest: record
@@ -425,7 +390,6 @@ def record-clip [
     let backdrop = job spawn { ^$stage wallpaper $wallpaper }
     let dupin = job spawn { ^/usr/bin/env ...$launch $binary o+e> $log }
     let outcome = try {
-        # Its control socket is there once it has started.
         wait-for $"($id) to start; see ($log)" {
             glob ($runtime | path join "**" "*") | is-not-empty
         }
@@ -443,8 +407,6 @@ def record-clip [
             true | job send 0 --tag 1
         } | ignore
         wait-for "the recording's first frame" { ($progress | path exists) and ((open --raw $progress) =~ '(?m)^out_time_us=[1-9]') }
-        # When the recording began, from how far into it ffmpeg has written: the first progress
-        # report comes some way in.
         let written = open --raw $progress | parse --regex '(?m)^out_time_us=(?P<us>\d+)' | last | get us | into int
         let started = (date now) - ($written * 1us)
         wait-for $"($id) to open; see ($log)" {
@@ -454,16 +416,13 @@ def record-clip [
         }
         let pid = dupin-pid $binary
         wait-for $"($id)'s panel to show; see ($log)" { (^$stage panel ($pid | into string) | complete).exit_code == 0 }
-        # The window is listed a moment before the panel has faded in.
         sleep 1sec
         print --stderr (^$stage windows)
-        # The script touches this as it starts, which is when the clip's time 0 is.
         let mark = $tmp | path join $"($name).start"
         job spawn {
             ^osascript -e (steps-script $timeline.events $mark) | complete | ignore
             true | job send 0 --tag 2
         } | ignore
-        # Where the panel is, as it grows and shrinks, until the last key.
         mut frames = []
         loop {
             let reply = ^$stage panel ($pid | into string) | complete
@@ -503,8 +462,6 @@ def record-clip [
     $outcome.clip
 }
 
-# Cuts the recording to the panel and the wallpaper around it from when it was opened, draws the
-# captions below it and encodes it where `just docs-clips` would have rendered it.
 def finish-glass [
     clip: record
     timeline: record
@@ -525,10 +482,6 @@ def finish-glass [
         ($panel.y - $margin)
         0
     ] | math max
-    # Every clip is cut to the same rectangle: the aspect ratio of the page's demo frame (`FRAME`)
-    # with the wallpaper around the panel, so the frame is filled whichever tab shows and
-    # switching never moves it. It must cover the tallest panel with its captions, and end above
-    # the Dock, which is not wallpaper. H.264 takes only even sides.
     let width = ($FRAME.width * $scale + 2 * $margin) // 2 * 2
     let height = ($width * $FRAME.height / $FRAME.width | math ceil) // 2 * 2 + 2
     if $height > $panel.bottom {
@@ -536,15 +489,11 @@ def finish-glass [
             msg: $"($id): a ($width)x($height) cut doesn't fit above the Dock, at ($panel.bottom)"
         }
     }
-    # Sliding it up when the panel is too low for the cut to end above the Dock, by the same
-    # amount for every clip as the panel opens in the same place.
     let y = [
         $y
         ($panel.bottom - $height)
     ] | math min
     let crop = $"crop=($width):($height):($x):($y)"
-    # A key shows in the panel some way after System Events presses it, so the clip is lined up
-    # on the frame the first key changed, not on when the script started.
     let first = $timeline.events | where type != mark | first | get t
     let changed = (first-change
         $movie
@@ -576,8 +525,6 @@ def finish-glass [
     }
 }
 
-# How far into `movie`, from `from` and within `span` seconds, the `crop` first changes by more
-# than the caret's blink, or null if it never does.
 def first-change [
     movie: path
     crop: string
@@ -599,7 +546,6 @@ def first-change [
     if $at == null { null } else { $from + $at / 30 }
 }
 
-# The smallest rectangle holding both.
 def union [a: record, b: record]: nothing -> record {
     let x = [$a.x $b.x] | math min
     let y = [$a.y $b.y] | math min
@@ -621,7 +567,6 @@ def union [a: record, b: record]: nothing -> record {
     }
 }
 
-# The resident launcher's process, not a CLI or the extension host run from the same bundle.
 def dupin-pid [binary: path]: nothing -> int {
     ^ps -axo pid=,command=
     | lines
@@ -632,9 +577,6 @@ def dupin-pid [binary: path]: nothing -> int {
     | into int
 }
 
-# The System Events script that plays a clip's events at their times from when it starts, which
-# it marks by touching `mark` once System Events answers: reaching it takes long enough to throw
-# the captions out.
 def steps-script [events: list<record>, mark: path]: nothing -> string {
     let played = $events | where type != mark | reduce --fold {t: 0, lines: []} {|event, run|
         let wait = [($event.t - $run.t) 0] | math max | math round --precision 3
@@ -653,7 +595,6 @@ def steps-script [events: list<record>, mark: path]: nothing -> string {
     ] | str join (char nl)
 }
 
-# A clip event's key as scripts/e2e/keys.nu names it, with its modifiers: `cmd+k`.
 def chord [event: record]: nothing -> string {
     let names = {
         Enter: return

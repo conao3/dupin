@@ -13,7 +13,6 @@ type Layout =
 	| 'centre'
 	| 'next-display';
 
-/** Each command's id and title, and the other spellings that find it. */
 const COMMANDS: readonly (readonly [Layout, string, readonly string[]])[] = [
 	['left-half', 'Left Half', []],
 	['right-half', 'Right Half', []],
@@ -35,7 +34,6 @@ export function items(): CatalogueItem[] {
 		keywords: [
 			...spellings,
 			...[title, ...spellings].map((name) => `window ${name.toLowerCase()}`),
-			// The feature's name lists every command, as the native search did.
 			'Window Management',
 		],
 		actions: [{ title: 'Arrange', run: 'arrange', data: id }],
@@ -48,7 +46,6 @@ function overlap(a: WindowFrame, b: WindowFrame): number {
 	return Math.max(width, 0) * Math.max(height, 0);
 }
 
-/** One cell of `area` split into `columns` × `rows`, with edges on whole points so adjacent cells meet. */
 function tile(
 	area: WindowFrame,
 	column: number,
@@ -68,7 +65,6 @@ function tile(
 	};
 }
 
-/** Where `layout` puts `window`, on the display it overlaps most, or `null` without a display. */
 function targetFrame(
 	layout: Layout,
 	window: WindowFrame,
@@ -114,7 +110,6 @@ function targetFrame(
 		}
 		case 'next-display': {
 			if (displays.length === 1) return { ...window };
-			// Keep the window's place relative to the usable area, shrinking it only to fit.
 			const next = displays[(index + 1) % displays.length].visibleFrame;
 			const width = Math.min(window.width, next.width);
 			const height = Math.min(window.height, next.height);
@@ -147,7 +142,6 @@ export const actions: Actions = {
 			return { type: 'hide' };
 		} catch (error) {
 			if (!(error instanceof DupinError)) throw error;
-			// Dupin lists the request to allow above the results.
 			if (error.code === 'needs-consent') return;
 			return toast(error.message);
 		}

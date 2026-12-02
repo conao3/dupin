@@ -1,15 +1,5 @@
 name: Latency
 
-# Keypress-to-results latency (scripts/latency.nu). Main's runs are the baseline pull requests
-# are compared with; a pull request only reports against it, in its summary and in the comment
-# latency-comment.yml keeps, because a shared runner's noise is larger than many real changes
-# and some slowdowns are worth what they buy. A feature whose bundled extension is declared beside its
-# native implementation must match it, or, once the native one is deleted, match what this job
-# measured of it at its last commit (scripts/latency/native-baseline.json), so that comparison
-# fails the job. CI calls this workflow whenever the app could have changed, and its required
-# e2e job fails unless this one passed, so a port that falls behind native can't merge.
-# Dispatching with `ref` measures that commit's native implementations instead, to record such a
-# baseline: only the app comes from that commit, and the benchmark from the dispatched branch.
 on:
   workflow_call:
   workflow_dispatch:
@@ -19,12 +9,8 @@ on:
         type: string
         required: false
 
-# No concurrency group: a called workflow's would be CI's own, and each dispatch is one of a
-# baseline's repeated measurements.
-
 permissions:
   contents: read
-  # setup-nix's Hestia cache checks for evicted packs up front; the baseline is main's artifact.
   actions: read
 
 jobs:
@@ -32,7 +18,6 @@ jobs:
     runs-on: blacksmith-12vcpu-macos-26
     timeout-minutes: 45
     steps:
-      # actions/checkout takes only a full SHA, branch or tag, so a short SHA is resolved first.
       - name: Resolve the commit to measure
         id: target
         if: ${{ inputs.ref }}
@@ -50,9 +35,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # A baseline's results must carry the fingerprint of the benchmark a port is measured by
-      # today, and the commit may predate the recipes and scripts that measure it, so only its
-      # build and its native implementations come from this checkout.
       - name: Check out the commit to measure
         if: ${{ inputs.ref }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -75,9 +57,6 @@ jobs:
           just latency-measure --out "$RUNNER_TEMP/latency/results.json"
           ${NATIVE_AT:+--native-at "$NATIVE_AT"}
 
-      # Comparing with main is informational, so none of its steps can fail the job: a pull
-      # request's artifact also carries main's results it was compared with, and
-      # latency-comment.yml comments with the comparison.
       - name: Fetch main's results
         if: github.event_name == 'pull_request'
         continue-on-error: true
@@ -104,7 +83,6 @@ jobs:
           just latency-report "$RUNNER_TEMP/latency/results.json" "${main[@]}" \
             --repo "$GITHUB_REPOSITORY" --commit "$HEAD" >> "$GITHUB_STEP_SUMMARY"
 
-      # A baseline run measures only native implementations, so it has no port to hold.
       - name: Hold extensions to native parity
         if: ${{ !inputs.ref }}
         run: just latency-parity "$RUNNER_TEMP/latency/results.json" --summary "$GITHUB_STEP_SUMMARY"

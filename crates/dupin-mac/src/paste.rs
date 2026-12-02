@@ -1,6 +1,3 @@
-//! Pasting into the frontmost app by posting ⌘V, which macOS allows only with Accessibility
-//! access. Checking never asks; asking is a separate, deliberate call.
-
 use std::ffi::c_void;
 use std::sync::Once;
 
@@ -27,13 +24,11 @@ unsafe extern "C" {
     fn CFRelease(object: *const c_void);
 }
 
-/// Whether Dupin may post key events, without asking.
 pub fn allowed() -> bool {
     // SAFETY: A status check with no arguments.
     unsafe { CGPreflightPostEventAccess() }
 }
 
-/// Ask macOS for access at most once per launch. Returns whether this call requested it.
 pub fn request_once() -> bool {
     static REQUEST: Once = Once::new();
     let mut requested = false;
@@ -45,14 +40,11 @@ pub fn request_once() -> bool {
     requested
 }
 
-/// Resolve the front app's paste shortcut on the main thread, after restoring its input source.
 pub fn key_code() -> u16 {
     crate::input_source::command_v_key()
 }
 
-/// Copy text and press ⌘V in the frontmost app using its resolved key code.
 pub fn paste(key: u16, text: &str) -> Result<(), String> {
-    // Rune queues ordinary writes without a completion callback, but ⌘V needs the new text in place.
     autoreleasepool(|_| {
         let board = NSPasteboard::generalPasteboard();
         board.clearContents();
@@ -66,7 +58,6 @@ pub fn paste(key: u16, text: &str) -> Result<(), String> {
     press(key)
 }
 
-/// Press ⌘V in the frontmost app, pasting what the clipboard holds.
 pub fn press(key: u16) -> Result<(), String> {
     for down in [true, false] {
         // SAFETY: A null source is allowed; the event is released after it is posted.

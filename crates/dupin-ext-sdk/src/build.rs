@@ -13,22 +13,16 @@ const BUILD_DEADLINE: Duration = Duration::from_secs(120);
 const MAX_REPORTED_ERROR_BYTES: usize = 900;
 const PROGRAM: &str = "rolldown";
 const CONFIG_PREFIX: &str = "rolldown.config.";
-/// The file `rolldown.config.ts` names to report a Node built-in in, so the diagnostic can point
-/// at the module that imports it.
 const REPORT_VARIABLE: &str = "DUPIN_BUILD_REPORT";
 
-/// What `dupin ext new --bundle` writes as `rolldown.config.ts`, and what a package without a
-/// Rolldown configuration of its own is bundled with.
 pub(crate) const CONFIG: &str = include_str!("../templates/rolldown.config.ts");
 
-/// The Rolldown CLI already installed for a package. Dupin never downloads it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rolldown {
     pub(crate) program: PathBuf,
 }
 
 impl Rolldown {
-    /// The package's own `node_modules/.bin/rolldown`, otherwise `rolldown` on `PATH`.
     pub fn find(package_dir: &Path) -> Option<Self> {
         Self::find_on(package_dir, &std::env::var_os("PATH").unwrap_or_default())
     }
@@ -51,24 +45,17 @@ fn is_executable(path: &Path) -> bool {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct BuildOptions {
-    /// Writes `<main>.map` beside the bundle and links it from the bundle.
     pub sourcemap: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Built {
     pub package: PackageInfo,
-    /// The Rolldown that ran, or `None` for a package whose `dupin.main` is its source.
     pub rolldown: Option<PathBuf>,
-    /// `dupin.main`, relative to the package, or `None` for a package that only contributes
-    /// shaders.
     pub output: Option<String>,
     pub sourcemap: Option<String>,
 }
 
-/// Bundles the package in `dir` into `dupin.main` when `package.json` names a `source`, then
-/// runs `validate` on the package. A failed bundle or validation puts back whatever `dupin.main`
-/// held before, so a broken build never replaces a working entry.
 pub fn build(
     dir: &Path,
     rolldown: Option<&Rolldown>,
@@ -117,16 +104,12 @@ pub(crate) fn missing_rolldown() -> Diagnostic {
     .hint("Add it to the package with `bun add -d rolldown` or `pnpm add -D rolldown`; Dupin never downloads a bundler.")
 }
 
-// Appended to the path's bytes rather than added as an extension, which would drop a trailing
-// separator and name a sibling's map: a failed build restores or removes this path.
 fn map_path(outfile: &Path) -> PathBuf {
     let mut map = outfile.as_os_str().to_owned();
     map.push(".map");
     PathBuf::from(map)
 }
 
-/// The package's own `rolldown.config.*`, relative to it. One the loader would read as
-/// extension code is refused, because its Node imports would fail every check and every load.
 fn own_config(dir: &Path) -> Result<Option<String>, Diagnostic> {
     let mut found: Vec<String> = std::fs::read_dir(dir)
         .into_iter()
@@ -148,8 +131,6 @@ fn own_config(dir: &Path) -> Result<Option<String>, Diagnostic> {
     Ok(found.into_iter().next())
 }
 
-/// Runs Rolldown in `dir` to write the package's `source` and its dependencies into `outfile`
-/// as one ES module, with the package's own Rolldown configuration or else [`CONFIG`].
 pub(crate) fn bundle(
     dir: &Path,
     package: &PackageInfo,
@@ -167,7 +148,6 @@ pub(crate) fn bundle(
     let unwritable = |error: std::io::Error| {
         Diagnostic::new("unwritable", format!("Couldn't create its folder: {error}")).file(&package.main)
     };
-    // Rolldown runs in `dir`, so a path relative to this process would be read from there.
     let outfile = std::path::absolute(outfile).map_err(unwritable)?;
     if let Some(parent) = outfile.parent() {
         std::fs::create_dir_all(parent).map_err(unwritable)?;
@@ -238,7 +218,6 @@ pub(crate) fn bundle(
     Ok(())
 }
 
-/// Waits for `command`. `Ok(None)` means it succeeded, `Ok(Some(stderr))` that it failed.
 fn run(command: &mut Command) -> std::io::Result<Option<String>> {
     let mut child = command
         .stdin(Stdio::null())
@@ -274,7 +253,6 @@ fn run(command: &mut Command) -> std::io::Result<Option<String>> {
     }
 }
 
-/// Rolldown's error output without the JavaScript stack traces under each error.
 pub(crate) fn summarize(stderr: &str) -> String {
     let lines: Vec<&str> = stderr
         .lines()
@@ -291,7 +269,6 @@ pub(crate) fn summarize(stderr: &str) -> String {
     format!("{}…", &text[..text.floor_char_boundary(MAX_REPORTED_ERROR_BYTES)])
 }
 
-/// The module and the Node built-in it imports, from the report [`CONFIG`] writes.
 pub(crate) fn node_builtin_import(report: &[u8]) -> Option<(String, String)> {
     let report: Value = serde_json::from_slice(report).ok()?;
     let found = report.get("nodeBuiltin")?;

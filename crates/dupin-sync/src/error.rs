@@ -1,20 +1,13 @@
 use std::fmt;
 use std::io;
 
-/// Why a folder can't hold a vault.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refusal {
-    /// The folder is Dupin's data directory or inside it.
     InsideDataDirectory,
-    /// The folder holds Dupin's data directory, which would put the local store and the
-    /// plaintext settings file in the synced folder.
     ContainsDataDirectory,
-    /// A network file system without atomic rename (SMB, AFP, WebDAV).
     NetworkFileSystem(String),
-    /// NFS, refused unless the user overrides it.
     Nfs,
     NotADirectory,
-    /// The folder already holds a vault; join it instead of creating another.
     HoldsAVault,
 }
 
@@ -39,18 +32,12 @@ pub enum Error {
     Io(io::Error),
     Storage(dupin_storage::Error),
     Refused(Refusal),
-    /// No vault header in the folder, or none has arrived yet.
     NoVault,
-    /// A vault header that can't be parsed or doesn't authenticate under the key.
     BadHeader(String),
-    /// The header asks for key derivation weaker than Dupin accepts, or absurdly expensive.
     UnacceptableKdf(String),
     WrongPassphrase,
-    /// Neither the shared Keychain item nor a passphrase can open the vault.
     KeyUnavailable,
-    /// The vault or a file in it was written by a newer Dupin.
     NewerFormat,
-    /// A platform key store failed.
     KeyStore(String),
 }
 

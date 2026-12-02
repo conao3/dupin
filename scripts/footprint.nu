@@ -48,7 +48,6 @@ def main [
     $runs
 }
 
-# Run Dupin headless and return its peak physical footprint, as `/usr/bin/time -l` reports it.
 def --wrapped peak-footprint [bin: path, ...args: string]: nothing -> filesize {
     let result = ^/usr/bin/time -l $bin ...$args | complete
     if $result.exit_code != 0 {

@@ -1,20 +1,12 @@
-//! Switching the keyboard input source while the panel shows, as Alfred's "Force Keyboard"
-//! does: typing a query through a Japanese input method leaves it in composition, which a
-//! launcher never sees until it is committed.
-
 use std::ffi::{c_ulong, c_void};
 
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_foundation::{NSDictionary, NSString};
 
-/// Which input source the panel types with.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Target {
-    /// Leave a source that types ASCII alone; from one that doesn't (a Japanese input
-    /// method's kana mode), switch to the most recently used one that does.
     Ascii,
-    /// A source by its identifier, such as `com.apple.keylayout.ABC`.
     Id(String),
 }
 
@@ -62,7 +54,6 @@ const KEY_ACTION_DOWN: u16 = 0;
 const COMMAND_MODIFIER_STATE: u32 = 1;
 const NO_DEAD_KEYS_MASK: u32 = 1;
 
-/// An input source this module holds a reference to. Main thread only, like the TIS calls.
 struct Source(CFTypeRef);
 
 impl Drop for Source {
@@ -73,7 +64,6 @@ impl Drop for Source {
 }
 
 impl Source {
-    /// Takes ownership of a +1 reference; None for null.
     fn owned(ptr: CFTypeRef) -> Option<Source> {
         (!ptr.is_null()).then_some(Source(ptr))
     }
@@ -83,7 +73,6 @@ impl Source {
         unsafe { CFEqual(self.0, other.0) != 0 }
     }
 
-    /// Whether the source types ASCII as it is (ABC, US, an input method's Roman mode).
     fn types_ascii(&self) -> bool {
         // SAFETY: A live input source and a property key constant; the returned CFBoolean is
         // owned by the source (a Get, not a Copy).
@@ -94,7 +83,6 @@ impl Source {
     }
 }
 
-/// The input source that was active before the panel switched it, to put back on hide.
 pub struct Previous(Source);
 
 impl Previous {
@@ -106,17 +94,12 @@ impl Previous {
     }
 }
 
-/// Switch to `target`, returning the source to restore, or None when nothing changed (it is
-/// already active, can't be found, or this isn't the main thread).
 pub fn select(target: &Target) -> Option<Previous> {
     MainThreadMarker::new()?;
     // SAFETY: TIS on the main thread; every returned reference is owned by a `Source`.
     unsafe {
         let current = Source::owned(TISCopyCurrentKeyboardInputSource())?;
         let wanted = match target {
-            // Switch only away from a source that can't type ASCII. Switching between two that
-            // can (US to ABC) gains nothing, and keys typed while the switch lands can be lost:
-            // the end-to-end test typed "calculator" right after the hotkey and got "caclator".
             Target::Ascii if current.types_ascii() => return None,
             Target::Ascii => Source::owned(TISCopyCurrentASCIICapableKeyboardInputSource())?,
             Target::Id(id) => find(id)?,
@@ -148,7 +131,6 @@ pub(crate) fn command_v_key() -> u16 {
         let keyboard_type = u32::from(LMGetKbdType());
         key_for_v(|key| {
             let (mut dead_key_state, mut length, mut character) = (0, 0, 0);
-            // Dvorak–QWERTY ⌘ uses a separate layer when Command is held.
             let status = UCKeyTranslate(
                 layout,
                 key,
@@ -172,8 +154,6 @@ fn key_for_v(mut translate: impl FnMut(u16) -> Option<u16>) -> u16 {
         .unwrap_or(ANSI_V)
 }
 
-/// The installed, enabled input source with this identifier.
-///
 /// # Safety
 ///
 /// Main thread only.

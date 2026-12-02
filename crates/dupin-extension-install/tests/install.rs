@@ -1,5 +1,3 @@
-//! Installs from fixture Git repositories and folders on disk; nothing here touches the network.
-
 use dupin_spawn::Command;
 use std::assert_matches;
 use std::path::{Path, PathBuf};
@@ -8,7 +6,6 @@ use dupin_extension_install::{
     Change, Error, Git, GitHub, Installer, Integrity, Lock, LockStore, MemoryLock, State, guard_path,
 };
 
-/// Keeps the developer's own Git configuration out of the fixtures and the installer.
 const ISOLATION: [(&str, &str); 7] = [
     ("GIT_CONFIG_GLOBAL", "/dev/null"),
     ("GIT_CONFIG_NOSYSTEM", "1"),
@@ -553,7 +550,6 @@ fn a_failed_removal_keeps_the_package_locked() {
     fixture.commit("one");
     fixture.install(&fixture.url()).unwrap();
     let folder = fixture.installed("word-count");
-    // Moving a folder to another parent rewrites its `..` entry, which needs write access to it.
     std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o555)).unwrap();
     let error = fixture.installer.remove("word-count").unwrap_err();
     std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o755)).unwrap();

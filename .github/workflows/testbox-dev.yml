@@ -38,8 +38,6 @@ jobs:
         continue-on-error: true
         run: nix develop --command just warm-tests
 
-      # Commands sent to the box arrive over SSH, without the screen recording grant and Nix
-      # environment this job has. They run inside the job through this tmux server.
       - name: Start a tmux server in the job's session
         run: |
           nix profile install --inputs-from . llm-agents#agent-desktop nixpkgs#tmux nixpkgs#ffmpeg nixpkgs#coreutils nixpkgs#just \

@@ -1,19 +1,11 @@
-//! A form an extension's page shows. Dupin owns what is typed into it: the drafts, the order
-//! the fields take focus in and the check that required fields are filled in, and hands the
-//! extension the values only when the user submits it.
-
 use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Form {
     pub title: String,
     pub fields: Vec<Field>,
-    /// What the submit button says.
     pub submit_title: String,
-    /// The extension, by its ID as [`crate::Action::Extension`] names it, whose action takes
-    /// the values.
     pub extension: String,
-    /// The key of that extension's `actions` that takes the values.
     pub submit: String,
 }
 
@@ -31,26 +23,21 @@ pub enum FieldKind {
         required: bool,
         default: String,
         placeholder: Option<String>,
-        /// The most it may hold, in bytes.
         max_bytes: usize,
     },
     Checkbox {
         default: bool,
     },
     Select {
-        /// Each option's value and title.
         options: Vec<(String, String)>,
-        /// The index of the option chosen at first.
         default: usize,
     },
 }
 
-/// What one field holds.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Value {
     Text(String),
     Checkbox(bool),
-    /// The index of the chosen option.
     Select(usize),
 }
 
@@ -63,7 +50,6 @@ impl Field {
         }
     }
 
-    /// What is wrong with `value` for this field, as Dupin shows it under the field.
     fn problem(&self, value: &Value) -> Option<String> {
         match (&self.kind, value) {
             (
@@ -97,9 +83,6 @@ impl Field {
 }
 
 impl Form {
-    /// The values as the extension's submit receives them, by field ID, or what is wrong with
-    /// each field that isn't filled in as it must be. `values` holds one value per field, in
-    /// the fields' order.
     pub fn submission(
         &self,
         values: &[Value],
@@ -133,7 +116,6 @@ impl Form {
         }
     }
 
-    /// Whether `values` still fits the fields, so drafts made for an earlier answer can be kept.
     pub fn fits(&self, values: &[Value]) -> bool {
         values.len() == self.fields.len()
             && self.fields.iter().zip(values).all(|(field, value)| {

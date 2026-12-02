@@ -1,8 +1,3 @@
-//! `DUPIN_TRACE=1`: print when the launch hotkey is registered, how long each summon takes,
-//! from the hotkey handler to the first frame drawn after it, every drawn frame's offset, and
-//! each key and edit the query field sees, to stderr; in a recording, also the host of each held
-//! link macOS took. Off, it costs one branch.
-
 use std::cell::Cell;
 use std::sync::OnceLock;
 use std::time::Instant;
@@ -32,23 +27,18 @@ pub fn results_done(query: &str, items: usize) {
     }
 }
 
-/// A navigation key changed the selected result; the trace contains no result text.
 pub fn navigation(direction: &str, previous: usize, selected: usize) {
     if on() && previous != selected {
         eprintln!("dupin-trace: navigation {direction} moved selection {previous}->{selected}");
     }
 }
 
-/// macOS took a held link the user chose, in a recording, whose links are the fixtures'. Only
-/// its host is printed, and only in a recording: elsewhere even a host, such as a company's
-/// own `acme.zoom.us`, is the user's.
 pub fn held_link_opened(url: &str) {
     if on() && crate::recording::active() {
         eprintln!("dupin-trace: held link opened host={}", link_host(url));
     }
 }
 
-/// The host of `url`, without user info, a port or anything after it.
 fn link_host(url: &str) -> &str {
     let authority = url.split_once("://").map_or("", |(_, rest)| {
         rest.split(['/', '?', '#', '\\']).next().unwrap_or_default()
@@ -82,7 +72,6 @@ thread_local! {
     static SUMMONED: Cell<Option<Instant>> = const { Cell::new(None) };
 }
 
-/// The hotkey is live: a key press from now on summons the panel.
 pub fn registered(accelerator: &str) {
     if on() {
         eprintln!(
@@ -92,7 +81,6 @@ pub fn registered(accelerator: &str) {
     }
 }
 
-/// The hotkey asked for the panel.
 pub fn summoned() {
     if on() {
         SUMMONED.set(Some(Instant::now()));
@@ -100,7 +88,6 @@ pub fn summoned() {
     }
 }
 
-/// `App::on_frame_encoded`.
 pub fn frame(f: &FrameEncoded) {
     if !on() {
         return;
@@ -117,29 +104,24 @@ pub fn frame(f: &FrameEncoded) {
     }
 }
 
-/// Milliseconds since the Unix epoch, to line the trace up with other processes' clocks.
 fn wall_ms() -> f64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0.0, |d| d.as_secs_f64() * 1000.0)
 }
 
-/// A global hotkey reached Dupin.
 pub fn hotkey(shortcut: &str) {
     if on() {
         eprintln!("dupin-trace: hotkey fired {shortcut} wall={:.3}", wall_ms());
     }
 }
 
-/// A key the panel saw, before Dupin's handler decides on it.
 pub fn key(ev: &rune::KeyEvent) {
     if on() {
         eprintln!("dupin-trace: key {} wall={:.3}", key_label(ev), wall_ms());
     }
 }
 
-/// The key's kind and modifiers. Typed text loses its characters: the key can belong to a
-/// script argument or a picker filter, and the trace ends up in uploaded e2e artifacts.
 fn key_label(ev: &rune::KeyEvent) -> String {
     let key = match &ev.key {
         rune::Key::Text(_) => "Text".to_owned(),
@@ -162,7 +144,6 @@ fn key_label(ev: &rune::KeyEvent) -> String {
     }
 }
 
-/// The query field's text after an edit.
 pub fn edited(text: &str) {
     if on() {
         eprintln!("dupin-trace: edited {text:?} wall={:.3}", wall_ms());

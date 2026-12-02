@@ -1,6 +1,3 @@
-//! Rows for the commands the main search's query is a keyword of, or the start of one, so a
-//! keyword can be found by typing it.
-
 use std::collections::HashMap;
 
 use crate::{Accessory, Action, CommandId, Item, ItemAction, KeywordEntry, KeywordTarget, Payload, View};
@@ -8,14 +5,9 @@ use crate::{Accessory, Action, CommandId, Item, ItemAction, KeywordEntry, Keywor
 use super::search::Presentation;
 use super::{SearchLocation, Session};
 
-/// The origin of these rows, which no provider answers.
 const KEYWORDS: &str = "launcher.keywords";
-/// The query that lists every command and its keywords.
 const LIST: &str = "?";
-/// The most rows a query that is not [`LIST`] adds.
 const MAX_SUGGESTIONS: usize = 3;
-/// Shorter than this, an exact keyword leads the results only when no other command's
-/// keyword starts with the query, so one or two letters keep the best app first.
 const LEADING_CHARS: usize = 3;
 const MAX_TAGS: usize = 3;
 pub(crate) const ACTION: &str = "keyword";
@@ -24,7 +16,6 @@ pub(super) fn origin() -> CommandId {
     CommandId::new(KEYWORDS).expect("a valid command ID")
 }
 
-/// A command the query reaches, and the keyword that does.
 struct Suggestion {
     entry: KeywordEntry,
     keyword: String,
@@ -39,7 +30,6 @@ impl Session {
             && self.search.command == *self.commands.default()
     }
 
-    /// Works out the rows for the current query, before any provider answers it.
     pub(super) fn suggest(&mut self) {
         self.search.suggestions.clear();
         self.search.leading = 0;
@@ -89,12 +79,6 @@ impl Session {
     }
 }
 
-/// The commands whose keywords start with `query`, best first, and how many lead the results.
-///
-/// An exact keyword ranks first and leads once the query has [`LEADING_CHARS`] characters, or
-/// sooner when no other command's keyword starts with it (`d`, `in`); a keyword the query only
-/// starts follows the best result. A web search's own alias already shows its row first, so it
-/// adds none.
 fn matching(entries: Vec<KeywordEntry>, query: &str) -> (Vec<Suggestion>, usize) {
     let starts = |keyword: &str| {
         keyword
@@ -130,7 +114,6 @@ fn matching(entries: Vec<KeywordEntry>, query: &str) -> (Vec<Suggestion>, usize)
             .then_with(|| a.entry.title.cmp(&b.entry.title))
     });
     suggestions.truncate(MAX_SUGGESTIONS);
-    // An alias for an app or file is the user's own shorthand for it, so it always leads.
     let leads = suggestions.first().is_some_and(|first| {
         first.exact
             && (query.chars().count() >= LEADING_CHARS
@@ -140,13 +123,11 @@ fn matching(entries: Vec<KeywordEntry>, query: &str) -> (Vec<Suggestion>, usize)
     (suggestions, usize::from(leads))
 }
 
-/// The row for `suggestion`, and the keywords it shows as tags, the one typed first.
 fn row(suggestion: Suggestion) -> (Item, Vec<Accessory>) {
     let Suggestion { entry, keyword, .. } = suggestion;
     let mut keywords = vec![keyword.clone()];
     keywords.extend(entry.keywords.iter().filter(|other| **other != keyword).cloned());
     if let KeywordTarget::Path(path) = entry.target {
-        // Typing its alias shows the app or file; Space after it does nothing more.
         let mut item = Item::path(path, entry.title, Vec::new());
         item.record_usage = false;
         return (item, vec![Accessory::Tag(keyword)]);
@@ -176,7 +157,6 @@ fn row(suggestion: Suggestion) -> (Item, Vec<Accessory>) {
     (item, tags)
 }
 
-/// How a row shows a keyword: what to type, then Space.
 pub fn keyword_tag(keyword: &str) -> String {
     if keyword.is_empty() {
         "Space".into()

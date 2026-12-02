@@ -1,9 +1,3 @@
-# Third-party code and data Dupin.app ships that isn't a Cargo crate. packaging/notices.nu adds
-# each entry to the app's third-party notices; checks.licences holds `licence` to deny.toml's
-# allow-list (or `data-licences` below), `text` and `files` to files that exist, and every
-# shipped file that names a copyright holder or licence other than Dupin's to an entry here.
-
-# Licences for data rather than code, which the app reads but never runs or links.
 data-licences = ["CC-BY-3.0-US", "CC-BY-4.0"]
 
 [[material]]
@@ -56,9 +50,6 @@ copyright = ["Copyright (c) 2018 Daniel Miessler"]
 text = "packaging/licences/MIT.txt"
 files = ["crates/dupin-sync/data/common_passwords.txt"]
 
-# Crates whose package carries no licence text cargo-about can identify, so it falls back to the
-# licence's template, without the copyright line the licence asks to be kept. Each names the
-# holders the crate's repository's licence file names; `[]` where that file names none.
 [[crate]]
 names = [
 	"rune",
@@ -75,7 +66,6 @@ names = [
 ]
 copyright = ["Copyright (c) 2026 Anomaly"]
 
-# Rune's theme crate carries OpenCode's icons and tokens.
 [[crate]]
 names = ["rune-theme-opencode"]
 copyright = ["Copyright (c) 2026 Anomaly", "Copyright (c) 2025 opencode"]

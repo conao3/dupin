@@ -1,11 +1,6 @@
-//! Moving a staged package into the extensions directory so the launcher's watcher never sees a
-//! half-written folder, or, on macOS, a moment without the package.
-
 use std::io;
 use std::path::Path;
 
-/// Puts `staged` at `target`. When `target` exists, the two swap, so `staged` then holds the
-/// previous package for the caller to delete.
 pub(crate) fn swap_into(staged: &Path, target: &Path) -> io::Result<()> {
     if target.symlink_metadata().is_err() {
         return std::fs::rename(staged, target);

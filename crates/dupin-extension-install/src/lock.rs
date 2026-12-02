@@ -1,8 +1,3 @@
-//! The installed extensions list: what `dupin ext install` placed, pinned by commit and content
-//! hash, with the scopes each package requests. The broker's grants, not the list, hold what
-//! the user granted. The host keeps it, through a [`LockStore`]; nothing here writes it to a
-//! file.
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -13,14 +8,12 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 
 const VERSION: u32 = 1;
-/// The most packages the list holds, so it stays small enough to hand between processes whole.
 pub const MAX_PACKAGES: usize = 256;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Lock {
     version: u32,
-    /// By package name, which is also the folder name in the extensions directory.
     #[serde(default)]
     pub packages: BTreeMap<String, Entry>,
 }
@@ -28,22 +21,16 @@ pub struct Lock {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Entry {
-    /// `github:owner/repo`, a Git URL, or an absolute folder path, without a ref.
     pub source: String,
-    /// The tag or branch the commit was resolved from, if any.
     #[serde(default, rename = "ref", skip_serializing_if = "Option::is_none")]
     pub rev: Option<String>,
-    /// The resolved commit SHA; absent for a folder source.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub commit: Option<String>,
     pub content_hash: String,
-    /// RFC 3339, UTC.
     pub installed_at: String,
     pub version: String,
-    /// `None` for a shader pack, which answers no keyword.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub keyword: Option<String>,
-    /// The scopes the package's manifest requests.
     #[serde(default)]
     pub requested: Vec<String>,
 }
@@ -56,8 +43,6 @@ impl Lock {
         }
     }
 
-    /// Checks a list handed over from elsewhere: this version, package names that are folder
-    /// names, and no more than [`MAX_PACKAGES`].
     pub fn validate(&self) -> Result<(), Error> {
         if self.version != VERSION {
             return Err(Error::new(
@@ -89,11 +74,8 @@ impl Lock {
     }
 }
 
-/// Where the installed extensions list is kept. Reading one that exists but can't be read is
-/// an error, never an empty list: the launcher keeps every listed folder off while it stands.
 pub trait LockStore: Send + Sync {
     fn read(&self) -> Result<Lock, Error>;
-    /// Replaces the list with `lock`.
     fn write(&self, lock: &Lock) -> Result<(), Error>;
 }
 
@@ -123,7 +105,6 @@ struct Memory {
     unreadable: Option<Error>,
 }
 
-/// A list kept in memory, for tests and fixtures. Clones share it.
 #[derive(Clone, Debug)]
 pub struct MemoryLock(Arc<Mutex<Memory>>);
 
@@ -141,7 +122,6 @@ impl MemoryLock {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Makes every read fail with `error` while it is set.
     pub fn set_unreadable(&self, error: Option<Error>) {
         self.memory().unreadable = error;
     }
@@ -163,8 +143,6 @@ impl LockStore for MemoryLock {
     }
 }
 
-/// Serializes `dupin ext` commands that change the extensions directory or the list, by an
-/// advisory lock on an empty file.
 pub(crate) struct Guard {
     _file: std::fs::File,
 }
@@ -181,15 +159,12 @@ impl Guard {
             .write(true)
             .open(path)
             .map_err(|error| Error::io("io-error", format!("open {}", path.display()), error))?;
-        // Waits rather than failing fast: a child spawned elsewhere in this process can hold a
-        // duplicate of an earlier guard's descriptor for a moment after that guard is dropped.
         file.lock()
             .map_err(|error| Error::io("io-error", format!("lock {}", path.display()), error))?;
         Ok(Self { _file: file })
     }
 }
 
-/// The guard file `dupin ext` commands take turns on, in `dir`.
 pub fn guard_path(dir: &Path) -> PathBuf {
     dir.join("extensions.lock.guard")
 }
@@ -201,7 +176,6 @@ pub(crate) fn now() -> String {
 fn rfc3339(time: SystemTime) -> String {
     let seconds = time.duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs());
     let (days, rest) = (seconds / 86_400, seconds % 86_400);
-    // Howard Hinnant's days-to-civil conversion.
     let z = days as i64 + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z - era * 146_097;

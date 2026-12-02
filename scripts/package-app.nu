@@ -1,13 +1,5 @@
 #!/usr/bin/env nu
 
-# Turn the Nix-built Dupin.app into a release: give it the channel's version and update feed,
-# sign it with a Developer ID, notarize and staple it, and write <out>/Dupin.zip (what the
-# updater installs), <out>/Dupin.dmg (what people download by hand) and <out>/update.json for
-# the GitHub release.
-#
-# Signing needs the Developer ID Application identity in a keychain. Notarizing needs an App
-# Store Connect API key: NOTARY_KEY_PATH (the .p8 file), NOTARY_KEY_ID and NOTARY_ISSUER.
-# Without `--notarize` the zip is signed but not notarized, for trying the bundle locally.
 use ./unlink-store.nu
 
 def main [
@@ -21,7 +13,6 @@ def main [
     cd $root
     let repo = "dupinapp/dupin"
     let base = cat VERSION | str trim
-    # Commits along main only grow, so the count orders builds across both channels.
     let build = ^git rev-list --count HEAD | str trim
     let release = match $channel {
         stable => {
@@ -38,13 +29,11 @@ def main [
     }
 
     let built = if $app != null { $app } else {
-        # The one build with the telemetry collector's address compiled in (docs/features/telemetry.md).
         ^nix build .#dupin-release --no-link --print-out-paths | str trim | path join Applications/Dupin.app
     }
     rm --recursive --force $out
     mkdir $out
     let bundle = $out | path join Dupin.app
-    # The store copy is read-only; the release copy is edited and signed.
     ^/usr/bin/ditto $built $bundle
     ^chmod -R u+w $bundle
 
@@ -73,9 +62,6 @@ def main [
     }
     ^/usr/bin/ditto -c -k --keepParent $bundle $zip
 
-    # Opening a downloaded zip leaves Dupin.app in Downloads, where App Translocation runs it
-    # from a read-only copy that can't update itself; a disk image asks to drag it to
-    # Applications first.
     let dmg = $out | path join Dupin.dmg
     ^nix shell --inputs-from $root nixpkgs#python3Packages.dmgbuild --command dmgbuild -s packaging/dmg/settings.py -D $"app=($bundle)" -D $"background=(dmg-background)" Dupin $dmg
     ^/usr/bin/codesign --force --timestamp --sign $identity $dmg
@@ -95,14 +81,10 @@ def main [
     $feed
 }
 
-# The bundled extensions stay those of the build, the only ones its binary sealed. Their files
-# are read-only again, so nothing edits them in place; folders stay writable, or the updater
-# couldn't delete the bundle it replaces.
 def bundle-extensions [target: path]: nothing -> nothing {
     ^find $target -type f -exec chmod a-w '{}' +
 }
 
-# The disk image's window background, at 1x and 2x in one TIFF so Finder picks the sharp one.
 def dmg-background []: nothing -> string {
     let rendered = ^nix build --no-link --print-out-paths .#dmg-background | str trim
     let tiff = mktemp --suffix .tiff

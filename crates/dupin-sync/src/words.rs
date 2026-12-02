@@ -1,14 +1,8 @@
-//! The word list generated passphrases are drawn from. It is data under CC BY 3.0 US, so it
-//! ships as a file of its own beside the binary, which the host reads and hands in.
-
-/// Words for passphrases, one per line, all distinct.
 pub struct WordList(Vec<String>);
 
-/// The EFF long list's size: six words from it give about 77 bits.
 pub const WORDS: usize = 7776;
 
 impl WordList {
-    /// Checks a list the host read: exactly 7,776 distinct lowercase words.
     pub fn parse(text: &str) -> Result<Self, String> {
         let words: Vec<String> = text.lines().map(str::to_owned).collect();
         if words.len() != WORDS {

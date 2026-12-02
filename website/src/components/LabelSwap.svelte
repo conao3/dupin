@@ -4,7 +4,6 @@
 	let { labels, current }: { labels: { id: string; content: Snippet }[]; current: string } = $props();
 </script>
 
-<!-- Every label shares one grid cell, so a button sizes to its widest label whichever is showing. -->
 <span class="label-swap">
 	{#each labels as label (label.id)}
 		<span class="label" data-label={label.id} aria-hidden={label.id === current ? undefined : 'true'}>

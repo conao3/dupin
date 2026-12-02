@@ -1,10 +1,3 @@
-//! Global shortcuts for the panel and configured targets.
-//! On a first run, the welcome in Settings explains panel shortcut registration failures.
-//!
-//! What can't be detected: another app holding the chord through a non-exclusive Carbon
-//! registration (Raycast's, for one). Both registrations succeed and macOS delivers the key
-//! to one of them, so the README asks users to unassign ⌘Space elsewhere first.
-
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -118,7 +111,6 @@ impl Binding {
         )
     }
 
-    /// Without `announce`, leave it to the welcome to present the failure.
     pub fn register_at_launch(&self, config: &Config, announce: bool) {
         let problems: Vec<_> = LauncherShortcut::ALL
             .into_iter()
@@ -165,10 +157,6 @@ impl Binding {
                 problem: LaunchProblem::AssignedToPanel,
             });
         }
-        // Carbon only refuses a chord another app grabbed exclusively. macOS's own shortcuts
-        // (Spotlight's ⌘Space) take the key first without making registration fail, so ask who
-        // holds it beforehand. Register anyway: freeing the chord later then works without a
-        // restart.
         let owner = self.owner(&shortcut);
         let problem = match self.register(&shortcut) {
             Ok(id) => {
@@ -269,7 +257,6 @@ impl Binding {
                 }
             }
         }
-        // A pending disk save may fail. Hold its new chords without dispatching their actions.
         if reserve {
             targets.extend(state.targets.clone());
         }
@@ -384,8 +371,6 @@ impl Binding {
             .map(|owner| format!("{} is used by {owner}.", shortcut.keycaps().join("")))
     }
 
-    /// Why another app, or macOS, keeps `shortcut` from a binding recorded in Settings; none
-    /// for a chord Dupin holds itself, which config.toml then says who has.
     pub fn used_elsewhere(&self, shortcut: &Shortcut) -> Option<String> {
         let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         if state.ids.contains_key(shortcut) {
@@ -461,8 +446,6 @@ pub fn binding_targets(config: &Config) -> HashMap<Shortcut, &HotkeyTarget> {
         .collect()
 }
 
-/// Gives each command in `registry` that a `target = "dupin"` binding without a query opens
-/// that binding's shortcut, for the rows naming the command to show.
 pub fn mark_shortcuts(config: &Config, registry: &mut dupin_core::CommandRegistry) {
     let registered = registry.ids();
     for (accelerator, target) in &config.bindings {
@@ -482,8 +465,6 @@ pub fn mark_shortcuts(config: &Config, registry: &mut dupin_core::CommandRegistr
     }
 }
 
-/// What in `config` already uses `shortcut`, in words, leaving out the binding written
-/// `except`.
 pub fn holder(config: &Config, shortcut: &Shortcut, except: Option<&str>) -> Option<String> {
     if let Some(kind) = LauncherShortcut::ALL
         .into_iter()
@@ -569,12 +550,8 @@ fn insert_target(
     }
 }
 
-/// Whether what a `target = "dupin"` binding addresses is there now; `Err(None)` while the
-/// extensions that may answer it are still loading.
 pub type Commands<'a> = &'a dyn Fn(&Address) -> Result<(), Option<String>>;
 
-/// What the bindings whose script or command is missing need, which leaves them out until it
-/// appears. Without a catalogue, or while a command may still load, they are left out quietly.
 fn filter_unavailable(
     targets: &mut HashMap<Shortcut, Target>,
     scripts: Option<&Catalog>,
@@ -618,8 +595,6 @@ fn sync<Id: Copy>(
     unregister: impl Fn(Id) -> Result<(), ShortcutError>,
     mut skip: impl FnMut(&Shortcut, &ShortcutError) -> bool,
 ) -> Result<(), (Shortcut, ShortcutError)> {
-    // Keep current registrations until all new chords have been acquired. A chord that
-    // changes target keeps its registration, so two bindings can swap on reload.
     for shortcut in targets.keys() {
         if let std::collections::hash_map::Entry::Vacant(slot) = ids.entry(shortcut.clone()) {
             match register(shortcut) {
@@ -686,7 +661,6 @@ fn notify(message: &str) {
     }
 }
 
-/// `cmd+space` as macOS writes it: ⌘Space.
 pub fn keycaps(accelerator: &str) -> String {
     let mut out = String::new();
     for part in accelerator.split('+').map(str::trim) {

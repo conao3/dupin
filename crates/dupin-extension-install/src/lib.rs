@@ -1,12 +1,3 @@
-//! Installs Dupin extension packages from GitHub, Git or a local folder into the extensions directory,
-//! pins each one in the installed extensions list the host keeps through a [`LockStore`], and
-//! detects a package whose files changed after install.
-//!
-//! The launcher calls [`Integrity::check`] while it scans the extensions directory; `dupin ext`
-//! drives an [`Installer`]. Grants aren't kept here: the capability broker owns them. Nothing here runs
-//! package code, a package manager, or anything a repository supplies, and a `github:` source
-//! needs no Git.
-
 mod discover;
 mod error;
 mod git;
@@ -38,45 +29,30 @@ use source::Source;
 use lock::Guard;
 use tree::{Listing, Stage};
 
-/// Answers who already uses a keyword outside the extensions directory, such as `in` or a web
-/// search keyword, or `None` when it is free.
 pub type Taken<'a> = &'a dyn Fn(&str) -> Option<String>;
 
-/// Each package an update or sync touched, by name, with what happened to it.
 pub type Outcomes = Vec<(String, Result<Change, Error>)>;
 
 pub struct Installer {
-    /// `$XDG_CONFIG_HOME/dupin/extensions`.
     pub extensions: PathBuf,
-    /// The installed extensions list.
     pub lock: Box<dyn LockStore>,
-    /// The file `dupin ext` commands take turns on, from [`guard_path`].
     pub guard: PathBuf,
-    /// For Git URLs other than `github:`.
     pub git: Git,
     pub github: GitHub,
-    /// The names of the packages bundled with the launcher, which no installed package may
-    /// take: one would replace the bundled package under its name.
     pub bundled: BTreeSet<String>,
 }
 
-/// What an install, update or sync did to one package.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Change {
     pub name: String,
     pub title: String,
     pub entry: Entry,
-    /// The lock entry it replaced.
     pub previous: Option<Entry>,
-    /// Scopes the new revision requests that the previous one didn't; the broker holds them
-    /// back until the user agrees.
     pub added: Vec<String>,
-    /// Scopes the previous revision requested and this one doesn't; their grants are dropped.
     pub removed: Vec<String>,
 }
 
 impl Change {
-    /// Whether the installed files stayed as they were.
     pub fn unchanged(&self) -> bool {
         self.previous.as_ref().is_some_and(|previous| {
             previous.content_hash == self.entry.content_hash && previous.commit == self.entry.commit
@@ -88,7 +64,6 @@ impl Change {
 pub enum State {
     Installed,
     Missing,
-    /// The folder no longer matches the lock, and the launcher keeps it off.
     Modified(String),
 }
 
@@ -101,16 +76,11 @@ pub struct Listed {
 
 struct Target<'a> {
     source: Source,
-    /// The installed package this replaces, for update and sync.
     name: Option<&'a str>,
-    /// The lock entry the result must reproduce, for sync.
     locked: Option<&'a Entry>,
 }
 
 impl Installer {
-    /// Installs `spec` (`github:owner/repo[@ref]`, a Git URL with an optional `@ref`, or a folder)
-    /// under its package name. Installing a package that is already installed replaces it, as an
-    /// update to the named revision would.
     pub fn install(&self, spec: &str, cwd: &Path, taken: Taken<'_>) -> Result<Change, Error> {
         let _guard = Guard::acquire(&self.guard)?;
         let source = Source::parse(spec, cwd)?;
@@ -124,8 +94,6 @@ impl Installer {
         )
     }
 
-    /// Moves `name`, or every installed package, to the newest version tag of its repository,
-    /// or its default branch when it has no version tag; a folder source is copied again.
     pub fn update(&self, name: Option<&str>, taken: Taken<'_>) -> Result<Outcomes, Error> {
         let _guard = Guard::acquire(&self.guard)?;
         let lock = self.lock.read()?;
@@ -153,8 +121,6 @@ impl Installer {
             .collect())
     }
 
-    /// Reinstalls every package whose folder is missing or no longer matches the lock, from the
-    /// locked commit, and checks the result has the locked content hash.
     pub fn sync(&self, taken: Taken<'_>) -> Result<Outcomes, Error> {
         let listed = self.list()?;
         let _guard = Guard::acquire(&self.guard)?;
@@ -181,7 +147,6 @@ impl Installer {
             .collect())
     }
 
-    /// Deletes an installed package and its lock entry, and with it the user's grants.
     pub fn remove(&self, name: &str) -> Result<Entry, Error> {
         let _guard = Guard::acquire(&self.guard)?;
         let mut lock = self.lock.read()?;
@@ -196,8 +161,6 @@ impl Installer {
                 error
             }
         })?;
-        // The folder goes first: a lock that drops the entry while the folder stays would leave
-        // it running as an unchecked, hand-made extension.
         let target = self.extensions.join(name);
         let stage = Stage::new(&self.extensions, "remove")?;
         let moved = target.symlink_metadata().is_ok();
@@ -214,7 +177,6 @@ impl Installer {
         Ok(entry)
     }
 
-    /// The locked packages and whether each folder still matches.
     pub fn list(&self) -> Result<Vec<Listed>, Error> {
         let lock = self.lock.read()?;
         Ok(lock
@@ -239,8 +201,6 @@ impl Installer {
     fn place(&self, target: Target<'_>, taken: Taken<'_>) -> Result<Change, Error> {
         let stage = Stage::new(&self.extensions, "install")?;
         let on = target.locked.and_then(|locked| locked.rev.as_deref());
-        // Downloads go outside the extensions folder, so the launcher's watcher doesn't rescan
-        // on every object Git writes.
         let fetched = match &target.source {
             Source::Path(folder) => {
                 copy_folder(folder, &stage)?;
@@ -346,7 +306,6 @@ impl Installer {
         let (mut entry, added, removed) =
             next_entry(&target.source, fetched, &package, hash, previous.as_ref());
         if let Some(locked) = target.locked {
-            // Sync fetches the locked commit by SHA, which names no tag or branch of its own.
             entry.rev.clone_from(&locked.rev);
         }
         let change = Change {
@@ -370,8 +329,6 @@ impl Installer {
 
         let before = lock.clone();
         lock.packages.insert(package.name.clone(), change.entry.clone());
-        // The lock goes first: the watcher rescans when the folder moves, and by then the lock
-        // already pins the new contents.
         self.lock.write(&lock)?;
         if let Err(error) = place::swap_into(&staged, &destination) {
             let _ = self.lock.write(&before);
@@ -421,8 +378,6 @@ fn not_installed(name: &str) -> Error {
     .hint("`dupin ext list` shows what `dupin ext install` installed.")
 }
 
-/// The lock entry for a newly placed package, and the scopes it adds and drops. The broker
-/// reconciles grants itself when the launcher loads the new revision.
 fn next_entry(
     source: &Source,
     fetched: Option<git::Fetched>,
@@ -458,9 +413,6 @@ fn next_entry(
     (entry, added, removed)
 }
 
-/// Checks a staged package before it is placed: its manifest, that its entry is a module the
-/// extension host runs without a build (JavaScript, or TypeScript it erases the types of), and
-/// that each shader it contributes is there.
 fn validate(folder: &Path) -> Result<Package, Error> {
     let package = manifest::read(folder)?;
     if let Some(main) = &package.main {
@@ -510,8 +462,6 @@ fn validate_entry(folder: &Path, main_path: &str) -> Result<(), Error> {
     Ok(())
 }
 
-/// The shader's file is a regular file of the package, short enough for the backdrop and UTF-8.
-/// Whether it compiles is the launcher's to say, as it is for a file in the shaders folder.
 fn validate_shader(folder: &Path, shader: &shaders::Shader) -> Result<(), Error> {
     let path = folder.join(&shader.file);
     let metadata = path.symlink_metadata().ok().filter(|metadata| metadata.is_file());
@@ -536,8 +486,6 @@ fn validate_shader(folder: &Path, shader: &shaders::Shader) -> Result<(), Error>
     Ok(())
 }
 
-/// Copies a folder's regular files into `stage`, skipping `.git` and the top-level
-/// `node_modules`, which a built package doesn't need.
 fn copy_folder(folder: &Path, stage: &Stage) -> Result<(), Error> {
     let metadata = folder.metadata().map_err(|error| {
         Error::new(

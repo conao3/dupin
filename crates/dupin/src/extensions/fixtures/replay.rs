@@ -1,8 +1,3 @@
-//! A fixture's steps replayed as the launcher would take them: queries under the keyword or on
-//! a page a view opened, rows chosen, actions run and the effects they return, pages opened and
-//! closed, and forms filled in and submitted, with what a person would press for each step, so
-//! `render` drives the headless launcher the same way.
-
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -18,33 +13,26 @@ use super::super::provider::{DETAIL_ROW, form_of, row_item};
 use super::super::{ACTION_DEADLINE, Extension, QUERY_DEADLINE, Role};
 use super::{Held, Press, Replay, StepResult, fixture_host, guest_environment, query_rows, record, services};
 
-/// The most pages the launcher keeps open above the keyword's own results.
 const MAX_DEPTH: usize = 8;
 
-/// A page a view opened, as the launcher holds it.
 struct Page {
     view: String,
     title: String,
     state: Value,
     query: String,
-    /// The row selected on the page below when this one opened, by ID, which closing it selects
-    /// again wherever it has moved to.
     below: Option<String>,
     answer: Option<ViewAnswer>,
     form: Option<Drafts>,
 }
 
-/// A form's drafts, as the launcher keeps them.
 struct Drafts {
     form: Form,
     values: Vec<form::Value>,
     errors: BTreeMap<String, String>,
-    /// The field focused, by index.
     focus: usize,
 }
 
 impl Drafts {
-    /// Shows `errors`, focusing the first field that has one, as the launcher does.
     fn show_errors(&mut self, errors: BTreeMap<String, String>) {
         if let Some(first) = self
             .form
@@ -78,7 +66,6 @@ impl Page {
         }
     }
 
-    /// The page as fixtures state it.
     fn outcome(&self, depth: usize) -> Value {
         let mut out = Map::new();
         out.insert("name".into(), self.view.clone().into());
@@ -143,7 +130,6 @@ impl Page {
     }
 }
 
-/// The launcher's state as a fixture replays it.
 struct Replayer<'a> {
     extension: &'a Extension,
     host: Host,
@@ -151,21 +137,17 @@ struct Replayer<'a> {
     preferences: Arc<Preferences>,
     held: Held<'a>,
     cancelled: &'a dyn Fn() -> bool,
-    /// What is typed under the keyword.
     query: Option<String>,
     pages: Vec<Page>,
     rows: Vec<Row>,
     selected: Option<usize>,
-    /// Whether the step asked again for what shows.
     changed: bool,
 }
 
-/// What a step did, beyond its outcome.
 #[derive(Default)]
 struct Done {
     problem: Option<String>,
     presses: Vec<Press>,
-    /// What shows changed, so the outcome states it.
     shown: bool,
 }
 
@@ -186,8 +168,6 @@ impl Done {
     }
 }
 
-/// Runs the steps in order through the fixture's host and broker bridge, stopping at the first
-/// that can't run.
 pub(super) fn replay(
     extension: &Extension,
     name: &str,
@@ -307,7 +287,6 @@ impl Replayer<'_> {
                     Ok(_) => {}
                     Err(error) => done.problem = record(error, outcome),
                 }
-                // A watch runs in the background: what shows changes only on the next search.
                 return done;
             }
             Action::Back => {
@@ -326,7 +305,6 @@ impl Replayer<'_> {
         done
     }
 
-    /// The rows and page on screen, as a step's outcome states them.
     fn describe(&self, outcome: &mut Map<String, Value>) {
         if let Some(page) = self.pages.last() {
             outcome.insert("view".into(), page.outcome(self.pages.len()));
@@ -337,9 +315,6 @@ impl Replayer<'_> {
         }
     }
 
-    /// What a person presses to replace what the query field holds with `query`: under the
-    /// keyword, or in the main search for a package a built-in answering there ships as, where a
-    /// leading space can't be typed, since it opens file search.
     fn retype(&self, query: &str) -> Vec<Press> {
         let main_search = crate::features::ported_role(&self.extension.id) == Role::MainSearch;
         let query = if main_search { query.trim_start() } else { query };
@@ -356,8 +331,6 @@ impl Replayer<'_> {
                 Some(typed) => typed.as_str(),
             },
         };
-        // The keyword is a chip once typed, so only the text after it is replaced; an empty
-        // field is left alone, since ⌫ there would leave the keyword or the page.
         if !typed.is_empty() {
             presses.push(Press::command("a"));
             presses.push(Press::key("Backspace"));
@@ -368,7 +341,6 @@ impl Replayer<'_> {
         presses
     }
 
-    /// Asks again for what shows now: the page on top's view, or the keyword's search.
     fn answer(&mut self, outcome: &mut Map<String, Value>) {
         self.changed = true;
         let answered = match self.pages.last() {
@@ -386,8 +358,6 @@ impl Replayer<'_> {
         self.rows = match answered {
             Ok(rows) => rows,
             Err(error) => {
-                // A page that fails keeps its last answer out of the outcome, as the launcher
-                // shows the failure instead.
                 if record(error, outcome).is_none()
                     && let Some(page) = self.pages.last_mut()
                 {
@@ -402,7 +372,6 @@ impl Replayer<'_> {
         }
     }
 
-    /// Asks the page on top's view, keeping a form's drafts while its fields stay the same.
     fn render(&mut self) -> Result<Vec<Row>, RunError> {
         let page = self.pages.last().expect("a page is open");
         let answer = self.host.view(
@@ -460,7 +429,6 @@ impl Replayer<'_> {
         Ok(rows)
     }
 
-    /// Opens `page` above what shows, as the launcher does.
     fn open(&mut self, mut page: Page, outcome: &mut Map<String, Value>) {
         if self.pages.len() >= MAX_DEPTH {
             outcome.insert(
@@ -481,7 +449,6 @@ impl Replayer<'_> {
         self.selected = (!self.rows.is_empty()).then_some(0);
     }
 
-    /// Closes the page on top, selecting again what was selected below it.
     fn close(&mut self, outcome: &mut Map<String, Value>) {
         let closed = self.pages.pop().expect("a page is open");
         self.answer(outcome);
@@ -493,8 +460,6 @@ impl Replayer<'_> {
 
     fn activate(&mut self, name: &str, outcome: &mut Map<String, Value>) -> Done {
         let row = self.selected.and_then(|index| self.rows.get(index)).cloned();
-        // The IDs the launcher gives the row's actions, which a step may name instead of a
-        // title, and where each one sits in the row's action panel.
         let chosen = row.as_ref().and_then(|row| {
             let shown = row_item(self.extension, row.clone(), false);
             row.actions
@@ -524,7 +489,6 @@ impl Replayer<'_> {
         match &action.effect {
             RowEffect::Paste { text } => {
                 let paste = Request::Clipboard(ClipboardAccess::Paste);
-                // The launcher copies instead, so the fixture sees what the user would.
                 if let Err(refused) =
                     self.world
                         .bridge
@@ -555,7 +519,6 @@ impl Replayer<'_> {
         done
     }
 
-    /// Runs `actions[handler](data)` on the page on top and carries out the effect it returns.
     fn run(
         &mut self,
         handler: &str,
@@ -574,8 +537,6 @@ impl Replayer<'_> {
             self.cancelled,
             &self.call(Trigger::Activation).services,
         );
-        // Dupin hands the bundled snippets package its changed snippets before the action
-        // that changed them answers, so what it shows next lists them.
         if let Some(snippets) = self.world.take_snippets() {
             let mut preferences = (*self.preferences).clone();
             preferences.extend(snippets);
@@ -601,8 +562,6 @@ impl Replayer<'_> {
             );
         };
         match effect {
-            // The launcher searches again after an action; under the keyword that only matters
-            // to a catalogue the action invalidated, which the next query step asks for.
             None | Some(ActionEffect::Toast { .. }) if !self.pages.is_empty() => self.answer(outcome),
             None | Some(ActionEffect::Toast { .. }) => {}
             Some(ActionEffect::Hide) => {
@@ -660,7 +619,6 @@ impl Replayer<'_> {
             return Done::problem("there is no form on screen to fill in".into());
         };
         let mut presses = Vec::new();
-        // Fills move through the form in order, from the field focused.
         let mut focus = drafts.focus;
         let count = drafts.form.fields.len();
         for (index, field) in drafts.form.fields.iter().enumerate() {
@@ -738,7 +696,6 @@ impl Replayer<'_> {
         {
             return Done::problem(format!("the form has no field `{unknown}`"));
         }
-        // Back to the first field, where a form opens with its focus.
         presses.extend(std::iter::repeat_n(Press::key("Tab"), (count - focus) % count));
         drafts.focus = 0;
         Done::pressing(presses)
@@ -768,7 +725,6 @@ impl Replayer<'_> {
     }
 }
 
-/// What a person presses to choose the row's action at `index` from its action panel.
 fn choose(index: usize, action: &RowAction) -> Vec<Press> {
     let mut presses = vec![Press::command("k")];
     presses.extend(std::iter::repeat_n(Press::key("Down"), index));

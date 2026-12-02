@@ -70,7 +70,6 @@ fn session() -> Session {
 
 type Shown = Vec<(String, Vec<String>)>;
 
-/// The main search for `query` once apps answered with `apps`: each row's title and tags.
 fn shown(session: &mut Session, query: &str, apps: &[&str]) -> Shown {
     let generation = session
         .set_query(query)
@@ -117,14 +116,11 @@ fn an_exact_keyword_leads_and_the_start_of_one_follows_the_best_app() {
     assert_eq!(titles(&rows), ["Calculator", "Calendar", "Calendar"]);
     assert_eq!(s.origins()[1].as_str(), KEYWORDS);
 
-    // `c` starts two commands' keywords and is neither, so both follow the best app.
     let rows = shown(&mut s, "c", &["Chess", "Calculator"]);
     assert_eq!(titles(&rows), ["Chess", "Calendar", "Clipboard", "Calculator"]);
 
-    // A letter that only starts a keyword keeps the app first, even the only command it starts.
     assert_eq!(titles(&shown(&mut s, "e", &["Excel"])), ["Excel", "Emoji"]);
 
-    // A short keyword leads when no other command's keyword starts with it.
     let rows = shown(&mut s, "d", &["Discord"]);
     assert_eq!(titles(&rows), ["Dictionary", "Discord"]);
     assert_eq!(rows[0].1, ["d ␣", "define ␣"]);
@@ -132,7 +128,6 @@ fn an_exact_keyword_leads_and_the_start_of_one_follows_the_best_app() {
     assert_eq!(titles(&rows), ["Dictionary", "Default Folder"]);
     assert_eq!(rows[0].1, ["define ␣", "d ␣"]);
 
-    // With nothing else found, the commands are the results.
     assert_eq!(titles(&shown(&mut s, "emo", &[])), ["Emoji"]);
     assert_eq!(titles(&shown(&mut s, "safari", &["Safari"])), ["Safari"]);
 }
@@ -191,7 +186,6 @@ fn enter_and_tab_on_a_command_row_type_its_keyword_and_space() {
         assert_eq!(s.command_id().as_str(), "calendar.events");
         assert!(!effects.contains(&Effect::SaveHistory));
 
-        // A web search's alias stays in the query, as typing it and Space leaves it.
         let mut s = session();
         shown(&mut s, "g", &["Grapher"]);
         s.intent(Intent::Down).unwrap();
@@ -224,7 +218,6 @@ fn a_question_mark_lists_every_command_and_its_keywords() {
     })
     .collect();
     assert_eq!(rows, expected);
-    // Files is what Space on an empty query enters.
     while s.selected_item().unwrap().display_title() != "Files" {
         s.intent(Intent::Down).unwrap();
     }
@@ -241,7 +234,6 @@ fn only_a_query_in_the_main_search_suggests() {
     let mut s = session();
     assert!(titles(&shown(&mut s, "cal x", &[])).is_empty());
 
-    // Under a command, its keyword is just text.
     let mut s = session();
     s.set_query("cal ");
     assert_eq!(s.command_id().as_str(), "calendar.events");
@@ -292,7 +284,6 @@ fn an_app_alias_leads_with_its_app_shown_once() {
         firefox.action(firefox.primary.as_deref().unwrap()),
         Some(&Action::Open("/Applications/Firefox.app".into()))
     );
-    // A shorthand for a web search is listed with it, and starting it shows the search.
     let rows = shown(&mut s, "go", &["Grapher"]);
     assert_eq!(titles(&rows), ["Grapher", "Search Google"]);
     assert_eq!(rows[1].1, ["goo ␣", "g ␣"]);

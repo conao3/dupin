@@ -1,6 +1,3 @@
-//! The files of a package on their way into the extensions directory, checked against the
-//! limits before any of them is written.
-
 use std::collections::BTreeSet;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -13,12 +10,9 @@ pub const MAX_TOTAL_BYTES: u64 = 16 * 1024 * 1024;
 pub const MAX_PATH_BYTES: usize = 512;
 pub const MAX_DEPTH: usize = 16;
 
-/// What a source lists before its contents are read, so limits fail fast.
 pub(crate) struct Listing {
     files: usize,
     bytes: u64,
-    /// Lowercased paths, because APFS is case-insensitive by default and two names that differ
-    /// only in case would overwrite each other.
     files_folded: BTreeSet<String>,
     dirs_folded: BTreeSet<String>,
 }
@@ -84,7 +78,6 @@ fn collision(path: &str) -> Error {
     .file(path)
 }
 
-/// A relative path of plain components, within the length and depth limits, with no `.git`.
 pub(crate) fn check_path(path: &str) -> Result<(), Error> {
     let invalid = |message: &str| Error::new("invalid-package-path", message.to_owned()).file(path);
     if path.is_empty() || path.len() > MAX_PATH_BYTES {
@@ -108,8 +101,6 @@ pub(crate) fn check_path(path: &str) -> Result<(), Error> {
     Ok(())
 }
 
-/// A hidden folder in the extensions directory that a package is written into before it is
-/// renamed into place. The extensions scanner skips names that start with a dot.
 pub(crate) struct Stage {
     pub(crate) root: PathBuf,
 }

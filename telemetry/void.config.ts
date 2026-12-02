@@ -1,7 +1,5 @@
 import { defineConfig } from 'void/config';
 
-// The rollups' KV namespace, which deploying needs and nothing else does. Its ID is not a secret;
-// the deploy workflow passes the repository variable of the same name (see README.md).
 const rollupsNamespace = process.env.DUPIN_TELEMETRY_KV_NAMESPACE_ID || 'local';
 
 export default defineConfig({

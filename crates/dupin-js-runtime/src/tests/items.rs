@@ -1,5 +1,3 @@
-//! `items()` catalogues, action handlers and the richer rows they share with `search`.
-
 use super::*;
 use crate::row::{self, PageChange, RowAction, RowEffect};
 

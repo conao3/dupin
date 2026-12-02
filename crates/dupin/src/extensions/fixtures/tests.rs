@@ -199,7 +199,6 @@ fn the_fixture_fixes_the_clock_seed_and_time_zone() {
     );
 }
 
-/// A package whose `package.json` declares `capabilities`, with `src/main.js`.
 fn capable(capabilities: Value, main: &str) -> (tempfile::TempDir, PathBuf) {
     let (root, package) = scaffolded(dupin_ext_sdk::Template::JavaScript);
     let manifest = package.join("package.json");
@@ -270,9 +269,6 @@ fn host_requests_are_answered_from_the_fixture_through_the_broker() {
         }),
     );
     let title = only_title(&test(&package, false, &|| false).unwrap());
-    // The fixture answers what it has a reply for and the package declared; a URL it has no
-    // reply for fails instead of reaching the network, and reading the clipboard needs the user
-    // to choose an action, so typing never reads it.
     assert_eq!(
         title.split(" | ").collect::<Vec<_>>(),
         [
@@ -394,10 +390,6 @@ fn actions_events_storage_and_the_clipboard_are_replayed_and_recorded() {
     assert_eq!(steps[3]["outcome"]["rows"][0]["title"], "count 3, last elsewhere");
 }
 
-/// Clipboard history as an `items()` catalogue: it lists what storage holds, and each copy the
-/// watch delivers is stored and appended to the catalogue Dupin holds. It is the recipe in
-/// docs/features/extension-api.md, listing 3 records where that lists 200, so a fixture fills a
-/// page with a few.
 const CLIPS: &str = "import { storage, items as catalogue } from 'dupin';\n\
      const row = (record) => ({ id: record.id, title: record.data.text, text: record.data.text });\n\
      export async function items(ctx) {\n\
@@ -462,8 +454,6 @@ fn a_catalogue_is_replayed_with_its_host_requests_and_updates_and_matched_native
         json!({}),
         "an ignored copy changes nothing"
     );
-    // The launcher's matcher ranks the held rows, the appended one included; `search` isn't
-    // exported, so nothing but the catalogue answers.
     assert_eq!(titles(&replayed[3]), ["first copy", "second copy"]);
     assert_eq!(replayed[5]["outcome"]["effect"], json!({ "copy": "second copy" }));
 
@@ -859,7 +849,6 @@ fn a_paste_the_package_may_not_make_copies_instead_and_says_why() {
     }
 }
 
-/// The examples don't ship, so nothing else would notice an SDK change that breaks one.
 #[test]
 fn every_example_with_fixtures_passes_them() {
     dupin_extension_host::skip_inside_a_sandbox!();
@@ -889,7 +878,6 @@ fn every_example_with_fixtures_passes_them() {
     );
 }
 
-/// A package whose views and actions misbehave in every way a page can.
 const ADVERSARY: &str = r#"
 export const search = () => [{ title: 'Start', actions: [
     { title: 'Deeper', run: 'deeper' },
@@ -997,10 +985,6 @@ fn contacts_past_what_a_catalogue_holds_stay_listed_up_to_it_and_say_the_list_wa
     for file in ["package.json", "main.ts"] {
         fs::copy(shipped.join(file), package.join(file)).unwrap();
     }
-    // In the second list a card with nothing to name it by, and names long enough that the
-    // first part ends at its text budget, leave that part 499 rows, so the last full part ends
-    // exactly at the limit and the row that says so needs a part of its own. In the third, the
-    // contact that ends the first part has an ID shaped like that part's cursor.
     for (blank, long, odd) in [
         (None, false, None),
         (Some(3), true, None),

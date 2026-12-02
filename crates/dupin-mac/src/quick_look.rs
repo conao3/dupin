@@ -1,5 +1,3 @@
-//! The application's controller for macOS's shared Quick Look preview panel.
-
 use std::cell::RefCell;
 use std::ffi::c_void;
 use std::path::Path;
@@ -148,7 +146,6 @@ impl PreviewController {
     }
 }
 
-/// Keeps the responder proxy alive while it is linked into Rune's borrowed AppKit view.
 pub struct Previewer {
     view: Retained<NSView>,
     controller: Retained<PreviewController>,
@@ -156,9 +153,6 @@ pub struct Previewer {
 }
 
 impl Previewer {
-    /// The raw Rune view is borrowed only for this call; this retains it before installing the
-    /// proxy and restores its original next responder when the previewer is dropped.
-    ///
     /// # Safety
     ///
     /// `ns_view` must point to a live AppKit `NSView`, and this function must run on AppKit's main
@@ -205,7 +199,6 @@ impl Previewer {
             self.controller.clear_item();
             return false;
         };
-        // Window notifications survive the preview delegate being cleared at control teardown.
         unsafe {
             let center = NSNotificationCenter::defaultCenter();
             center.removeObserver_name_object(

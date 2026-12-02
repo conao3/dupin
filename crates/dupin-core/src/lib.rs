@@ -1,7 +1,3 @@
-//! The part of Dupin that doesn't know about any UI framework or operating system: what a
-//! result is, how providers hand results over, fuzzy matching, and the launcher session that
-//! turns keys and query edits into searches and actions.
-
 pub mod catalogue;
 pub mod command;
 pub mod config;

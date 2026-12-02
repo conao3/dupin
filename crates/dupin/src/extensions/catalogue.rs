@@ -1,18 +1,3 @@
-//! The `items()` catalogue Dupin holds for each loaded package revision. It is asked for on
-//! first use, after an action invalidates it and once its `ttl` passes, never per keystroke:
-//! typing matches the rows held here natively. Once only its `ttl` has passed, the launcher asks
-//! again in the background while typing keeps matching the rows held, so a slow package never
-//! holds up a keystroke for a list it already gave. A package revision Dupin reloads starts a new,
-//! empty catalogue with the new [`super::Extension`].
-//!
-//! A catalogue may read the package's storage, files or the network, as a search may, so it
-//! belongs to the broker generation it was asked under: once the package's authority changes,
-//! such as a revoked scope, the rows it held are dropped and asked for again from the start.
-//!
-//! Catalogues live in memory only. Rebuilding one costs a call to the package, and one written
-//! to disk would keep what a package lists, such as clipboard history, past the package's own
-//! say; a package that wants its list to outlast a restart keeps it in its own storage.
-
 use std::mem::DropGuard;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
@@ -27,16 +12,11 @@ use dupin_js_runtime::{CataloguePage, Diagnostic, Preferences, Reason, Row, RunE
 
 use super::{Clock, Role};
 
-/// What one package's catalogue may hold.
 pub const LIMITS: Limits = Limits {
     rows: 10_000,
     bytes: 8 * 1024 * 1024,
 };
-/// Text all catalogues together may hold. Past it, the least recently used are dropped and
-/// asked for again on their next use.
 const BUDGET_BYTES: usize = 24 * 1024 * 1024;
-/// Parts one refresh may take: a full catalogue whose parts each end at an answer's rows or at
-/// its text, whichever comes first, and one more.
 const MAX_PARTS: usize = LIMITS.rows / MAX_PAGE_ROWS + LIMITS.bytes / MAX_PAGE_BYTES + 1;
 
 pub(crate) struct Cached {
@@ -44,20 +24,14 @@ pub(crate) struct Cached {
     clock: Clock,
 }
 
-/// Asks the package for the next part of its catalogue, after the cursor it gave.
 pub(crate) type Fetch<'a> =
     dyn FnMut(Option<&str>, Reason, &Arc<Preferences>) -> Result<CataloguePage, RunError> + 'a;
 
-/// How the rows a package sends become the entries Dupin holds. An entry's ID need not be the
-/// row's, so the IDs an update removes are mapped the same way before they reach the catalogue.
 pub(crate) trait Convert {
     fn entry(&self, row: Row) -> Entry;
-    /// The ID of the entry [`Convert::entry`] makes from a row whose ID is `id`.
     fn entry_id(&self, id: &str) -> String;
 }
 
-/// How a catalogue is asked for: with the preferences the package is handed, under the broker
-/// generation its host requests run in, and for which search.
 #[derive(Clone, Copy)]
 pub(crate) struct Asking<'a> {
     pub preferences: &'a Arc<Preferences>,
@@ -67,13 +41,9 @@ pub(crate) struct Asking<'a> {
 
 struct Shared {
     state: Mutex<State>,
-    /// The catalogues the budget weighs this one with: those of the launcher it was made in.
     held: &'static Held,
-    /// Kept outside the lock, so the budget can weigh a catalogue another thread is filling.
     bytes: AtomicUsize,
     used: AtomicU64,
-    /// Counts [`Cached::forget`] calls outside the lock, which a catalogue being filled holds
-    /// for as long as the package takes, so forgetting never waits for it.
     forgotten: AtomicU64,
 }
 
@@ -81,22 +51,12 @@ struct State {
     catalogue: Catalogue,
     cursor: Option<String>,
     expires: Option<Instant>,
-    /// Whether rows outlive their `ttl`: not by a fixed clock, which the guests' time never
-    /// leaves, so a fixture's rows hold however long a busy machine takes to replay it.
     ages: bool,
-    /// Why the package must be asked before the catalogue is used again, if it must.
     due: Option<Reason>,
-    /// The preferences the catalogue was asked for with.
     preferences: Option<Arc<Preferences>>,
-    /// The broker generation the rows were asked under.
     generation: Option<Generation>,
-    /// The [`Shared::forgotten`] count the rows were asked after.
     forgotten: u64,
-    /// The preferences the last ask failed with, while nothing else has changed since that
-    /// could make the next one succeed.
     failed: Option<Arc<Preferences>>,
-    /// Whether the package is being asked again in the background for a catalogue that has
-    /// only outlived its `ttl`, which searches meanwhile answer from.
     refreshing: bool,
 }
 
@@ -111,7 +71,6 @@ impl Cached {
         Self::with_clock(matching, Clock::launcher())
     }
 
-    /// One whose rows' times are measured against `clock`.
     pub fn with_clock(matching: Matching, clock: Clock) -> Self {
         let held = held();
         let shared = Arc::new(Shared {
@@ -138,13 +97,10 @@ impl Cached {
         Self { shared, clock }
     }
 
-    /// Drops what the catalogue holds when it is next used, which then asks for it from the
-    /// start. Rows being asked for right now are dropped at that use too.
     pub fn forget(&self) {
         self.shared.forgotten.fetch_add(1, Ordering::AcqRel);
     }
 
-    /// Asks the package again before the next use, with the cursor it last gave.
     pub fn invalidate(&self) {
         let mut state = self.shared.lock();
         state.failed = None;
@@ -153,12 +109,6 @@ impl Cached {
         }
     }
 
-    /// The rows for `query`, after asking the package through `fetch` if the catalogue is
-    /// missing, invalidated, expired, forgotten, asked for with other preferences or held from
-    /// another generation than the one `fetch` asks under. The main search doesn't ask again
-    /// after a failure until one of those changes or the keyword's search succeeds, so a
-    /// package that can't answer it, such as for want of consent, costs no call per keystroke.
-    /// Web searches are reached by their alias instead, through [`Cached::web_searches`].
     pub fn search(
         &self,
         query: &str,
@@ -172,8 +122,6 @@ impl Cached {
         })
     }
 
-    /// The catalogue's web searches, each with the row it shows before a query is typed,
-    /// refreshed as [`Cached::search`] refreshes the catalogue.
     pub fn web_searches(
         &self,
         asking: Asking<'_>,
@@ -183,9 +131,6 @@ impl Cached {
         self.fresh(asking, fetch, convert, held_web_searches)
     }
 
-    /// The web searches [`Cached::web_searches`] would return for `preferences` without asking
-    /// the package, if Dupin holds them and can read them without waiting for a search that is
-    /// filling the catalogue.
     pub fn held_web_searches(&self, preferences: &Arc<Preferences>) -> Option<Vec<(Item, WebSearch)>> {
         let state = self.shared.state.try_lock().ok()?;
         let current = state.due.is_none()
@@ -198,10 +143,6 @@ impl Cached {
         current.then(|| held_web_searches(&state.catalogue))
     }
 
-    /// When the catalogue held has only outlived its `ttl`, so it can still answer while it
-    /// is asked for again: whether the caller is the one to ask, with
-    /// [`Cached::refresh_stale`], which it then must. Searches answer from the rows held until
-    /// that ends.
     pub fn stale(&self, asking: Asking<'_>) -> Option<bool> {
         let mut state = self.shared.lock();
         let current = state.generation == asking.generation
@@ -216,11 +157,6 @@ impl Cached {
         current.then(|| !std::mem::replace(&mut state.refreshing, true))
     }
 
-    /// Asks the package again for the catalogue [`Cached::stale`] said is stale, without
-    /// holding it while the package answers, and applies the answer only if nothing changed the
-    /// catalogue meanwhile, such as an invalidation, new preferences or lost authority, which
-    /// ask again on their own. A failure drops the catalogue, as it does for a search. Reports
-    /// whether the catalogue changed, so what lists it can search again.
     pub fn refresh_stale(
         &self,
         preferences: &Arc<Preferences>,
@@ -285,7 +221,6 @@ impl Cached {
         true
     }
 
-    /// When the rows held outlive their `ttl`, if they do and Dupin holds rows.
     pub fn expires(&self) -> Option<Instant> {
         let state = self.shared.lock();
         state.expires.filter(|_| state.due.is_none())
@@ -326,15 +261,12 @@ impl Cached {
         Ok(read)
     }
 
-    /// How many rows the catalogue holds.
     #[cfg(test)]
     pub fn len(&self) -> usize {
         let listed = self.shared.lock().catalogue.search("", usize::MAX, 0);
         listed.iter().map(|batch| batch.items.len()).sum()
     }
 
-    /// Drops the least recently used other catalogues while all of them hold more than the
-    /// budget. One being filled or searched right now is skipped.
     fn keep_within_budget(&self) {
         let mut held = self
             .shared
@@ -350,8 +282,6 @@ impl Cached {
         drop(held);
         let weight = |shared: &Shared| shared.bytes.load(Ordering::Relaxed);
         let mut total = weight(&self.shared) + others.iter().map(|shared| weight(shared)).sum::<usize>();
-        // Searches on other threads mark catalogues used while this sorts, so each is ordered by
-        // when it was used as read once: a key that moves mid-sort isn't a total order.
         others.sort_by_cached_key(|shared| shared.used.load(Ordering::Relaxed));
         for other in others {
             if total <= BUDGET_BYTES {
@@ -431,7 +361,6 @@ impl State {
         Err(RunError::Failed(too_many_parts()))
     }
 
-    /// Applies one part of an answer. Whether it was the last part.
     fn apply(
         &mut self,
         page: CataloguePage,
@@ -501,8 +430,6 @@ fn rejected(problem: &ChangeError) -> Diagnostic {
 
 type Held = Mutex<Vec<Weak<Shared>>>;
 
-/// Every catalogue alive in the launcher, for the budget across them: under test, those of
-/// one test, so another test's catalogues neither fill its budget nor are dropped for it.
 fn held() -> &'static Held {
     launcher_wide!(Held, Mutex::default())
 }
@@ -523,8 +450,6 @@ mod tests {
         Row::new(id, title)
     }
 
-    /// Prefixes IDs as the provider does, so an update that names rows by the package's IDs
-    /// only applies when those IDs are mapped too.
     struct Prefixed;
 
     impl Convert for Prefixed {
@@ -832,8 +757,6 @@ mod tests {
             ["New"]
         );
 
-        // An invalidation while the package answers asks again on its own; the stale answer is
-        // dropped rather than applied over it.
         cached.shared.lock().expires = Some(Instant::now());
         assert_eq!(cached.stale(keyword(&preferences)), Some(true));
         cached.refresh_stale(
@@ -865,7 +788,6 @@ mod tests {
         );
         assert_eq!(asked, [Reason::Invalidated]);
 
-        // A failure drops the catalogue, as it does for a search.
         cached.shared.lock().expires = Some(Instant::now());
         assert_eq!(cached.stale(keyword(&preferences)), Some(true));
         cached.refresh_stale(

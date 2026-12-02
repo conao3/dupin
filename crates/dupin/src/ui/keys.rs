@@ -4,13 +4,11 @@ use rune::{Key, KeyEvent, Tx};
 use super::Ui;
 
 impl Ui {
-    /// Keep panel shortcuts available while the definition owns the text selection.
     pub fn unfocused_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
         if self.picker.is_some() {
             return self.key(ev, tx);
         }
         if self.form_draft().is_some() {
-            // A focused field had the key first and passed it on.
             return tx.focused().is_none() && self.form_key(ev, tx);
         }
         if let Some(screen) = &self.action_screen
@@ -41,7 +39,6 @@ impl Ui {
         self.key(ev, tx)
     }
 
-    /// Keys the field sees first. True consumes the key.
     pub fn key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
         if !self.session.command().private_results {
             crate::trace::key(ev);
@@ -86,7 +83,6 @@ impl Ui {
             preview.trace_picker_input();
         }
         match &ev.key {
-            // An accessory app has no menu bar, so ⌘Q in the panel is the way to quit.
             Key::Command('q') => {
                 self.quit(tx);
                 return true;
@@ -104,7 +100,6 @@ impl Ui {
         if self.query.is_composing() {
             return false;
         }
-        // Held Enter must not confirm an operation whose prompt it just opened.
         if ev.key == Key::Enter && tx.key_repeat() {
             return true;
         }
@@ -186,8 +181,6 @@ impl Ui {
         true
     }
 
-    /// ↑ or ↓ for one of config.toml's list keys, which the result, action and picker lists
-    /// take as the arrow; forms and script prompts keep the key.
     fn configured_arrow(&self, ev: &KeyEvent, tx: &Tx) -> Option<Key> {
         if self.script_entry.is_some() || self.script_card.is_some() || self.form_draft().is_some() {
             return None;
@@ -195,7 +188,6 @@ impl Ui {
         crate::list_keys::arrow(&self.configuration.values.borrow(), ev, tx.physical_key())
     }
 
-    /// A click on a result row.
     pub fn open(&mut self, id: &str, tx: &mut Tx) {
         if self.picker.is_some() || self.caller_hold.holds(tx.clock()) {
             return;
@@ -219,8 +211,6 @@ impl Ui {
     }
 }
 
-/// ↑ and ↓ as the lists see them: a list that runs upwards from the field shows its next row
-/// above, so ↑ moves to it. `None` leaves the key as it is.
 fn list_key(key: &Key, grows_up: bool) -> Option<Key> {
     match key {
         Key::Up if grows_up => Some(Key::Down),

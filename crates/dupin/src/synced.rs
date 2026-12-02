@@ -1,15 +1,8 @@
-//! The built-in namespaces that sync, and the stores their owners hold open. An owner opens its
-//! namespace through [`open`], which seals it under the vault key while sync is on and under the
-//! data key otherwise, and registers the store so the sync worker can carry it. When sync turns
-//! on or off, the worker asks every owner to reopen, which re-seals its files; when a pass
-//! brings another Mac's changes, it tells the owner to read them again.
-
 use std::sync::{Arc, Mutex, PoisonError, RwLock, Weak};
 
 use dupin_storage::{Error, Limits, Storage, Store, VaultKey};
 use dupin_sync::Mode;
 
-/// Every built-in namespace sync carries, with how it merges.
 pub const SYNCED: &[(&str, Mode)] = &[
     ("usage", Mode::PerDevice),
     (crate::snippets::NAMESPACE, Mode::Lww),
@@ -18,45 +11,31 @@ pub const SYNCED: &[(&str, Mode)] = &[
 
 type Callback = Arc<dyn Fn() + Send + Sync>;
 
-/// An owner's open store, and how to tell it about sync.
 struct Owner {
     name: String,
     mode: Mode,
     store: Weak<Store>,
-    /// Drop the store and open it again through [`open`].
     reopen: Callback,
-    /// Read the store again: a pass imported another Mac's versions.
     changed: Callback,
 }
 
-/// Sync's state for one launcher: the vault key, the stores their owners hold open, and which
-/// namespaces sync may carry. The launcher keeps one; under test each test has its own, so one
-/// that turns sync on doesn't seal another's stores under its vault. Work that runs on a thread
-/// of its own, such as the sync worker's, holds the hub it was started with.
 #[derive(Default)]
 pub struct Hub {
-    /// What a namespace that syncs is opened under while sync is on, set by the sync worker.
     vault: RwLock<Option<VaultKey>>,
-    /// The extensions' package storage, whose granted namespaces reopen when the vault changes.
     extensions: std::sync::OnceLock<Weak<dupin_extension_bridge::PackageStorage>>,
     owners: Mutex<Vec<Owner>>,
-    /// Extension namespaces whose `storage:sync` grant was revoked, which this Mac is leaving.
     leaving: Mutex<Vec<String>>,
-    /// Which namespaces this Mac's `[sync]` switches let sync carry.
     switches: RwLock<Option<dupin_core::config::Sync>>,
 }
 
-/// The launcher's sync state.
 pub fn hub() -> &'static Hub {
     launcher_wide!(Hub, Hub::default())
 }
 
-/// [`Hub::open`] on the launcher's hub.
 pub fn open(storage: &Storage, name: &str, limits: Limits) -> Result<Arc<Store>, Error> {
     hub().open(storage, name, limits)
 }
 
-/// [`Hub::register`] on the launcher's hub.
 pub fn register(
     name: &'static str,
     store: &Arc<Store>,
@@ -74,7 +53,6 @@ fn mode(name: &str) -> Option<Mode> {
 }
 
 impl Hub {
-    /// This Mac's `[sync]` switches; owners reopen when the sync worker next sets the vault.
     pub fn set_switches(&self, switches: dupin_core::config::Sync) {
         *self.switches.write().unwrap_or_else(PoisonError::into_inner) = Some(switches);
     }
@@ -87,8 +65,6 @@ impl Hub {
             .is_none_or(|switches| switches.includes(name))
     }
 
-    /// Opens `name` under the vault key when it syncs and sync is on, under the data key
-    /// otherwise. Either way the storage re-seals what an earlier open left under the other key.
     pub fn open(&self, storage: &Storage, name: &str, limits: Limits) -> Result<Arc<Store>, Error> {
         let vault = self.vault();
         let store = match vault.filter(|_| mode(name).is_some() && self.switched_on(name)) {
@@ -98,8 +74,6 @@ impl Hub {
         Ok(Arc::new(store))
     }
 
-    /// Lets sync carry `store`, the one its owner opened through [`Hub::open`] for `name`. A
-    /// store registered again replaces the one before.
     pub fn register(
         &self,
         name: &'static str,
@@ -113,8 +87,6 @@ impl Hub {
         self.register_as(name.to_owned(), mode, store, reopen, changed);
     }
 
-    /// [`Hub::register`] for an extension's namespace, which syncs `lww` under the name its
-    /// grant gave.
     fn register_extension(
         &self,
         name: String,
@@ -128,7 +100,6 @@ impl Hub {
         self.register_as(name, Mode::Lww, store, reopen, || {});
     }
 
-    /// This Mac stops syncing the extension namespace `name`.
     fn leave_extension(&self, name: &str) {
         let mut leaving = self.leaving.lock().unwrap_or_else(PoisonError::into_inner);
         if !leaving.iter().any(|known| known == name) {
@@ -136,7 +107,6 @@ impl Hub {
         }
     }
 
-    /// Extension namespaces this Mac is leaving, until a pass says it has.
     pub fn leaving_extensions(&self) -> Vec<String> {
         self.leaving
             .lock()
@@ -170,8 +140,6 @@ impl Hub {
         });
     }
 
-    /// The key namespaces that sync open under from now on; owners holding one open reopen it.
-    /// Runs on the sync worker, between passes.
     pub fn set_vault(&self, vault: Option<VaultKey>) {
         *self.vault.write().unwrap_or_else(PoisonError::into_inner) = vault;
         let reopen: Vec<Callback> = self
@@ -190,7 +158,6 @@ impl Hub {
         }
     }
 
-    /// The registered stores still open, for a sync pass.
     pub fn open_stores(&self) -> Vec<(String, Mode, Arc<Store>)> {
         self.owners
             .lock()
@@ -200,12 +167,10 @@ impl Hub {
             .collect()
     }
 
-    /// The vault key while sync is on, for an extension namespace granted `storage:sync`.
     fn vault(&self) -> Option<VaultKey> {
         self.vault.read().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
-    /// Tells the owner of `name` that a pass changed its records.
     pub fn changed(&self, name: &str) {
         let callbacks: Vec<Callback> = self
             .owners
@@ -221,9 +186,6 @@ impl Hub {
     }
 }
 
-/// What the extension bridge asks of sync: which name a Git-installed package syncs under,
-/// and opening a granted package's namespace under the vault key while sync is on. It answers
-/// from the hub it was made with, since the bridge asks on threads of its own.
 pub struct ExtensionSync {
     hub: &'static Hub,
     packages: std::sync::OnceLock<Weak<dupin_extension_bridge::PackageStorage>>,
@@ -237,7 +199,6 @@ impl ExtensionSync {
         })
     }
 
-    /// The package storage this host serves, which it asks to reopen a namespace.
     pub fn serve(&self, packages: &Arc<dupin_extension_bridge::PackageStorage>) {
         let _ = self.packages.set(Arc::downgrade(packages));
         let _ = self.hub.extensions.set(Arc::downgrade(packages));

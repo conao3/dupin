@@ -1,5 +1,3 @@
-//! Choosing and opening the sync folder.
-
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -14,25 +12,20 @@ pub const NAMESPACES: &str = "ns";
 pub const BLOBS: &str = "blobs";
 pub const STAGING: &str = "tmp.nosync";
 
-/// File systems whose rename isn't atomic, or isn't promised to be.
 const NETWORK: &[&str] = &["smbfs", "afpfs", "webdav", "cifs", "smb3", "ftp"];
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct FolderOptions {
-    /// Accept a folder on NFS, which is refused unless the user overrides it.
     pub allow_nfs: bool,
 }
 
-/// The iCloud Drive folder Settings offers first, when iCloud Drive exists.
 pub fn icloud_drive_default(home: &Path) -> Option<PathBuf> {
     let drive = home.join("Library/Mobile Documents/com~apple~CloudDocs");
     drive.is_dir().then(|| drive.join("Dupin"))
 }
 
-/// A header file's name and what parsing it gave.
 pub type FoundHeader = (String, Result<VaultHeader, Error>);
 
-/// The sync folder, checked and open.
 #[derive(Debug)]
 pub struct Folder {
     path: PathBuf,
@@ -40,8 +33,6 @@ pub struct Folder {
 }
 
 impl Folder {
-    /// Creates the folder if it is missing, then refuses it when it is, or holds, Dupin's
-    /// data directory, or sits on a network file system without atomic rename.
     pub fn open(path: &Path, data_dir: &Path, options: FolderOptions) -> Result<Self, Error> {
         if !path.is_absolute() {
             return Err(Error::Refused(Refusal::NotADirectory));
@@ -88,8 +79,6 @@ impl Folder {
         &self.root
     }
 
-    /// Every vault header in the folder root: `vault.dupin` and the copies sync tools make of
-    /// it, the one place Dupin reads names outside its grammar.
     pub(crate) fn headers(&self) -> Result<Vec<FoundHeader>, Error> {
         let mut headers = Vec::new();
         for entry in self.root.entries()? {
@@ -110,7 +99,6 @@ impl Folder {
         Ok(headers)
     }
 
-    /// Headers that parse.
     pub(crate) fn parsed_headers(&self) -> Result<Vec<VaultHeader>, Error> {
         Ok(self
             .headers()?
@@ -119,13 +107,10 @@ impl Folder {
             .collect())
     }
 
-    /// This device's staging directory, `tmp.nosync/<device id>/`, which iCloud Drive never
-    /// uploads. Writes are staged here so their rename stays on the folder's volume.
     pub(crate) fn staging(&self, device: DeviceId) -> Result<Dir, Error> {
         Ok(self.root.create_dir(STAGING)?.create_dir(&device.to_string())?)
     }
 
-    /// Writes the first vault header; fails if any header is already there.
     pub(crate) fn create_header(&self, header: &VaultHeader, device: DeviceId) -> Result<(), Error> {
         if !self.parsed_headers()?.is_empty() {
             return Err(Error::Refused(Refusal::HoldsAVault));

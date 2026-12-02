@@ -11,10 +11,6 @@ import type {
 	ViewContext,
 } from 'dupin';
 
-/**
- * One snippet as Dupin hands over the valid ones in keyword order: config.toml's, which only
- * that file changes, and the ones stored in Dupin, which this package edits.
- */
 interface Snippet {
 	keyword: string;
 	name: string | null;
@@ -25,12 +21,9 @@ interface Snippet {
 const PREVIEW_CHARS = 80;
 const PART_ROWS = 500;
 const PART_BYTES = 1024 * 1024;
-/** The most a form's multi-line field holds; a longer snippet is edited in Settings. */
 const FORM_TEXT_BYTES = 16 * 1024;
 const ADD_ID = 'add-snippet';
-/** As many snippets as Dupin lists, which a catalogue holds with no room for the row that adds one. */
 const MAX_SNIPPETS = 10_000;
-// Unicode's White_Space, which the built-in collapsed; JavaScript's `\s` also takes U+FEFF.
 const WHITESPACE = new Set([
 	0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x20, 0x85, 0xa0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004,
 	0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000,
@@ -41,7 +34,6 @@ function snippets(ctx: { preferences: ItemsContext['preferences'] }): Snippet[] 
 	return Array.isArray(listed) ? (listed as unknown as Snippet[]) : [];
 }
 
-/** The text on one line, whitespace runs collapsed, cut to fit a subtitle. */
 function preview(text: string): string {
 	const chars: string[] = [];
 	let space = false;
@@ -96,14 +88,12 @@ function item(snippet: Snippet, paste: boolean, full: boolean): CatalogueItem {
 		id: `snippet:${snippet.keyword}`,
 		title,
 		subtitle: `${snippet.keyword}  ·  ${preview(snippet.text)}`,
-		// A keyword that is also the title would only match where the title already does.
 		aliases: snippet.keyword === title ? [] : [snippet.keyword],
 		accessories: snippet.source === 'config' ? [{ tag: 'config.toml' }] : [],
 		actions,
 	};
 }
 
-/** The text Dupin weighs an item by against an answer's limit. */
 function weight(row: CatalogueItem): number {
 	const fields = [row.id, row.title, row.subtitle ?? '', ...(row.aliases ?? [])];
 	for (const accessory of row.accessories ?? []) {
@@ -152,7 +142,6 @@ export function items(ctx: ItemsContext): ItemsResult {
 		: { type: 'update', append: part, cursor: String(next), more };
 }
 
-/** The keyword of the stored snippet a page edits, or `null` on a page that adds one. */
 function editing(ctx: ViewContext): string | null {
 	const state = ctx.state;
 	if (state === null || typeof state !== 'object' || Array.isArray(state)) return null;

@@ -1,8 +1,4 @@
 <script lang="ts">
-	// A recording of the app from scripts/docs-images/images.toml. It plays, muted and looping,
-	// only while it is on screen and `active`; under reduced motion it stays on its poster until
-	// played. An inactive one is paused and rewound, so it starts from its first frame when it
-	// is shown, and `onready` says when that frame can be drawn.
 	type Props = {
 		src: string;
 		poster: string;
@@ -31,7 +27,6 @@
 	let paused = $state(true);
 	let seen = $state(false);
 	let reduced = $state(false);
-	// Paused by hand, so scrolling it back into view leaves it paused.
 	let chosen = false;
 
 	$effect(() => {

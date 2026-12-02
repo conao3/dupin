@@ -14,8 +14,6 @@ def demo [package: string, out: string] {
     let wasm = $"target/wasm32-unknown-unknown/web/($package | str replace --all '-' '_').wasm"
     (wasm-bindgen --target web --no-typescript --remove-name-section --out-dir $out --out-name app
         $wasm)
-    # Rune embeds Inter cut to Latin, Greek and Cyrillic and, once the first frame is up, fetches
-    # the full faces from the folder app.js is in.
     let rune = (cargo metadata --format-version 1 --filter-platform wasm32-unknown-unknown
         | from json
         | get packages

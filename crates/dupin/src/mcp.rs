@@ -1,8 +1,3 @@
-//! `dupin mcp`: the Model Context Protocol over stdio, one JSON-RPC message per line. Each tool
-//! is a client of the same local control socket as the `dupin` commands, or reads configuration
-//! as the launcher does; none writes configuration, runs a script or opens a file. With
-//! `--workspace`, the extension tools check, run, test and render packages inside that folder
-//! offline, with fixture replies only, and never write to it.
 use crate::control::{self, Command};
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
@@ -10,7 +5,6 @@ use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-/// Newest first; an unknown requested version is answered with the newest.
 const VERSIONS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const MAX_MESSAGE: usize = control::MAX_FRAME;
 const MAX_CONFIG: usize = 64 * 1024;
@@ -25,17 +19,14 @@ const INVALID_REQUEST: i64 = -32600;
 const METHOD_NOT_FOUND: i64 = -32601;
 const INVALID_PARAMS: i64 = -32602;
 
-/// What the tools act on: the running launcher and the config file.
 pub trait Host: Sync {
     fn control(&self, command: Command, cancel: &Cancel) -> Result<Value, String>;
     fn config_file(&self) -> Result<Value, String>;
-    /// The folder, canonical, whose extension packages the extension tools may use.
     fn workspace(&self) -> Option<&Path> {
         None
     }
 }
 
-/// The running launcher, reached through its control socket.
 struct Local {
     workspace: Option<PathBuf>,
 }
@@ -101,7 +92,6 @@ pub fn run(workspace: Option<PathBuf>) -> io::Result<()> {
     serve(io::stdin().lock(), &mut io::stdout(), &Local { workspace })
 }
 
-/// Aborts a tool call's launcher command, when the client cancels the call or goes away.
 #[derive(Clone, Default)]
 pub struct Cancel(Arc<Mutex<Cancellation>>);
 #[derive(Default)]
@@ -111,7 +101,6 @@ struct Cancellation {
     abort: Option<Box<dyn FnOnce() + Send>>,
 }
 impl Cancel {
-    /// Run `abort` when the call is aborted, or now if it already was.
     pub fn on_cancel(&self, abort: impl FnOnce() + Send + 'static) {
         let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         if state.aborted {
@@ -132,19 +121,14 @@ impl Cancel {
             abort();
         }
     }
-    /// Whether the call was aborted, for work that polls instead of registering an abort.
     fn is_aborted(&self) -> bool {
         self.0.lock().unwrap_or_else(PoisonError::into_inner).aborted
     }
-    /// A call the client cancelled gets no response, as MCP asks.
     fn by_client(&self) -> bool {
         self.0.lock().unwrap_or_else(PoisonError::into_inner).by_client
     }
 }
 
-/// Serve until `input` ends. Tool calls run concurrently, so a pick waiting on the user does not
-/// hold up pings or cancellation. When input ends, the launcher commands still running are
-/// aborted, so no picker outlives its client, and every call is answered before returning.
 pub fn serve(mut input: impl BufRead, output: &mut (impl Write + Send), host: &impl Host) -> io::Result<()> {
     let output = Mutex::new(output);
     let calls: Mutex<HashMap<String, Cancel>> = Mutex::new(HashMap::new());
@@ -220,7 +204,6 @@ enum Line {
     Oversized,
 }
 
-/// The next line without its terminator, reading past one longer than `cap` without keeping it.
 fn read_line(input: &mut impl BufRead, cap: usize) -> io::Result<Option<Line>> {
     let mut line = Vec::new();
     let mut oversized = false;
@@ -273,8 +256,6 @@ enum Message {
     Response,
 }
 
-/// Sort a JSON-RPC 2.0 message, or the error response it earns. MCP has no batches and no null
-/// request IDs.
 fn classify(message: Value) -> Result<Message, Value> {
     let Value::Object(mut message) = message else {
         return Err(error(Value::Null, INVALID_REQUEST, "expected a JSON-RPC object"));
@@ -344,8 +325,6 @@ fn respond(method: &str, params: &Map<String, Value>, host: &impl Host) -> Resul
     }
 }
 
-/// The tool a call names and its arguments. Arguments that a known tool rejects are its own
-/// error result, so a model can correct them; an unknown tool is a protocol error.
 fn tool_call(
     mut params: Map<String, Value>,
     workspace: bool,
@@ -492,13 +471,11 @@ fn extension_tools(read_only: &Value) -> [Value; 4] {
     ]
 }
 
-/// A tool's answer: JSON, or JSON with the image it describes.
 enum Output {
     Json(Value),
     Png(Value, Vec<u8>),
 }
 
-/// `relative` inside `root`, following links, so a tool can't reach outside the workspace.
 fn inside(root: &Path, relative: Option<&Value>, what: &str) -> Result<PathBuf, String> {
     let Some(Value::String(relative)) = relative else {
         return Err(format!("{what} must be a string"));
@@ -751,13 +728,10 @@ mod tests {
     use std::sync::mpsc;
     use std::time::{Duration, Instant};
 
-    /// A launcher that records commands and answers from a script, and a config file that
-    /// exists only in memory.
     #[derive(Default)]
     struct Fake {
         commands: Mutex<Vec<String>>,
         reply: Option<Result<Value, String>>,
-        /// For a pick: say it started, then block until cancelled and say that too.
         blocking: Option<Mutex<(mpsc::Sender<()>, mpsc::Sender<()>)>>,
         workspace: Option<PathBuf>,
     }
@@ -800,8 +774,6 @@ mod tests {
             .collect()
     }
 
-    /// Like [`exchange`], but keeps input open until `replies` have arrived, as a client waiting
-    /// on its calls does; closing input aborts the calls still running.
     fn converse(host: &Fake, input: &str, replies: usize) -> Vec<Value> {
         let (mut client, mut server) = UnixStream::pair().unwrap();
         let reader = server.try_clone().unwrap();

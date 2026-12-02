@@ -3,13 +3,9 @@
 	import type { Feature } from '../recordings.ts';
 	import Clip from './Clip.svelte';
 
-	// A feature's recording, in front of the page. It is a <dialog>, so Esc closes it and focus
-	// returns to the button that opened it.
 	let dialog = $state<HTMLDialogElement>();
 	let open = $state<Feature>();
 
-	// Opened once its title and Close button are in it, so its label is read and focus starts on
-	// Close.
 	export async function show(feature: Feature) {
 		open = feature;
 		await tick();

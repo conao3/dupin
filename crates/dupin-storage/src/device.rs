@@ -1,6 +1,3 @@
-//! What belongs to the device rather than to a namespace: its ID and the hybrid logical clock
-//! that stamps every version it writes, kept in `storage.state` beside the storage root.
-
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io;
@@ -17,8 +14,6 @@ use crate::{Error, hex, secret, unhex};
 
 const STATE_MAGIC: &[u8; 4] = b"DUPS";
 
-/// A random 128-bit name for this device. It is not a secret; it orders ties between
-/// versions and, with sync, names the device's directory.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DeviceId(pub(crate) [u8; ID_LEN]);
 
@@ -58,11 +53,8 @@ impl<'de> Deserialize<'de> for DeviceId {
     }
 }
 
-/// A version's stamp: the hybrid logical clock of the device that wrote it, then that
-/// device's ID, which breaks ties so every device picks the same newest version.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Stamp {
-    /// Unix milliseconds in the upper 48 bits, a counter in the lower 16.
     pub hlc: u64,
     pub device: DeviceId,
 }
@@ -79,16 +71,13 @@ pub(crate) fn hlc_from_millis(millis: u64) -> u64 {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct StateFile {
     device_id: DeviceId,
-    /// A hash of the hardware identity the ID was minted on, when the host supplied one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     hardware: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     previous_device_id: Option<DeviceId>,
     hlc: u64,
-    /// Per namespace, the stamp this device left sync at.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     left_at: BTreeMap<String, Stamp>,
-    /// Fields a newer Dupin wrote, kept so rewriting the file never drops them.
     #[serde(flatten)]
     newer: serde_json::Map<String, serde_json::Value>,
 }
@@ -117,7 +106,6 @@ pub(crate) fn hardware_hash(identity: &[u8]) -> String {
     hex(&hash.finalize())
 }
 
-/// The device's state, shared by every namespace a [`crate::Storage`] opens.
 pub(crate) struct Device {
     path: PathBuf,
     keys: StateKeys,
@@ -125,10 +113,6 @@ pub(crate) struct Device {
 }
 
 impl Device {
-    /// Loads `storage.state`, or creates it. A state that is well formed but fails to open
-    /// may be sealed under another data key, so it is replaced only when `replaceable` says
-    /// nothing sealed under another key is left to come back to; otherwise the key is wrong.
-    /// A state in a newer format is never this build's to replace.
     pub fn load(
         path: PathBuf,
         keys: StateKeys,
@@ -194,7 +178,6 @@ impl Device {
         self.lock().hlc
     }
 
-    /// Mints a new ID and remembers the current one as the previous.
     pub fn remint(&self) -> Result<DeviceId, Error> {
         let mut state = self.lock();
         let next = StateFile {
@@ -207,7 +190,6 @@ impl Device {
         Ok(state.device_id)
     }
 
-    /// Moves the clock back to the wall clock when it runs more than `max_drift` ahead of it.
     pub fn reset_if_ahead(&self, now_millis: u64, max_drift: std::time::Duration) -> Result<bool, Error> {
         let drift = u64::try_from(max_drift.as_millis()).unwrap_or(u64::MAX);
         let mut state = self.lock();
@@ -237,9 +219,6 @@ impl Device {
         Ok(())
     }
 
-    /// A stamp for a local write: later than every stamp this device has written or seen,
-    /// and no earlier than the wall clock. The clock is saved before the stamp is used, so a
-    /// restart with the wall clock set back never stamps below it.
     pub fn stamp(&self, now_millis: u64) -> Result<Stamp, Error> {
         let mut state = self.lock();
         let hlc = state.hlc.saturating_add(1).max(hlc_from_millis(now_millis));
@@ -253,7 +232,6 @@ impl Device {
         })
     }
 
-    /// Moves the clock past a stamp found on disk.
     pub fn observe(&self, hlc: u64) -> Result<(), Error> {
         let mut state = self.lock();
         if hlc <= state.hlc {
@@ -270,11 +248,8 @@ impl Device {
 enum Read {
     Missing,
     Opened(StateFile),
-    /// Written by a newer Dupin, in a format this build can't read.
     Newer,
-    /// Well formed, but it fails to authenticate: damage, or another data key.
     Unopened,
-    /// Not a state file of this format, or one that opened but couldn't be parsed.
     Damaged,
 }
 

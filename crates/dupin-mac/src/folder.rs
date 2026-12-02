@@ -1,5 +1,3 @@
-//! A folder's entries, for browsing it within the launcher.
-
 use std::cmp::Reverse;
 use std::fs::DirEntry;
 use std::path::{Path, PathBuf};
@@ -11,9 +9,6 @@ use objc2_foundation::{NSString, NSURL, NSURLNameKey};
 
 use crate::kinds::Rows;
 
-/// Lists `Request::folder`, folders first and then by name. The query filters the entries
-/// with the source's matcher, best matches first unless it sorts by title; hidden entries
-/// appear only when it starts with a dot.
 pub struct FolderProvider {
     rows: Rows,
 }
@@ -113,14 +108,12 @@ impl Provider for FolderProvider {
 fn item(kinds: &dupin_core::kind::Kinds, entry: Entry) -> Item {
     let mut item = kinds.file(entry.path, entry.name, entry.matched, entry.folder);
     if let dupin_core::View::Text { subtitle, .. } = &mut item.view {
-        // Every entry shares the browsed folder, which the chip already names.
         subtitle.clear();
     }
     item.score = entry.score;
     item
 }
 
-/// A directory that isn't a package such as an app bundle, which Finder shows as a file.
 fn is_folder(entry: &DirEntry) -> bool {
     let path = entry.path();
     let directory = match entry.file_type() {
@@ -131,9 +124,6 @@ fn is_folder(entry: &DirEntry) -> bool {
     directory && !is_package(&path)
 }
 
-/// `path` spelt as on disk, if browsing lists it as a folder: a directory, following symlinks,
-/// that isn't a package. The volume may match a name regardless of case or Unicode
-/// normalization form, so a typed `dev` is found as the `Dev` that results and history know.
 pub fn browsable(path: &Path) -> Option<PathBuf> {
     if !path.is_dir() || is_package(path) {
         return None;
@@ -144,7 +134,6 @@ pub fn browsable(path: &Path) -> Option<PathBuf> {
     Some(parent.join(name))
 }
 
-/// The last component's name as the file system stores it, without resolving a symlink.
 fn disk_name(path: &Path) -> Option<String> {
     path.file_name()?;
     autoreleasepool(|_| {
@@ -219,7 +208,6 @@ mod tests {
             "a typed path skips packages too"
         );
         assert_eq!(super::browsable(&root.join("alpha.txt")), None);
-        // Only a volume that matches names this way can find them; a case-sensitive one can't.
         if root.join("alpha").is_dir() {
             assert_eq!(super::browsable(&root.join("alpha")), Some(root.join("Alpha")));
         }

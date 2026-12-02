@@ -1,10 +1,5 @@
 name: Docs glass
 
-# Records the home page's Liquid Glass clips (scripts/docs-glass.nu) on a macOS 26 runner, whose
-# image grants the runner Screen Recording and Accessibility, and uploads them as the
-# `docs-glass` artifact laid out as docs/images: `gh run download <run> --name docs-glass --dir
-# docs/images` puts them in place to commit. A pull request that changes the recorder runs it too,
-# so a change to it is seen working.
 on:
   workflow_dispatch:
     inputs:
@@ -33,7 +28,6 @@ concurrency:
 
 permissions:
   contents: read
-  # setup-nix's Hestia cache checks for evicted packs up front.
   actions: read
 
 jobs:

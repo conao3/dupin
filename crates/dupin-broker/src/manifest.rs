@@ -18,26 +18,19 @@ const MAX_RETENTION_DAYS: u64 = 3650;
 const MAX_CALENDAR_DAYS: u64 = 366;
 const SCRIPT_PREFIX: &str = "@script:";
 
-/// One problem in a capability declaration, in the shape the extension runtime reports.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Diagnostic {
-    /// A stable, kebab-case name for the kind of problem.
     pub code: &'static str,
-    /// The manifest path at fault, such as `capabilities.http[0].origin`.
     pub field: String,
     pub message: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hint: Option<&'static str>,
 }
 
-/// What a package declares it may do: the most the user can grant it. Each scope is granted
-/// or revoked on its own.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Capabilities(BTreeMap<ScopeKey, Scope>);
 
 impl Capabilities {
-    /// Validates the `capabilities` value of a package's `dupin` manifest. Every problem is
-    /// reported, not just the first; any problem rejects the whole declaration.
     pub fn parse(value: &Value) -> Result<Self, Vec<Diagnostic>> {
         let mut parser = Parser::default();
         let mut scopes = BTreeMap::new();
@@ -147,7 +140,6 @@ impl Parser {
         }
     }
 
-    /// The object's fields, after reporting any not in `allowed` and any of `required` missing.
     fn fields<'a>(
         &mut self,
         value: &'a Value,
@@ -209,7 +201,6 @@ impl Parser {
         }
     }
 
-    /// A non-empty array of distinct strings, each mapped by `item`.
     fn set<T: Ord>(
         &mut self,
         value: &Value,
@@ -275,8 +266,6 @@ impl Parser {
         object.iter().map(|(name, value)| (name.clone(), value)).collect()
     }
 
-    /// A path the package names for a scope: absolute, or under the home folder when
-    /// `under_home` allows it.
     fn declared_path(&mut self, value: &Value, field: &str, under_home: bool) -> Option<DeclaredPath> {
         let Value::String(text) = value else {
             self.wrong_type(field, "a string", value);
@@ -647,8 +636,6 @@ impl Parser {
         .collect()
     }
 
-    /// `{ "<kind>": ["<field>", …] }`: the fields of each kind of row the package's filters
-    /// and kind actions may receive.
     fn rows(&mut self, value: &Value, field: &str) -> Vec<Scope> {
         let Some(object) = self.object(value, field) else {
             return Vec::new();
@@ -697,7 +684,6 @@ impl Parser {
         scopes
     }
 
-    /// `["read"]`: what the user types where the package's matchers are composed.
     fn query(&mut self, value: &Value, field: &str) -> Vec<Scope> {
         self.set(value, field, |parser, text, field| {
             (text == "read").then_some(()).or_else(|| {
@@ -920,7 +906,6 @@ impl Parser {
     }
 }
 
-/// Checks that every brace in an argument template opens a `{name}` input.
 fn placeholders(arg: &str) -> Result<(), String> {
     let mut rest = arg;
     while let Some(start) = rest.find(['{', '}']) {

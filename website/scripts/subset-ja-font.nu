@@ -6,10 +6,6 @@ const FONT_URL = $"https://raw.githubusercontent.com/google/fonts/($FONT_COMMIT)
 const OUTPUT = "website/src/fonts/shippori-mincho-b1-bold-ja.woff2"
 const RANGE = "website/src/fonts/ja.json"
 
-# Regenerate the Japanese display-font subset from Shippori Mincho B1 Bold (SIL OFL 1.1). The
-# subset holds only the characters in japanese-quote spans in docs/, so the site ships a few
-# hundred bytes rather than a full CJK font. Run it again after adding Japanese text there.
-# The U+XXXX of one character, read from its UTF-8 bytes.
 def codepoint [char: string]: nothing -> string {
     let bytes = $char | encode hex | split chars | chunks 2 | each { str join | into int --radix 16 }
     let value = if ($bytes | length) == 1 {

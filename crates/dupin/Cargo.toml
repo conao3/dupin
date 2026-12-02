@@ -9,8 +9,6 @@ homepage.workspace = true
 license.workspace = true
 
 [features]
-# Rune's headless runs outside a debug build: `dupin ext render` from the shipped app, and the
-# latency benchmark (scripts/latency.nu). It adds about 33 KB to the release binary.
 default = ["tooling"]
 tooling = ["rune/tooling"]
 
@@ -31,19 +29,13 @@ dupin-host-services = { path = "../dupin-host-services" }
 dupin-spawn = { workspace = true }
 dupin-storage = { workspace = true }
 dupin-sync = { workspace = true }
-# The ping's wire format, without the schema the collector builds from it.
 dupin-telemetry = { path = "../dupin-telemetry", default-features = false }
 zeroize = "1.8"
 dupin-core = { workspace = true }
 dupin-mac = { workspace = true }
 dupin-panel = { workspace = true }
 libc = { workspace = true }
-rune = { workspace = true, features = [
-	"accessibility",
-	"metal-backend",
-	# The settings window's icons are SVG.
-	"svg",
-] }
+rune = { workspace = true, features = ["accessibility", "metal-backend", "svg"] }
 rune-notify = { workspace = true }
 rune-kit = { workspace = true }
 rune-theme-opencode = { workspace = true }
@@ -54,13 +46,10 @@ toml = { workspace = true, features = ["display"] }
 toml_edit = { workspace = true }
 unicode-normalization = "0.1"
 unicode-segmentation = "1"
-# naga's MSL writer, to check a backdrop shader as Rune's Metal backend will compile it.
 naga = { workspace = true, features = ["msl-out"] }
 dupin-shader = { workspace = true }
 dupin-backdrop = { workspace = true }
 dupin-settings = { workspace = true }
-# Metal's own compiler and pipeline builder, which Rune links, to check a backdrop shader as
-# Rune's backend will draw it.
 objc2 = { workspace = true }
 objc2-foundation = { workspace = true, features = ["std", "NSError", "NSProcessInfo", "NSString"] }
 objc2-metal = { workspace = true, features = [

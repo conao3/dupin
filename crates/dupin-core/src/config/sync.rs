@@ -1,19 +1,12 @@
 use serde::{Deserialize, Serialize};
 
-/// `[sync]`: this Mac's sync settings. The whole table is device-local and never syncs.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Sync {
-    /// The folder to sync through, such as one in iCloud Drive. Set here, as Home Manager
-    /// does, it wins over the folder chosen with Turn On Sync; empty leaves the choice to it.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub folder: String,
-    /// Accept a folder on NFS, which is refused by default because its rename may not be
-    /// atomic.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub allow_nfs: bool,
-    /// Whether this Mac syncs each kind of data while sync is on. Turning one off leaves it:
-    /// this Mac stops sending and receiving it, and keeps what it has.
     #[serde(skip_serializing_if = "is_true")]
     pub usage: bool,
     #[serde(skip_serializing_if = "is_true")]
@@ -43,7 +36,6 @@ impl Sync {
         *self == Self::default()
     }
 
-    /// Whether this Mac syncs the built-in namespace `name`, by its switch.
     pub fn includes(&self, name: &str) -> bool {
         match name {
             "usage" => self.usage,

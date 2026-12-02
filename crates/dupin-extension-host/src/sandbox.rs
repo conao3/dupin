@@ -1,13 +1,8 @@
-//! Confines the helper before it runs guest code. Everything it needs, its executable, its
-//! libraries and the socket to Dupin, is open or mapped by then, so the profile denies the rest.
-
-/// Lowers resource limits that no guest needs, as a second layer under the sandbox.
 pub fn limit_resources() {
     let limits = [
         (libc::RLIMIT_CORE, 0),
         (libc::RLIMIT_FSIZE, 0),
         (libc::RLIMIT_NPROC, 0),
-        // The socket and the standard streams are already open; nothing else may be.
         (libc::RLIMIT_NOFILE, 8),
         #[cfg(target_os = "linux")]
         (libc::RLIMIT_AS, 512 * 1024 * 1024),
@@ -38,9 +33,6 @@ mod platform {
         unsafe { sandbox_check(libc::getpid(), std::ptr::null(), 0) == 1 }
     }
 
-    /// Seatbelt's deny-by-default profile, with nothing allowed back: no file, network,
-    /// process, Mach service or IPC operation. Reading and writing descriptors that are already
-    /// open, allocating memory and running threads need no permission.
     const PROFILE: &CStr = c"(version 1)\n(deny default)\n";
 
     pub fn enter() -> Result<(), String> {
@@ -75,8 +67,6 @@ mod platform {
         false
     }
 
-    /// Without a sandbox the helper would run third-party code with the user's authority, so it
-    /// refuses. Linux needs its own confinement (seccomp-bpf with Landlock or namespaces) first.
     pub fn enter() -> Result<(), String> {
         Err("extensions need a sandbox, and Dupin has none for this platform yet".into())
     }

@@ -7,24 +7,13 @@ use serde_json::{Map, Value};
 pub(crate) const MANIFEST_FILE: &str = "package.json";
 const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
 
-/// The parts of `package.json` that decide where a build or a development copy goes. Whether
-/// the package is a valid extension is for the launcher's own loader to say, which `build` and
-/// `dev` take as their `validate`; this only rejects what would put files in the wrong place.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PackageInfo {
-    /// The extension's id, which also names its folder in the extensions directory.
     pub name: String,
-    /// `dupin.main`: the module the launcher runs, relative to the package.
     pub(crate) main: String,
-    /// `source`: what `dupin ext build` bundles into `main`. `None` means `main` is the source.
     pub(crate) source: Option<String>,
-    /// The image file `dupin.icon` names, which the launcher loads with the package. A symbol,
-    /// or a value the launcher refuses, names none; the launcher's check reports the latter.
     pub(crate) icon: Option<String>,
-    /// The WGSL files `dupin.shaders` names, which the launcher's backdrop reads from the
-    /// package. One the launcher refuses names none; its check reports it.
     pub(crate) shaders: Vec<String>,
-    /// The package has no `dupin.keyword` and contributes shaders: it runs no JavaScript.
     pub(crate) shader_pack: bool,
 }
 
@@ -129,7 +118,6 @@ fn string(object: &Map<String, Value>, key: &str, field: &str, hint: &str) -> Re
     }
 }
 
-/// `path` without `./`, as long as it stays inside the package.
 fn relative_path(path: &str, field: &str) -> Result<String, Diagnostic> {
     let trimmed = path.trim_prefix("./");
     let inside = !trimmed.is_empty()

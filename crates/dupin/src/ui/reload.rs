@@ -22,7 +22,6 @@ impl Ui {
             self.extensions.forget_catalogues();
         }
         let feature_changed = crate::features::reload(self, config, &mut registration) || recomposed.any();
-        // The extensions' commands joined the registry just now.
         crate::hotkey::mark_shortcuts(config, &mut registration.registry);
         let sources = registration.registry.ids();
         self.prefs
@@ -41,7 +40,6 @@ impl Ui {
         );
         if self.bound_against.as_ref() != Some(&bound) {
             self.bound_against = Some(bound);
-            // A pending `dupin config set` holds its new chords until its save lands.
             if self.control_save.is_none() {
                 self.refresh_hotkeys();
             }
@@ -150,7 +148,6 @@ impl Ui {
     }
 }
 
-/// The backdrop `pick` names, logging why it can't be used.
 pub(super) fn backdrop_source(pick: &Backdrop) -> crate::shader::Source {
     let source = crate::shader::Source::new(pick);
     if let Some(problem) = source.problem() {

@@ -1,9 +1,3 @@
-//! Dupin: a resident launcher panel. ⌘Space (by default) shows it; type to find an app, or
-//! press Space first to search files with Spotlight.
-
-/// A `&'static $type` the launcher keeps one of, made by `$init` on first use. Under test there
-/// is one per thread instead: libtest runs each test on its own thread, and each test stands for
-/// a launcher of its own, which mustn't see what another test set or wait behind its work.
 macro_rules! launcher_wide {
     ($type:ty, $init:expr) => {{
         #[cfg(not(test))]
@@ -21,7 +15,6 @@ macro_rules! launcher_wide {
     }};
 }
 
-/// The release in the repository's `VERSION`.
 const VERSION: &str = include_str!("../../../VERSION").trim_ascii();
 
 mod app;

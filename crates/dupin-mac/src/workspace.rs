@@ -1,5 +1,3 @@
-//! Running actions through NSWorkspace.
-
 use std::path::{Path, PathBuf};
 
 use objc2::rc::autoreleasepool;
@@ -81,7 +79,6 @@ pub fn run(action: &Action) -> Result<(), String> {
     })
 }
 
-/// Where the app with `bundle_id` is installed, as Launch Services finds it.
 pub fn application_path(bundle_id: &str) -> Option<PathBuf> {
     autoreleasepool(|_| {
         let url = NSWorkspace::sharedWorkspace()
@@ -90,7 +87,6 @@ pub fn application_path(bundle_id: &str) -> Option<PathBuf> {
     })
 }
 
-/// The name Finder shows for the app with `bundle_id`, as Launch Services finds it.
 pub fn application_name(bundle_id: &str) -> Option<String> {
     application_path(bundle_id).map(|path| display_name(&path))
 }
@@ -180,7 +176,6 @@ pub(crate) fn encode_url_component(value: &str) -> String {
     encoded
 }
 
-/// Open a URL with its registered handler.
 pub(crate) fn open_url(value: &str) -> bool {
     let Some(url) = NSURL::URLWithString(&NSString::from_str(value)) else {
         return false;
@@ -188,12 +183,10 @@ pub(crate) fn open_url(value: &str) -> bool {
     NSWorkspace::sharedWorkspace().openURL(&url)
 }
 
-/// Open with the default handler: launches an app bundle, opens a document or folder.
 pub fn open(path: &Path) -> bool {
     NSWorkspace::sharedWorkspace().openURL(&file_url(path))
 }
 
-/// Show in Finder with the item selected.
 fn reveal(path: &Path) {
     NSWorkspace::sharedWorkspace()
         .activateFileViewerSelectingURLs(&NSArray::from_retained_slice(&[file_url(path)]));

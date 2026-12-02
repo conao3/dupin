@@ -1,7 +1,5 @@
 #!/usr/bin/env nix
 #! nix shell --inputs-from .. nixpkgs#nushell --command nu
-# Drive a built Dupin.app through its accessibility tree with agent-desktop.
-# Snapshots hold whatever the panel lists, so run this only on a disposable machine.
 
 use e2e/driver.nu run-suite
 use e2e/launcher.nu launcher-stage
@@ -33,8 +31,6 @@ def "main run" [app: path, --out: path = 'target/e2e', --record] {
         audio-stage $out
         with-env {XDG_RUNTIME_DIR: $cli.runtime, XDG_DATA_HOME: $cli.data} { cli-stage $out $cli.binary }
     }
-    # Calendar search needs events, which only a recording's fixtures give a runner, so it runs
-    # in a launch of its own. Its screenshots and video join the others under a `calendar-` name.
     let calendar = $out | path join calendar
     run-suite $app $calendar --record=$record --recording {|out, cli|
         launcher-stage $out

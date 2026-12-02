@@ -13,9 +13,7 @@ import {
 } from './ps.ts';
 import type { Process } from './ps.ts';
 
-/** Asked again this often while the keyword shows the list. */
 const TTL_SECONDS = 2;
-/** Rows in one part of the catalogue, well inside the bytes an answer may carry. */
 const PART = 400;
 
 interface Target {
@@ -69,10 +67,6 @@ function row(
 	};
 }
 
-/**
- * Every process, in parts of {@link PART} by PID: each part lists the processes after the last
- * PID the one before it sent, so a process that starts or ends between parts never repeats one.
- */
 export async function items(ctx: ItemsContext): Promise<ItemsResult> {
 	const after = ctx.reason === 'more' ? Number(ctx.cursor ?? 0) : 0;
 	const processes = parseProcesses(await run('processes'));
@@ -130,7 +124,6 @@ export const views: Views = {
 };
 
 export const actions: Actions = {
-	/** Reads the whole command line and working folder, which the list leaves out, and shows them. */
 	async details(data) {
 		const target = data as unknown as Target & { user: string };
 		const pid = String(target.pid);

@@ -12,39 +12,26 @@ use crate::extensions::packages::{Listed, Packages};
 use crate::extensions::{ACTION_DEADLINE, Catalog, Extension, Origin, Role, Watch};
 use crate::features::extensions::Port;
 
-/// The bundled extensions, always, and the extensions folder while `extensions = true`; which
-/// of them run; and which own a command and searcher now.
 pub(crate) struct Extensions {
     bundled: Folder,
     user: Folder,
     packages: Packages,
-    /// What [`Packages::active`] returned at the last registry install, to tell whether a
-    /// change of the user's choices needs another.
     active: Vec<Arc<Extension>>,
     registered: HashMap<CommandId, (Arc<Extension>, Role)>,
-    /// The built-in commands bundled extensions answer, which keep their searcher and take
-    /// the extension that runs now.
     ports: HashMap<CommandId, Arc<Port>>,
-    /// Every guest call's host requests go through it.
     pub(super) bridge: Bridge,
-    /// Packages turned on or allowed a scope from the panel, whose search runs again once the
-    /// bridge reports the change.
     search_on_change: HashSet<PackageId>,
 }
 
 #[derive(Default)]
 struct Folder {
     watch: Option<Watch>,
-    /// Identifies the current watch, so a scan from a stopped one is ignored.
     epoch: u64,
-    /// Whether the current watch's first scan has landed.
     scanned: bool,
     problems: Vec<String>,
 }
 
 impl Folder {
-    /// Whether its packages are known: it was scanned, or there is nothing to wait for. The
-    /// bundled folder is always read, so it waits until its first start.
     fn settled(&self, always_read: bool) -> bool {
         self.scanned || (self.watch.is_none() && (!always_read || self.epoch > 0))
     }
@@ -64,16 +51,12 @@ impl Extensions {
         }
     }
 
-    /// Build every present package's catalogue rows again on next use, as after the kinds
-    /// their text and URLs resolve through changed.
     pub(super) fn forget_catalogues(&self) {
         for (_, extension) in self.packages.present() {
             extension.forget_catalogue();
         }
     }
 
-    /// Build the catalogue rows of each package that needs `permission` again on next use, as
-    /// after macOS answered a request for it: whether `current` lists one of them.
     pub(super) fn forget_os_consumers_catalogues(
         &self,
         permission: dupin_mac::privacy::Permission,
@@ -96,15 +79,12 @@ impl Extensions {
             .any(|package| self.lists_catalogue_of(current, package))
     }
 
-    /// The package that answers `command`, if an extension does.
     pub(super) fn package(&self, command: &CommandId) -> Option<&str> {
         self.registered
             .get(command)
             .map(|(extension, _)| extension.package.as_str())
     }
 
-    /// Whether `current` lists `package`'s catalogue: its keyword, or the main search it
-    /// answers too.
     fn lists_catalogue_of(&self, current: &CommandId, package: &PackageId) -> bool {
         lists_catalogue_of(
             self.registered
@@ -122,21 +102,16 @@ impl Extensions {
         }
     }
 
-    /// Whether every folder Dupin reads has been scanned, so a command no extension answers
-    /// now won't appear without a change.
     pub(super) fn settled(&self) -> bool {
         self.bundled.settled(true) && self.user.settled(false)
     }
 
-    /// Takes a folder's latest scan.
     pub(crate) fn scanned(&mut self, origin: Origin, catalog: Catalog) {
         self.folder(origin).scanned = true;
         self.folder(origin).problems = catalog.problems;
         self.packages.set(origin, catalog.extensions);
     }
 
-    /// Forgets a folder's packages and stops reading it, as turning the extensions folder off
-    /// does, so a bundled extension a copy there replaced answers again.
     pub(crate) fn stop(&mut self, origin: Origin) {
         let folder = self.folder(origin);
         folder.epoch += 1;
@@ -146,9 +121,6 @@ impl Extensions {
         self.packages.set(origin, Vec::new());
     }
 
-    /// Registers the extensions that run now in `registration`, hands each command's extension
-    /// to its built-in's port or back for a searcher, and takes it back from a command it no
-    /// longer answers. `current` is the command on screen.
     pub(crate) fn install(
         &mut self,
         registration: &mut crate::commands::ConfiguredCommands,
@@ -217,24 +189,15 @@ impl Extensions {
     }
 }
 
-/// What a registry install changed, for the launcher to carry out on its searchers and show in
-/// Settings.
 pub(crate) struct Installed {
-    /// Commands whose extension no longer answers them, so their searcher goes.
     pub dropped: Vec<CommandId>,
-    /// Commands that need a searcher of their own, over the extension that answers them now.
     pub searchers: Vec<(CommandId, Arc<dyn Provider>)>,
-    /// Every present extension, as Settings → Extensions lists it.
     pub listing: Vec<Listed>,
     pub problems: Vec<String>,
-    /// Whether another extension, or none, now answers the command on screen.
     pub current_changed: bool,
 }
 
 impl Ui {
-    /// Start or stop reading the extensions folder, and read the bundled extensions on the first
-    /// call. Stopping drops the folder's commands at the next registry install, so none of its
-    /// guests runs once the switch is off.
     pub(crate) fn watch_extensions(&mut self, enabled: bool) {
         if self.extensions.bundled.epoch == 0 {
             self.start_extensions(Origin::Bundled, crate::extensions::bundled::directory(), None);
@@ -325,8 +288,6 @@ impl Ui {
         installed.current_changed || kinds_changed
     }
 
-    /// Watches the clipboard for each present package that declares it; [`Packages::set`]
-    /// has already handed the broker every declaration, which never grants anything.
     pub(super) fn install_declarations(&mut self) {
         let me = std::sync::Mutex::new(self.me.clone());
         crate::extensions::on_catalogue_refreshed(move |id| {
@@ -360,8 +321,6 @@ impl Ui {
                 let call = bridge_for_watch.call(&id_for_watch, Trigger::Background);
                 let deadline = crate::extensions::deadline_in(crate::extensions::QUERY_DEADLINE);
                 match extension.event("clipboard", &event, deadline, &call.services) {
-                    // Only a search that lists this catalogue runs again: any other would run
-                    // its package's `search` on this package's events.
                     Ok(handled) if handled.invalidated => {
                         let id = id_for_watch.clone();
                         me.update(move |ui, tx| ui.search_again_if_listed(&id, true, tx));
@@ -375,11 +334,6 @@ impl Ui {
         }
     }
 
-    /// Searches again when the panel shows the package's catalogue, after something other than
-    /// typing changed it. Only a search that lists the catalogue runs again: any other would run
-    /// its package's `search` for this package's change. With `over_typing` false, as for a
-    /// refresh nobody asked for, a search already running is left alone: it reads the catalogue
-    /// itself, and replacing it with the same query would only delay what was typed.
     fn search_again_if_listed(&mut self, id: &PackageId, over_typing: bool, tx: &mut Tx) {
         let current = self.session.command_id().clone();
         let searching = matches!(
@@ -393,17 +347,10 @@ impl Ui {
         }
     }
 
-    /// Called from the bridge's listener: refresh what shows a package's access, and register
-    /// the extensions again if turning one on or off changed which run. A change takes its
-    /// answered question off the panel. An answer given in the panel
-    /// ([`Self::answer_extension_row`]) searches again here, after the catalogue is forgotten.
     pub(crate) fn extension_access_changed(&mut self, notice: Notice, tx: &mut Tx) {
         if let Notice::Changed(id) = &notice {
             self.resume_bound_row(id, tx);
-            // Images refused before may be drawn now.
             self.thumbnails.retry_failed();
-            // A grant changes what the catalogue may read even when no authority was lost, so
-            // it is asked for again from the start on its next use.
             for (extension, _) in self.extensions.registered.values() {
                 if extension.package == *id {
                     extension.forget_catalogue();
@@ -439,13 +386,10 @@ impl Ui {
         self.prefs.update(|prefs, _| prefs.refresh_permissions());
     }
 
-    /// The bridge every extension's host services go through.
     pub(crate) fn extension_bridge(&self) -> Bridge {
         self.extensions.bridge.clone()
     }
 
-    /// The registered extensions whose catalogues answer the main search, in the order they
-    /// registered, which is where web searches come from.
     pub(crate) fn web_search_sources(&self) -> Vec<Arc<Extension>> {
         self.extensions
             .active
@@ -459,8 +403,6 @@ impl Ui {
             .collect()
     }
 
-    /// The values `package`'s preferences hold changed, so its catalogue is listed again with
-    /// them on its next use.
     pub(crate) fn preferences_changed(&mut self, package: &str) {
         for (extension, _) in self.extensions.registered.values() {
             if extension.id == package {
@@ -477,8 +419,6 @@ impl Ui {
             .map(|(extension, _)| extension.clone())
     }
 
-    /// The package of the extension whose rows name images by `id`, whose storage alone they
-    /// are read from.
     pub(super) fn extension_package(&self, id: &str) -> Option<PackageId> {
         self.extensions
             .registered
@@ -487,8 +427,6 @@ impl Ui {
             .map(|(extension, _)| extension.package.clone())
     }
 
-    /// Runs a row's extension action, which the user chose: the only calls that carry an
-    /// activation. Searching again afterwards shows a catalogue the action invalidated.
     pub(super) fn run_extension_request(
         &mut self,
         extension: String,
@@ -522,8 +460,6 @@ impl Ui {
         self.run_extension_action(extension, action, data.unwrap_or_default());
     }
 
-    /// Opens what the held link a row of `extension` offered stands for, which only the bridge
-    /// knows, now the user chose it.
     fn open_held(&mut self, extension: &Extension, link: &str) {
         match self.extensions.bridge.open_held(&extension.package, link) {
             Ok(url) => self.run_native_action(move || {
@@ -537,9 +473,6 @@ impl Ui {
         }
     }
 
-    /// Runs the kind action `action` that `package` provides on a row Dupin's own sources
-    /// found, handing the package only the one field its manifest names for it, and only once
-    /// the user lets it see that field.
     fn run_kind_action(
         &mut self,
         package: &str,
@@ -597,9 +530,6 @@ impl Ui {
         }
     }
 
-    /// What `ctx.query` and `ctx.state` hand an action of `extension` chosen now: those of
-    /// the page on screen when it is one of the package's own, and nothing otherwise, so a
-    /// package never sees what is typed in the main search.
     fn page_context(&self, extension: &Extension) -> PageContext {
         let own = self.extensions.package(self.session.command_id()) == Some(extension.package.as_str());
         match self.session.page() {
@@ -611,8 +541,6 @@ impl Ui {
         }
     }
 
-    /// Runs `extension`'s `actions[action](data)`, which the user chose, or a form's submit,
-    /// and carries out the effect it returns on the page it was chosen on.
     pub(super) fn run_extension_action(
         &mut self,
         extension: String,
@@ -622,8 +550,6 @@ impl Ui {
         self.start_extension_action(extension, action, data, None);
     }
 
-    /// Runs the action of the row `item` a shortcut chose with the panel hidden, which shows
-    /// the panel only for what the action has to say or opens, or for the consent it needs.
     pub(super) fn run_bound_extension_action(
         &mut self,
         extension: String,
@@ -681,8 +607,6 @@ impl Ui {
         });
     }
 
-    /// Carries out what an action returned, on the page it was chosen on while that page is
-    /// still the one on screen; a toast shows either way, since the action ran.
     fn extension_acted(
         &mut self,
         extension: &Extension,
@@ -691,8 +615,6 @@ impl Ui {
         bound: Option<dupin_core::Item>,
         tx: &mut Tx,
     ) {
-        // A shortcut's row refused for want of consent goes back to where shortcuts decide,
-        // which now shows the consent and holds the row until it is granted.
         if let Some(item) = bound.as_ref()
             && let Some(registered) = self.registered_extension(&extension.id)
             && (!self
@@ -726,17 +648,13 @@ impl Ui {
                 self.show_extension_timed_notice(text.to_owned(), &extension.id, tx);
             }
         }
-        // What the action opens needs the panel, which a shortcut's action ran without.
         let reveals = bound
             && matches!(
                 effect,
                 Some(ActionEffect::Push { .. } | ActionEffect::Enter { .. })
             );
         let navigated = match effect {
-            None | Some(ActionEffect::Toast { .. }) => {
-                // A refused request may have left a consent row to show.
-                Navigated::Done(self.session.refresh())
-            }
+            None | Some(ActionEffect::Toast { .. }) => Navigated::Done(self.session.refresh()),
             Some(effect @ (ActionEffect::Hide | ActionEffect::Paste)) => {
                 self.close_after_copy(extension, effect == ActionEffect::Paste, tx);
                 return;
@@ -796,9 +714,6 @@ impl Ui {
         }
     }
 
-    /// Answers a consent row: Allow, Deny, Request Access, Turn On or Open Settings. Turn On and
-    /// Allow search again, so the extension's rows or its next question show without typing;
-    /// no answer runs an action the extension asked for before.
     pub(super) fn answer_extension_row(
         &mut self,
         row: Option<String>,
@@ -814,7 +729,6 @@ impl Ui {
                 .into_iter()
                 .find(|request| request.key().to_string() == key)
         };
-        // A refusal leaves nothing for a shortcut's held row to wait for.
         if matches!(request, ExtensionRequest::Deny { .. }) {
             self.drop_bound_row(&id);
         }
@@ -889,7 +803,6 @@ impl Ui {
         }
     }
 
-    /// Answers a consuming consent row by its result key.
     pub(super) fn answer_extension_consent(
         &mut self,
         row: String,
@@ -903,14 +816,10 @@ impl Ui {
     }
 }
 
-/// Whether answering a consent row with `request` searches again: only turning the extension on
-/// or allowing a scope lets its search read more. Request Access is answered later by macOS.
 fn searches_again(request: &ExtensionRequest) -> bool {
     matches!(request, ExtensionRequest::TurnOn | ExtensionRequest::Allow { .. })
 }
 
-/// Whether `current` lists `package`'s catalogue, given which extension and role each command
-/// routes to: its keyword does, and so does the main search while it answers there.
 fn lists_catalogue_of<'a>(
     registered: impl IntoIterator<Item = (&'a CommandId, &'a PackageId, Role)>,
     current: &CommandId,
@@ -922,7 +831,6 @@ fn lists_catalogue_of<'a>(
             && match role {
                 Role::Keyword => command == current,
                 Role::DefaultSearch => main,
-                // It answers the main search with `search` alone, never a catalogue.
                 Role::MainSearch => false,
             }
     })

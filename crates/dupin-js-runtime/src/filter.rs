@@ -1,27 +1,17 @@
-//! `filters[name](input, ctx)`: a package's matcher or sorter, which Dupin composes onto one of
-//! its own sources. It sees only the candidates' titles, and the query for a matcher, and
-//! answers with their positions in the batch, so the host keeps every row's identity, payload
-//! and actions.
-
 use serde::{Deserialize, Serialize};
 
 use crate::Diagnostic;
 
-/// The most candidates one call is handed.
 pub const MAX_CANDIDATES: usize = 1000;
-/// A title longer than this is cut to it, at a character boundary, before the guest sees it.
 const MAX_TITLE_BYTES: usize = 512;
 const MAX_POSITIONS: usize = 128;
 const MAX_SCORE: i64 = 1_000_000;
-/// The JSON a call may answer with: a match for every candidate, each with its positions.
 const MAX_ANSWER_BYTES: usize = 512 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum FilterStage {
-    /// Picks the candidates the query finds, with a score and the characters it matched.
     Matcher,
-    /// Puts every candidate in an order.
     Sorter,
 }
 
@@ -34,19 +24,15 @@ impl FilterStage {
     }
 }
 
-/// One batch of a source's candidates.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FilterInput {
     stage: FilterStage,
-    /// What was typed; a sorter is never handed it.
     query: Option<String>,
     pub(crate) titles: Vec<String>,
 }
 
 impl FilterInput {
-    /// `titles` as a call takes them: at most [`MAX_CANDIDATES`], each cut to
-    /// [`MAX_TITLE_BYTES`].
     pub fn new(stage: FilterStage, query: Option<String>, titles: impl IntoIterator<Item = String>) -> Self {
         let titles = titles
             .into_iter()
@@ -76,15 +62,12 @@ impl FilterInput {
     }
 }
 
-/// A candidate the filter kept, by its index in the batch. A sorter's hits come in its order,
-/// one for every candidate, without scores or positions.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FilterHit {
     pub index: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub score: Option<i32>,
-    /// Character indices in the title that matched, ascending.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub positions: Vec<u32>,
 }
@@ -108,7 +91,6 @@ fn invalid(entry: &str, message: impl Into<String>, hint: &str) -> Diagnostic {
 const MATCHER_HINT: &str = "Return an array of `{ index, score?, positions? }`, one for each candidate the query finds: `index` is its place in `candidates`, `score` a whole number up to 1,000,000 either way, and `positions` the ascending character indices of its title that matched.";
 const SORTER_HINT: &str = "Return every index of `candidates` once, in the order to show them.";
 
-/// Reads what `filters[name]` answered for `input`, as JSON text.
 pub(crate) fn read(
     entry: &str,
     input: &FilterInput,

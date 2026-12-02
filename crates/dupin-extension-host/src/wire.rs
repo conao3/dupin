@@ -1,11 +1,3 @@
-//! Messages between Dupin and its extension host, over one Unix socket. A frame is two
-//! big-endian `u32` lengths, then a JSON header and a binary tail of those lengths. A `run`
-//! carries the package in its tail, module after module: its source to compile, or the bytecode
-//! a compile returned, unless the helper already holds that bytecode. A `compiled` answer
-//! carries that bytecode the same way. While a run is going, the helper may send `host`
-//! requests, each with its JSON arguments as the tail, and Dupin answers each with a `reply`
-//! whose tail is the JSON result.
-
 use std::io::{self, IoSlice, Read, Write};
 use std::sync::Arc;
 
@@ -17,44 +9,31 @@ use dupin_js_runtime::{
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::value::RawValue;
 
-/// Raised whenever a message changes shape. The helper states its version first, and Dupin
-/// stops a helper that states another.
 pub const VERSION: u32 = 13;
-/// Above the largest answer, part of a catalogue with [`MAX_PAGE_BYTES`] of text. JSON writes a
-/// control character, which copy text and Markdown may hold, as six bytes (`\u0001`), and the
-/// rest covers the field names and punctuation of the most rows and fields a part may have.
 const MAX_HEADER_BYTES: usize = 6 * MAX_PAGE_BYTES + 2 * 1024 * 1024;
-/// A package's bytecode, from at most 4 MiB of JavaScript.
 pub const MAX_TAIL_BYTES: usize = 32 * 1024 * 1024;
-/// The bytecode a helper holds for later runs; it lets the least recently run go first.
 pub const MAX_HELD_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ToHelper {
-    /// The tail holds each module in `modules`' order. Of a run, the helper keeps only the
-    /// bytecode of a package Dupin names, for later runs of it.
     Run {
         id: u64,
-        /// Milliseconds the run may take from when the helper reads it.
         deadline_ms: u64,
-        /// Whether `deadline_ms` counts the helper's processor time rather than the wall clock.
         processor_time: bool,
         entry: String,
-        /// The compiled package Dupin runs, which it names the same in every run. None for a
-        /// compile.
         package: Option<u64>,
-        /// None when Dupin sent this helper `package`'s bytecode before; the helper answers
-        /// `missing` if it no longer holds it.
         modules: Option<Vec<ModuleSpan>>,
         call: Call,
-        /// A fixture's fixed clock and seed; the launcher's own runs carry none.
         environment: Option<Environment>,
     },
-    /// Stop run `id` if it is still running.
-    Cancel { id: u64 },
-    /// Dupin's answer to request `call` of run `id`, as JSON in the tail.
-    Reply { id: u64, call: u32 },
+    Cancel {
+        id: u64,
+    },
+    Reply {
+        id: u64,
+        call: u32,
+    },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -67,9 +46,7 @@ pub struct ModuleSpan {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Call {
-    /// The modules are source text; the answer is their bytecode.
     Compile,
-    /// The modules are bytecode from a compile.
     Check,
     Search {
         query: String,
@@ -78,29 +55,24 @@ pub enum Call {
     Items {
         cursor: Option<String>,
         reason: Reason,
-        /// `ctx.preferences`: what the user chose for each preference the package declares.
         preferences: Preferences,
     },
-    /// `views[name](ctx)`, for a page the user opened.
     View {
         name: String,
         page: Box<PageContext>,
         preferences: Preferences,
     },
-    /// `actions[name](data)`, which the user chose on `page`.
     Action {
         name: String,
         data: serde_json::Value,
         page: Box<PageContext>,
         preferences: Preferences,
     },
-    /// `events[name](event)`, for something Dupin watched on the package's behalf.
     Event {
         name: String,
         event: serde_json::Value,
         preferences: Preferences,
     },
-    /// `filters[name](input)`, for one batch of a source Dupin composed it onto.
     Filter {
         name: String,
         input: Box<FilterInput>,
@@ -108,9 +80,6 @@ pub enum Call {
     },
 }
 
-/// A call's `ctx.preferences`, a JSON object. Every part of one catalogue hands the package the
-/// same ones, which may hold thousands of snippets, so Dupin encodes them once for all its calls
-/// and the helper decodes them for each.
 #[derive(Clone, Debug)]
 pub struct Preferences(Form);
 
@@ -152,59 +121,41 @@ impl<'de> Deserialize<'de> for Preferences {
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum FromHelper {
-    /// Sent once, after the sandbox is in place.
-    Hello { version: u32, engine: String },
-    /// Sent instead of `hello` when the helper can't confine itself, before it exits.
-    Refused { reason: String },
+    Hello {
+        version: u32,
+        engine: String,
+    },
+    Refused {
+        reason: String,
+    },
     Done {
         id: u64,
         answer: Answer,
-        /// The host requests whose replies the guest took before the run ended.
         answered: Vec<u32>,
     },
-    /// A host request of run `id`, numbered `call` from one, with its JSON arguments as the tail.
-    Host { id: u64, call: u32, op: String },
+    Host {
+        id: u64,
+        call: u32,
+        op: String,
+    },
 }
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Answer {
-    /// The tail holds each module's bytecode in this order.
-    Compiled {
-        modules: Vec<ModuleSpan>,
-    },
-    Checked {
-        exports: Exports,
-    },
-    Rows {
-        items: Vec<Row>,
-    },
-    Catalogue {
-        page: CataloguePage,
-    },
-    View {
-        view: ViewAnswer,
-    },
-    Acted {
-        acted: Acted,
-    },
-    Handled {
-        handled: Handled,
-    },
-    Filtered {
-        hits: Vec<FilterHit>,
-    },
+    Compiled { modules: Vec<ModuleSpan> },
+    Checked { exports: Exports },
+    Rows { items: Vec<Row> },
+    Catalogue { page: CataloguePage },
+    View { view: ViewAnswer },
+    Acted { acted: Acted },
+    Handled { handled: Handled },
+    Filtered { hits: Vec<FilterHit> },
     Cancelled,
-    Failed {
-        diagnostic: Diagnostic,
-    },
-    /// The run named a package without its bytecode, and the helper doesn't hold it.
+    Failed { diagnostic: Diagnostic },
     Missing,
 }
 
-/// The packages a helper holds, by the name Dupin gives each compile, least recently run first.
-/// The helper keeps its packages in one, and Dupin keeps one of its own with nothing in it, fed
-/// the same runs, so it sends a package's bytecode exactly when the helper doesn't hold it.
 pub struct Held<T> {
     packages: Vec<(u64, T, usize)>,
     bytes: usize,
@@ -220,15 +171,12 @@ impl<T> Default for Held<T> {
 }
 
 impl<T> Held<T> {
-    /// The package held under `name`, which is now the most recently run.
     pub fn run(&mut self, name: u64) -> Option<&T> {
         let at = self.packages.iter().position(|(held, ..)| *held == name)?;
         let held = self.packages.remove(at);
         Some(&self.packages.push_mut(held).1)
     }
 
-    /// Holds `package`, of `bytes` of bytecode, under `name`, letting the least recently run go
-    /// until it fits. One larger than [`MAX_HELD_BYTES`] is never held.
     pub fn hold(&mut self, name: u64, package: T, bytes: usize) {
         self.forget(name);
         if bytes > MAX_HELD_BYTES {
@@ -242,7 +190,6 @@ impl<T> Held<T> {
         self.bytes += bytes;
     }
 
-    /// Lets go of the package held under `name`; false if none was.
     pub fn forget(&mut self, name: u64) -> bool {
         let Some(at) = self.packages.iter().position(|(held, ..)| *held == name) else {
             return false;
@@ -253,7 +200,6 @@ impl<T> Held<T> {
     }
 }
 
-/// The spans of `modules`, and the parts of a tail that carries them.
 pub fn spans<'a>(modules: impl Iterator<Item = (&'a str, &'a [u8])>) -> (Vec<ModuleSpan>, Vec<&'a [u8]>) {
     modules
         .map(|(name, bytes)| {
@@ -268,7 +214,6 @@ pub fn spans<'a>(modules: impl Iterator<Item = (&'a str, &'a [u8])>) -> (Vec<Mod
         .unzip()
 }
 
-/// Cuts `tail` into the modules `spans` describe, which must cover it exactly.
 pub fn split(spans: Vec<ModuleSpan>, tail: &[u8]) -> io::Result<Vec<(String, &[u8])>> {
     let mut rest = tail;
     let mut modules = Vec::with_capacity(spans.len());
@@ -287,7 +232,6 @@ pub fn split(spans: Vec<ModuleSpan>, tail: &[u8]) -> io::Result<Vec<(String, &[u
     Ok(modules)
 }
 
-/// Writes one frame in as few writes as the socket takes, so the reader wakes once for it.
 pub fn write(writer: &mut impl Write, message: &impl Serialize, tail: &[&[u8]]) -> io::Result<()> {
     let mut frame = vec![0; 8];
     serde_json::to_writer(&mut frame, message).map_err(io::Error::other)?;
@@ -315,7 +259,6 @@ pub fn write(writer: &mut impl Write, message: &impl Serialize, tail: &[&[u8]]) 
     writer.flush()
 }
 
-/// The next frame's header and tail, or `None` at the end of the stream.
 pub fn read<T: for<'de> Deserialize<'de>>(reader: &mut impl Read) -> io::Result<Option<(T, Vec<u8>)>> {
     let mut lengths = [0; 8];
     match reader.read_exact(&mut lengths) {
@@ -395,8 +338,6 @@ mod tests {
         assert!(read::<ToHelper>(&mut &cut[..]).is_err());
     }
 
-    /// The most rows and fields a part may have, its text all control characters, which JSON
-    /// writes at six bytes each.
     fn largest_catalogue_part() -> CataloguePage {
         use dupin_js_runtime::row::{MAX_PAGE_ROWS, Metadata, PageChange, RowAction, RowDetail, RowEffect};
 
@@ -472,8 +413,6 @@ mod tests {
         );
     }
 
-    /// One of each message as its JSON reads, so a change of shape can't land without
-    /// [`VERSION`] being raised with it.
     #[test]
     fn every_message_keeps_the_shape_its_version_names() {
         use dupin_js_runtime::row::{PageChange, RowImage};

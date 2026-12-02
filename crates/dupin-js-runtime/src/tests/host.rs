@@ -3,14 +3,11 @@ use std::collections::{HashMap, VecDeque};
 use super::*;
 use crate::row::RowEffect;
 
-/// Answers each request with the reply set for its operation, or a denial, and records what it
-/// was sent.
 #[derive(Default)]
 struct Fixture {
     replies: HashMap<&'static str, String>,
     sent: Vec<(String, serde_json::Value)>,
     queued: VecDeque<(u32, String)>,
-    /// Never answers, as a host whose service hangs.
     silent: bool,
 }
 
@@ -185,7 +182,6 @@ fn a_call_can_have_only_so_many_requests_waiting_or_made() {
         &mut bridge,
     )
     .unwrap();
-    // Sixteen may wait at once, and the first batch used sixteen of the call's 256 requests.
     assert_eq!(titles(&rows), ["4 240"]);
     assert_eq!(bridge.sent.len(), MAX_CALLS as usize);
 }

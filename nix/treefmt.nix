@@ -17,23 +17,18 @@ let
         typos = {
           enable = true;
           configFile = "./typos.toml";
-          # Report only: autofix.ci would commit whatever typos rewrote, UK spellings turned
-          # American by the en-us locale among them, and a typo's fix needs a person.
           autoFix = false;
         };
       };
 
       settings.global.excludes = [
-        # The logo is made and maintained elsewhere.
         "assets/**"
         ".github/tagpr-template.md"
         "Cargo.lock"
         "flake.lock"
         "VERSION"
         "*.png"
-        # Generated from crates/dupin-telemetry, whose test compares it byte for byte.
         "telemetry/src/v1/ping-schema.gen.ts"
-        # Rolldown's output, committed as `dupin ext build` writes it.
         "examples/extensions/*/dist/**"
       ];
 
@@ -76,13 +71,59 @@ let
           priority = 7;
         };
         rustfmt.priority = 8;
+        comments = {
+          command = lib.getExe (
+            pkgs.writeShellApplication {
+              name = "dupin-comment-lint";
+              runtimeInputs = [
+                pkgs.ast-grep
+                pkgs.gnugrep
+              ];
+              text = ''
+                if grep -n 'ast-grep[-]ignore' "$@"; then
+                  echo 'Comments cannot be suppressed.' >&2
+                  exit 1
+                fi
+                ast-grep scan --config ${
+                  import ./comment-lint.nix { inherit lib pkgs; }
+                } --custom-languages allow --report-style short "$@"
+              '';
+            }
+          );
+          includes = [
+            "*.bash"
+            "*.css"
+            "*.html"
+            "*.js"
+            "*.mjs"
+            "*.nix"
+            "*.nu"
+            "*.py"
+            "*.rb"
+            "*.rs"
+            "*.sh"
+            "*.svelte"
+            "*.swift"
+            "*.toml"
+            "*.ts"
+            "*.tsx"
+            "*.wgsl"
+            "*.yaml"
+            "*.yml"
+            "justfile"
+          ];
+          excludes = [
+            "*/dupin.d.ts"
+            "crates/dupin-ext-sdk/templates/**"
+            "examples/extensions/*/rolldown.config.ts"
+          ];
+          priority = 9;
+        };
       };
     };
 in
 {
   perSystem.treefmt = treefmt;
 
-  # The flake targets only aarch64-darwin, but the autofix.ci workflow formats on a Linux
-  # runner, which costs far less than macOS.
   flake.formatter.x86_64-linux = inputs.treefmt-nix.lib.mkWrapper inputs.nixpkgs.legacyPackages.x86_64-linux treefmt;
 }

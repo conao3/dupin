@@ -1,97 +1,37 @@
-# Keypress-to-results scenarios for scripts/latency.nu.
-#
-# A scenario's id names what a person types, not the code that answers it, so a bundled
-# extension that replaces a feature is measured under the same ids: add an implementation
-# beside `native` under `[features.<feature>]` and every scenario of that feature runs with
-# it too. A feature with more than one implementation is held to parity: `nu
-# scripts/latency.nu parity` fails when another implementation's p95 exceeds native's beyond
-# the tolerance.
-#
-# Each implementation names the config Dupin starts with, the provider that answers it (every
-# measured keypress must search it and the whole of `typed` must show its rows, so a scenario
-# that never reaches its feature fails rather than timing another one), the extension
-# `package` behind that provider when an extension answers it (`bundled:<name>` for one that
-# ships with Dupin; without it, Dupin itself must answer) and, optionally, an `extensions`
-# directory copied beside the config and `settings` merged over the config. An implementation
-# that `extends` another of its feature starts from that one, so the port of a built-in
-# declares only its extensions and the settings that hand the feature to them:
-#
-#   [features.notes.extension]
-#   extends = "native"
-#   settings = { extensions = true, notes = { enabled = false } }
-#   provider = "extension.notes"
-#   package = "notes"
-#   extensions = "scripts/latency/notes.extensions"
-#
-# A package that changes a feature it doesn't answer, such as one composing default kind actions
-# onto the main search's rows, is measured by a variant of that feature's native implementation
-# that names it in `enables`, which turns it on in the broker's base (`extension-grants.toml`). Its
-# provider is still answered by Dupin itself, so it names no `package`; instead every pass must end
-# with rows from each package it enables or carrying their kind actions, or the run fails, so a
-# package that didn't turn on can't pass as measured. It is held to parity with native:
-#
-#   [features.search.running-apps]
-#   extends = "native"
-#   enables = ["bundled:running-apps"]
-#
-# A feature that only an extension has ever answered has nothing native to keep parity with, so
-# its implementation names `budget_ms` instead: `parity` fails when its p95 exceeds it. Once a
-# port's native implementation is deleted, its scenarios are held to the native baseline recorded
-# in scripts/latency/native-baseline.json, scaled by the native `search` scenarios: every run
-# measures them, and the baseline records what its own runs measured of them. An implementation
-# with none of these fails `parity`.
-#
-# `prefix` is typed in one go and not measured; each character of `typed` is one measured
-# keypress.
-
 [features.search.native]
 config = "scripts/headless/config/dupin/config.toml"
 provider = "apps.search"
 
-# The bundled extension `calculator` answers calculations in the main search as the user types,
-# held to the native calculator it replaced (scripts/latency/native-baseline.json).
 [features.calculator.extension]
 config = "scripts/headless/config/dupin/config.toml"
 provider = "calculator.evaluate"
 package = "bundled:calculator"
 
-# Calendar search is the bundled extension `calendar`, held to the native search it replaced
-# until the native one was removed.
 [features.calendar.extension]
 config = "scripts/headless/calendar.toml"
 provider = "calendar.events"
 package = "bundled:calendar"
 
-# The bundled Dictionary extension answers Dictionary's own command, held to the native feature
-# it replaced as scripts/latency/native-baseline.json recorded it.
 [features.dictionary.extension]
 config = "scripts/headless/config/dupin/config.toml"
 provider = "dictionary.lookup"
 package = "bundled:dictionary"
 
-# Clipboard history is the bundled extension `clipboard-history`, held to the native history it
-# replaced (scripts/latency/native-baseline.json).
 [features.clipboard.extension]
 config = "scripts/headless/clipboard.toml"
 provider = "clipboard.history"
 package = "bundled:clipboard-history"
 
-# The bundled web-search package lists the searches; Dupin matches the alias and fills the URL,
-# held to the native web search it replaced (scripts/latency/native-baseline.json).
 [features.web.extension]
 config = "scripts/headless/config/dupin/config.toml"
 provider = "web.keywords"
 package = "bundled:web-search"
 
-# Snippets are the bundled extension `snippets`, held to the native search it replaced until the
-# native one was removed; scripts/latency/native-baseline.json keeps what CI measured of it.
 [features.snippets.extension]
 config = "scripts/headless/snippets.toml"
 provider = "snippets.search"
 package = "bundled:snippets"
 
-# A 5,000-row items() catalogue under its keyword. Loading it is the warm-up's work; a measured
-# keypress only matches the rows Dupin holds and calls into no extension.
 [features.catalogue.extension]
 config = "scripts/headless/config/dupin/config.toml"
 settings = { extensions = true }
@@ -100,9 +40,6 @@ package = "catalogue"
 extensions = "scripts/latency/catalogue.extensions"
 budget_ms = 5.0
 
-# The main search with that catalogue in it, as its `defaultSearch` asks. It adds to apps rather
-# than replacing a built-in, so it has no native implementation to hold to parity. Both
-# catalogue features are held to the keystroke budget instead.
 [features.search-catalogue.extension]
 config = "scripts/headless/config/dupin/config.toml"
 settings = { extensions = true }
@@ -111,25 +48,16 @@ package = "catalogue"
 extensions = "scripts/latency/catalogue.extensions"
 budget_ms = 5.0
 
-# The bundled Emoji & Symbols catalogue under its keyword, held to the keystroke budget, since
-# nothing native ever answered it.
 [features.emoji.extension]
 config = "scripts/headless/config/dupin/config.toml"
 provider = "extension.emoji"
 package = "bundled:emoji"
 budget_ms = 5.0
 
-# The main search with Running Apps on, which adds Hide, Quit and Force Quit… to every app row as
-# default kind actions, held to parity with the main search without it. Their availability is
-# checked when the action screen opens, so a keypress pays only for the three actions each row
-# carries; every pass must end with rows carrying them, or the variant measures the search
-# without the package.
 [features.search.running-apps]
 extends = "native"
 enables = ["bundled:running-apps"]
 
-# The running apps under Running Apps' keyword, from its fixture, held to the keystroke budget,
-# since nothing native ever answered it.
 [features.running-apps.extension]
 config = "scripts/headless/config/dupin/config.toml"
 provider = "extension.running-apps"
@@ -137,8 +65,6 @@ package = "bundled:running-apps"
 extensions = "scripts/latency/running-apps.extensions"
 budget_ms = 5.0
 
-# Contacts under its keyword, from its fixture, since a headless run reads no Mac's contacts,
-# held to the keystroke budget, since nothing native ever answered it.
 [features.contacts.extension]
 config = "scripts/headless/config/dupin/config.toml"
 provider = "extension.contacts"
@@ -146,9 +72,6 @@ package = "bundled:contacts"
 extensions = "scripts/latency/contacts.extensions"
 budget_ms = 5.0
 
-# The main search on a display tall enough for the list's maximum, 832 points (16 rows at the
-# default height), so a regression from drawing more rows shows. `display` is the simulated
-# display's usable area in points; without it the panel lays out its default 416-point list.
 [features.search-tall.native]
 config = "scripts/headless/config/dupin/config.toml"
 provider = "apps.search"
@@ -232,7 +155,6 @@ feature = "emoji"
 prefix = "emoji "
 typed = "thumb"
 
-# A Japanese keyword, as an input method commits it.
 [[scenarios]]
 id = "emoji.ja"
 feature = "emoji"

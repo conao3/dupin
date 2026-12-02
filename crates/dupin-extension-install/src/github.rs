@@ -1,7 +1,3 @@
-//! Fetching a `github:` package without Git, which a Mac may not have: the REST API names the
-//! commit, the macOS system curl downloads GitHub's tarball of exactly that commit, and Dupin
-//! unpacks it itself after checking each file against the commit's tree.
-
 use dupin_spawn::{Command, Stdio};
 use std::collections::BTreeMap;
 use std::fmt;
@@ -18,28 +14,18 @@ use crate::tarball::{self, Blob};
 use crate::tree::{Listing, MAX_TOTAL_BYTES, Stage};
 use crate::version::newest_version;
 
-/// The largest API response Dupin reads; a recursive tree of a package within the file limit is
-/// far smaller.
 const MAX_API_BYTES: u64 = 8 * 1024 * 1024;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
-/// How many annotated tags may point at each other before a commit.
 const MAX_TAG_DEPTH: usize = 8;
-/// The most tags GitHub lists in one page.
 const TAGS_PER_PAGE: usize = 100;
 
-/// How Dupin talks to GitHub.
 #[derive(Clone)]
 pub struct GitHub {
-    /// The REST API root, without a trailing slash.
     pub api: String,
-    /// Where `dupin ext search` reads each listed repository's package.json, without a trailing
-    /// slash. It never gets the token.
     pub raw: String,
     pub curl: PathBuf,
-    /// For each request, the tarball download included.
     pub timeout: Duration,
     pub max_download_bytes: u64,
-    /// Sent to the API host only, for private repositories and a higher rate limit.
     pub token: Option<String>,
 }
 
@@ -101,7 +87,6 @@ struct Comparison {
     status: String,
 }
 
-/// One entry of the tag list, which names the commit each tag peels to.
 #[derive(Deserialize)]
 struct Tag {
     commit: Object,
@@ -124,7 +109,6 @@ struct TreeEntry {
     size: Option<u64>,
 }
 
-/// A repository on GitHub, and the scratch folder its responses land in.
 pub(crate) struct Repo<'a> {
     pub owner: &'a str,
     pub name: &'a str,
@@ -142,9 +126,6 @@ impl Repo<'_> {
 }
 
 impl GitHub {
-    /// The commit `rev` names: a tag, branch or full commit SHA, or, with none, the newest version
-    /// tag, or the default branch when there is no version tag. It answers as Git would. `on` is
-    /// the branch or tag a pinned commit was installed from, as the installed extensions list records it.
     pub(crate) fn resolve(
         &self,
         repo: &Repo<'_>,
@@ -234,8 +215,6 @@ impl GitHub {
         }
     }
 
-    /// Writes the files of `commit` into `stage`, refusing symlinks, submodules and anything past
-    /// the package limits before downloading a byte of the archive.
     pub(crate) fn export(&self, repo: &Repo<'_>, commit: &str, stage: &Stage) -> Result<(), Error> {
         let tree: Tree = self
             .api(repo, &format!("{}/git/trees/{commit}?recursive=1", repo.path()))?
@@ -300,10 +279,6 @@ impl GitHub {
         tarball::extract(std::io::BufReader::new(file), &expected, stage)
     }
 
-    /// Whether the repository's own history holds `commit`: the branch or tag `on`, or the
-    /// default branch, reaches it, or a tag names it. GitHub serves every commit of a fork
-    /// network through each repository in it, so a commit pushed only to a fork would otherwise
-    /// install as this repository's.
     fn publishes(
         &self,
         repo: &Repo<'_>,
@@ -325,8 +300,6 @@ impl GitHub {
                 return Ok(true);
             }
         }
-        // The tag list names the commit behind each tag, where the ref listing would take a
-        // request per annotated tag to peel.
         for page in 1.. {
             let tags: Vec<Tag> = self
                 .api(
@@ -344,8 +317,6 @@ impl GitHub {
         Ok(false)
     }
 
-    /// Every tag of the repository, as `ls-remote --tags` lists them: GitHub answers this listing
-    /// whole, where its tag list would take a request per hundred tags.
     fn tags(&self, repo: &Repo<'_>) -> Result<Vec<(String, Object)>, Error> {
         let refs: Vec<NamedReference> = self
             .api(repo, &format!("{}/git/matching-refs/tags", repo.path()))?
@@ -359,8 +330,6 @@ impl GitHub {
             .collect())
     }
 
-    /// The commit a ref such as `tags/v1.0.0` points at, through any annotated tags, or `None`
-    /// when there is no such ref.
     fn commit_of_ref(&self, repo: &Repo<'_>, name: &str) -> Result<Option<String>, Error> {
         let Some(reference) =
             self.api::<Reference>(repo, &format!("{}/git/ref/{}", repo.path(), escape(name)))?
@@ -370,7 +339,6 @@ impl GitHub {
         self.peel(repo, reference.object, name).map(Some)
     }
 
-    /// The commit `object`, the target of ref `name`, points at through any annotated tags.
     fn peel(&self, repo: &Repo<'_>, mut object: Object, name: &str) -> Result<String, Error> {
         for _ in 0..MAX_TAG_DEPTH {
             match object.kind.as_deref() {
@@ -395,7 +363,6 @@ impl GitHub {
         ))
     }
 
-    /// A JSON response from the API, or `None` when GitHub says there is no such thing.
     fn api<T: DeserializeOwned>(&self, repo: &Repo<'_>, path: &str) -> Result<Option<T>, Error> {
         let out = repo.scratch.join("response.json");
         let status = self.get(&format!("{}{path}", self.api), &out, MAX_API_BYTES, true)?;
@@ -438,10 +405,6 @@ impl GitHub {
         }
     }
 
-    /// Downloads `url` into `out` with the system curl, following redirects on the URL's own
-    /// scheme, and returns the final status. The options, the token among them when
-    /// `authenticate` is set, go through stdin so no other process can read them from curl's
-    /// arguments.
     pub(crate) fn get(
         &self,
         url: &str,
@@ -465,8 +428,6 @@ impl GitHub {
         config.option("header", "Accept: application/vnd.github+json");
         config.option("header", "X-GitHub-Api-Version: 2022-11-28");
         if let Some(token) = self.token.as_ref().filter(|_| authenticate) {
-            // curl drops a custom Authorization header when a redirect leaves the API host, so
-            // the token never reaches the archive host.
             config.option("header", &format!("Authorization: Bearer {token}"));
         }
         config.option("url", url);
@@ -504,7 +465,6 @@ impl GitHub {
         match output.status.code() {
             Some(0) => {}
             Some(63) => return Err(too_large()),
-            // curl exits 28 for both limits; only the whole-transfer one can take `max_time`.
             Some(28) if started.elapsed() < max_time => {
                 return Err(Error::new(
                     "download-failed",
@@ -550,7 +510,6 @@ fn full_commit(sha: &str) -> Result<String, Error> {
     }
 }
 
-/// A ref name as one URL path, its `/` kept as separators.
 pub(crate) fn escape(name: &str) -> String {
     let mut escaped = String::new();
     for byte in name.bytes() {
@@ -563,7 +522,6 @@ pub(crate) fn escape(name: &str) -> String {
     escaped
 }
 
-/// A curl config file: one option per line, values quoted.
 #[derive(Default)]
 struct Config(String);
 

@@ -5,9 +5,6 @@ use image-extension-fixture.nu prepare-image-extension
 use audio-extension-fixture.nu prepare-audio-extension
 use keys.nu key-script
 
-# agent-desktop takes every process run from Dupin.app/Contents/MacOS for an instance of the app
-# named Dupin, the extension host and a waiting CLI included. Only the resident launcher is an
-# application to AppKit, so only it answers to the bundle ID.
 export const DUPIN = 'app.dupin.Dupin'
 
 export def run-suite [
@@ -15,8 +12,6 @@ export def run-suite [
     out: path
     suite: closure
     --record
-    # Launch Dupin as a recording, in a home of its own: it shows fixtures, such as the
-    # calendar's, and reads none of the runner's apps, contacts or calendars.
     --recording
 ] {
     mkdir $out
@@ -30,12 +25,6 @@ export def run-suite [
     for command in [version status] {
         ad $out $command $command | to json | print
     }
-    # The runner image grants Runner.Listener, the app that launches every step, so
-    # agent-desktop, osascript, screencapture and ffmpeg inherit Accessibility, Automation, PostEvent and
-    # Screen Recording.
-    # Automation is the grant to drive System Events, and macOS can only answer for an app that
-    # is running. System Events quits itself once idle, as it is after a long build on a
-    # Testbox, and then the check reads `unknown`.
     ^open -gj -b com.apple.systemevents
     let denied = ad $out permissions permissions
     | get data
@@ -59,7 +48,6 @@ export def run-suite [
         error make $failure
     }
 
-    # Spotlight holds ⌘Space on a fresh macOS.
     let config = $out | path join config
     mkdir ($config | path join dupin)
     prepare-image-extension $out
@@ -103,8 +91,6 @@ export def run-suite [
     }
 
     let failure = try {
-
-        # Dupin is running well before its on_ready callback registers the hotkey.
         wait-for-log $log 'dupin-trace: hotkey alt+space registered'
         evidence $out launched
         let run = {
@@ -144,8 +130,6 @@ export def run-suite [
     if $stop_failure != null { error make $stop_failure }
     if $script_cleanup_failure != null { error make $script_cleanup_failure }
     if $cleanup_failure != null { error make $cleanup_failure }
-    # A shader that fails falls back to the built-in one with a warning, which the
-    # screenshots alone wouldn't show.
     if (open --raw $log | lines | any {|line| $line =~ '^dupin: backdrop (shader|pipeline)' }) {
         error make {msg: $"the backdrop shader failed; see ($log)"}
     }
@@ -170,7 +154,6 @@ export def file-proof [file: path]: nothing -> record {
     }
 }
 
-# Each file below `dir`, by its path relative to it, with its digest, so any write shows.
 export def dir-proof [dir: path]: nothing -> list<record> {
     if not ($dir | path exists) { return [] }
     glob ($dir | path join '**' '*') --no-dir
@@ -178,7 +161,6 @@ export def dir-proof [dir: path]: nothing -> list<record> {
     | each {|file| {path: ($file | path relative-to $dir), sha256: (open --raw $file | hash sha256)} }
 }
 
-# Fails when any file below `dir` holds `text` as it was typed.
 export def assert-sealed [dir: path, text: string] {
     let clear = glob ($dir | path join '**' '*') --no-dir
     | where {|file| open --raw $file | into binary | bytes index-of ($text | into binary) | $in >= 0 }
@@ -191,7 +173,6 @@ export def log-count [log: path, text: string]: nothing -> int {
     open --raw $log | lines | where {|line| $line | str contains $text } | length
 }
 
-# Run agent-desktop, keep its reply in <out>/<name>.json, and return it parsed.
 export def --wrapped ad [out: path, name: string, ...args: string]: nothing -> record {
     let result = ^agent-desktop ...$args | complete
     $result.stdout | save --force ($out | path join $'($name).json')
@@ -203,17 +184,11 @@ export def --wrapped ad [out: path, name: string, ...args: string]: nothing -> r
     }
 }
 
-# Press chords such as `cmd+shift+s`, `alt+space` or `down` in turn through System Events, keeping
-# its reply in <out>/<name>.json. `agent-desktop press` posts a lone key event carrying the modifier flags from
-# a process that exits straight after, and on the runner such a press sometimes never reached
-# Dupin: not as a key, and not as the hotkey.
 export def press [out: path, name: string, ...chords: string]: nothing -> record {
     let result = ^osascript -e (key-script ...$chords) | complete
     system-events-reply $out $name {chords: $chords} $result
 }
 
-# Type `text` one character at a time through System Events, as `press` does, keeping its reply
-# in <out>/<name>.json. Characters go through the keyboard layout, as a person's typing does.
 export def type-text [out: path, name: string, text: string]: nothing -> record {
     let result = (
         ^osascript -e 'on run argv
@@ -247,7 +222,6 @@ def system-events-reply [
     $reply
 }
 
-# Retry an agent-desktop command once a second until `done` accepts its reply.
 export def --wrapped poll [
     out: path
     name: string
@@ -289,7 +263,6 @@ export def evidence [out: path, name: string, --app: string = $DUPIN] {
     }
 }
 
-# Wait until `app` is the frontmost application, so a screenshot shows its window.
 export def wait-frontmost [app: string, --tries: int = 20] {
     let script = 'tell application "System Events" to get name of first application process whose frontmost is true'
     mut front = ''

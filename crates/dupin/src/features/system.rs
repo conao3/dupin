@@ -7,10 +7,8 @@ use crate::ui::Ui;
 
 pub(crate) const SYSTEM: &str = "system.commands";
 
-/// The name a binding gives the system commands and Dupin's own, as `system/<row>`.
 pub(crate) const BINDING_NAME: &str = "system";
 
-/// Each system command a binding can run, by the row a binding names it by.
 pub(crate) const ROWS: [(&str, Action); 10] = [
     ("sleep", Action::System(SystemCommand::Sleep)),
     ("lock-screen", Action::System(SystemCommand::LockScreen)),
@@ -24,12 +22,10 @@ pub(crate) const ROWS: [(&str, Action); 10] = [
     ("update-dupin", Action::App(AppCommand::Update)),
 ];
 
-/// The system command the row `row` names, as its search row shows it.
 pub(crate) struct Row {
     pub action: Action,
     pub title: &'static str,
     pub subtitle: &'static str,
-    /// Whether choosing it asks first.
     pub confirms: bool,
 }
 
@@ -54,8 +50,6 @@ pub(crate) fn row(row: &str) -> Option<Row> {
     })
 }
 
-/// Why the row `row` can't run now, as a binding names it, with System Command Automation
-/// `automation` and updates `updates` as this build has them.
 pub(crate) fn unavailable(row: &str, automation: bool, updates: bool) -> Option<String> {
     let address = format!("{BINDING_NAME}/{row}");
     match self::row(row).map(|row| row.action) {

@@ -1,11 +1,3 @@
-//! Every bundled extension, built-in commands' included, follows one override rule: a copy in
-//! the extensions folder with its `name` answers in its place, is the bundled package while it
-//! is unchanged, loses the bundled grants once edited, and deleting it, or turning the
-//! extensions folder off, brings the bundled one back. One that ships off answers only once it
-//! is turned on, and then follows the same rule. The test takes each package in
-//! `extensions/` through `dupin ext eject`, the folder scans, the launcher's registry install
-//! with its ports and searchers, Settings' listing, the broker and the extension host.
-
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
@@ -26,14 +18,11 @@ use crate::commands::ConfiguredCommands;
 use crate::features::extensions::Port;
 use crate::ui::Extensions;
 
-/// Something each package works on: the calculator only ever sees a calculation.
 const QUERY: &str = "1+1 override";
 const EDITED: &str = "export function search(query: string) { return [{ title: `edited: ${query}` }]; }\n";
 const EDITED_AGAIN: &str = "export function search() { return [{ title: 'another copy' }]; }\n";
-/// The keyword an edited copy's `package.json` asks for.
 const EDITED_KEYWORD: &str = "overridden";
 
-/// The case for each package in `extensions/`; one without a case fails the test.
 fn case(name: &str) -> Option<Override> {
     Some(match name {
         "calendar" => Override::built_in(
@@ -60,8 +49,6 @@ fn case(name: &str) -> Option<Override> {
             "emoji",
             Some(Use::Effect(Request::Clipboard(ClipboardAccess::Paste))),
         ),
-        // Writing the user's stored snippets is the most a copy could reach, so it is the use
-        // an edited copy must be allowed again; pasting follows the same grants.
         "snippets" => Override::built_in(
             "snippets",
             Config::default(),
@@ -99,30 +86,19 @@ fn every_bundled_package_follows_the_override_rule() {
     }
 }
 
-/// How a package uses what it declares.
 enum Use {
-    /// Its search reads through a host service.
     Search,
-    /// Dupin performs the request for it when its row's action is chosen, as pasting does.
     Effect(Request),
-    /// Its `items()` catalogue reads through a host service. Dupin holds the rows it read, so a
-    /// search may never reach the service again; whether it may is the broker's answer to a
-    /// read while the user types.
     Catalogue(Request),
 }
 
 struct Override {
     name: &'static str,
-    /// The command that answers the package's keyword.
     command: CommandId,
-    /// The package answers a built-in command, through its port.
     built_in: bool,
-    /// The configuration under which that command answers.
     on: Config,
-    /// One that turns the built-in command off, if a setting can.
     off: Option<Config>,
     uses: Option<Use>,
-    /// It waits for the user to turn it on in Settings → Extensions.
     ships_off: bool,
 }
 
@@ -203,7 +179,6 @@ impl Override {
             launcher.extensions.scanned(Origin::User, catalog);
         };
         rescan(&mut launcher);
-        // The bridge holds the grants as the running launcher does, so ejecting asks it.
         let running = |command| super::grants::answer(&bridge, &command);
         let eject = |launcher: crate::extension_install::Launcher<'_>| {
             crate::extension_install::eject_into(&shipped, user.path(), Some(&storage), self.name, launcher)
@@ -270,8 +245,6 @@ impl Override {
         assert_eq!(launcher.search(&self.command), Some(shipped_answer.clone()));
         assert!(may_use(&launcher, &unchanged.package));
 
-        // The same code under another revision: the bundled copy's calls are its own, the
-        // changed copy's identical ones are not.
         let main = copy.join(entry(&copy));
         let code = std::fs::read_to_string(&main).unwrap();
         std::fs::write(&main, format!("{code}\n// changed\n")).unwrap();
@@ -302,7 +275,6 @@ impl Override {
                 None,
                 "a built-in copy's own keyword is ignored"
             );
-            // A built-in in the main search has no keyword, and its package declares none.
             let expected = (crate::features::ported_role(self.name) == super::Role::Keyword)
                 .then_some(Some(&self.command));
             assert_eq!(
@@ -323,8 +295,6 @@ impl Override {
             );
             bridge.set_enabled(&modified.package, true).unwrap();
             assert!(!may_use(&launcher, &modified.package), "not without consent");
-            // Each scope is asked for when it is first needed: what is typed before what is
-            // worked out with it.
             loop {
                 let pending = bridge.pending(Some(&modified.package));
                 assert!(!pending.is_empty(), "it asks for consent");
@@ -387,7 +357,6 @@ impl Override {
         self.restored(&launcher, &bridge, &original, &shipped_scopes, &shipped_answer);
         assert!(may_use(&launcher, &original.package));
 
-        // Copied by hand rather than ejected, another revision is the earlier copy edited.
         let pasted = bundled::eject(&shipped, user.path(), self.name).unwrap();
         std::fs::write(pasted.join(entry(&pasted)), EDITED_AGAIN).unwrap();
         rescan(&mut launcher);
@@ -439,8 +408,6 @@ impl Override {
                 .all(|(_, state)| *state == ConsentState::Undecided),
             "nothing allowed for the earlier copy passes to it"
         );
-        // A keyword's copy answers before it may use anything; one in the main search sees
-        // nothing typed there until it is turned on and allowed `query`.
         let answer = if crate::features::ported_role(self.name) == super::Role::MainSearch {
             Vec::new()
         } else {
@@ -449,7 +416,6 @@ impl Override {
         assert_eq!(launcher.search(&self.command), Some(answer));
     }
 
-    /// The bundled package answers as it did before it was ejected, with its grants.
     fn restored(
         &self,
         launcher: &Launcher,
@@ -467,7 +433,6 @@ impl Override {
         );
     }
 
-    /// The package as Settings → Extensions lists it, which it always does.
     fn listed(&self, launcher: &Launcher) -> Listed {
         launcher
             .listing
@@ -478,8 +443,6 @@ impl Override {
     }
 }
 
-/// The launcher's side of a registry install: the built-ins' ports, the searchers it spawns
-/// and drops, and what Settings lists.
 struct Launcher {
     extensions: Extensions,
     ports: HashMap<CommandId, Arc<Port>>,
@@ -500,7 +463,6 @@ impl Launcher {
         configured
     }
 
-    /// What answers `command` now: the extension in its built-in's port, or its searcher's.
     fn answering(&self, command: &CommandId) -> Option<Arc<dyn Provider>> {
         match self.ports.get(command) {
             Some(port) => port.provider(),
@@ -508,7 +470,6 @@ impl Launcher {
         }
     }
 
-    /// The titles `command` answers for [`QUERY`], if anything answers it and its search ran.
     fn search(&self, command: &CommandId) -> Option<Vec<String>> {
         let mut rows = Vec::new();
         self.answering(command)?
@@ -559,8 +520,6 @@ fn scopes(bridge: &Bridge, listed: &Listed) -> Vec<(String, ConsentState)> {
         .collect()
 }
 
-/// Host services that answer every read with nothing and count the reads that reach them,
-/// which only the broker's permission lets through.
 fn services(reached: Arc<AtomicUsize>) -> Services {
     Services {
         dictionary: Box::new(Counted(reached.clone())),

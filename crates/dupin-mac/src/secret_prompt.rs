@@ -1,14 +1,9 @@
-//! A modal prompt with a secure text field, for a passphrase: what is typed is never drawn,
-//! never offered to the accessibility tree as text, and the field is cleared before it goes.
-
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSApplication, NSSecureTextField};
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 use zeroize::Zeroizing;
 
-/// Asks for a secret with `message` and `detail`. Returns `None` when the user cancels or
-/// leaves it empty, or off the main thread, where AppKit can't show the alert.
 pub fn ask(message: &str, detail: &str, confirm: &str) -> Option<Zeroizing<String>> {
     let mtm = MainThreadMarker::new()?;
     let alert = NSAlert::new(mtm);

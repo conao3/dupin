@@ -60,7 +60,6 @@ fn failure(result: Result<Vec<Row>, RunError>) -> Diagnostic {
     }
 }
 
-/// A row's title and subtitle.
 fn text(row: &Row) -> (&str, &str) {
     (&row.title, &row.subtitle)
 }
@@ -891,7 +890,6 @@ fn rows_open_web_urls_dictionary_words_and_calendar_and_contact_links_only() {
         "facetime:+442079460000",
     ] {
         assert!(is_openable(url, Source::Search), "{url}");
-        // Dupin keeps a catalogue beyond the call whose replies gave the link.
         assert!(!is_openable(url, Source::Items), "{url}");
     }
     for url in [

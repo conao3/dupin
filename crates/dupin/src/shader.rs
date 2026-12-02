@@ -1,7 +1,3 @@
-//! The backdrop config.toml picks: a user's file, an example copied beside config.toml or a
-//! package's shader, read again at each summon and compiled by `dupin-shader` with Metal's own
-//! check added, so a broken file is a message in the panel instead of a crash.
-
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
@@ -14,10 +10,8 @@ mod metal;
 pub use dupin_shader::EXAMPLES;
 use dupin_shader::builtin;
 
-/// The folder beside config.toml that Settings lists shaders from, as config.toml names it.
 const SHADERS: &str = "shaders";
 
-/// Where Settings puts a copy of example `name`, as config.toml names it.
 pub fn example_pick(name: &str) -> String {
     format!("{SHADERS}/{name}.wgsl")
 }
@@ -26,8 +20,6 @@ pub fn shaders_dir() -> PathBuf {
     resolve(SHADERS)
 }
 
-/// The `.wgsl` files in the shaders folder other than copies of the examples, as config.toml
-/// names them, sorted.
 pub fn user_shaders() -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(shaders_dir()) else {
         return Vec::new();
@@ -42,8 +34,6 @@ pub fn user_shaders() -> Vec<String> {
     picks
 }
 
-/// Copy example `name` beside config.toml unless a copy, perhaps edited, is already there, and
-/// return the `backdrop` value that picks it.
 pub fn install_example(name: &str) -> std::io::Result<Backdrop> {
     let (_, _, src) = EXAMPLES
         .iter()
@@ -51,15 +41,12 @@ pub fn install_example(name: &str) -> std::io::Result<Backdrop> {
         .ok_or_else(|| std::io::Error::other(format!("no example named {name}")))?;
     let pick = example_pick(name);
     let path = resolve(&pick);
-    // Whatever is there, a broken link included, is the user's; the panel reports one that can't be read.
     if path.symlink_metadata().is_ok() {
         return Ok(Backdrop::File(pick));
     }
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    // Written whole to a file of its own first, then linked into place: linking never replaces
-    // a file, so a copy made meanwhile stays, and a write that fails part way leaves no copy.
     let (staged, mut file) = staging_file(&path)?;
     let linked = std::io::Write::write_all(&mut file, src.as_bytes())
         .and_then(|()| std::fs::hard_link(&staged, &path));
@@ -71,7 +58,6 @@ pub fn install_example(name: &str) -> std::io::Result<Backdrop> {
     }
 }
 
-/// A new file beside `path` that no one else has, so writing it can't touch another file.
 fn staging_file(path: &Path) -> std::io::Result<(PathBuf, std::fs::File)> {
     let nanos = SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
@@ -87,14 +73,11 @@ fn staging_file(path: &Path) -> std::io::Result<(PathBuf, std::fs::File)> {
     }
 }
 
-/// A WGSL file `backdrop` names.
 enum Pick {
     File(PathBuf),
-    /// Found again at each summon, so installing, updating or removing the package shows.
     Package {
         package: String,
         shader: String,
-        /// As config.toml names it, for its problems.
         named: String,
     },
 }
@@ -112,15 +95,12 @@ impl Pick {
     }
 }
 
-/// The package named `package` in the extensions folder, if it contributes shaders: the one
-/// Settings lists.
 fn find_package(package: &str) -> Option<crate::extensions::PackageShaders> {
     crate::extensions::shader_packages()
         .into_iter()
         .find(|found| found.package == package)
 }
 
-/// The file of the shader `shader` that the package named `package` contributes.
 fn package_shader(package: &str, shader: &str) -> Result<PathBuf, String> {
     let found = find_package(package).ok_or_else(|| {
         format!("no package in the extensions folder named `{package}` contributes shaders")
@@ -133,8 +113,6 @@ fn package_shader(package: &str, shader: &str) -> Result<PathBuf, String> {
     dupin_js_runtime::package_file(&found.root, &declared.file).map_err(|e| e.message.clone())
 }
 
-/// The shaders the packages in the extensions folder contribute, for Settings to list, each
-/// with its title.
 pub fn package_picks() -> Vec<(Backdrop, String)> {
     crate::extensions::shader_packages()
         .into_iter()
@@ -150,7 +128,6 @@ pub fn package_picks() -> Vec<(Backdrop, String)> {
         .collect()
 }
 
-/// The title of a package's shader, which Settings shows for the current pick.
 pub fn package_title(package: &str, shader: &str) -> Option<String> {
     find_package(package)?
         .shaders
@@ -159,8 +136,6 @@ pub fn package_title(package: &str, shader: &str) -> Option<String> {
         .map(|declared| declared.title)
 }
 
-/// Compiles each shader the package in `folder` contributes, as the backdrop would: what
-/// `dupin ext check` reports.
 pub fn check_package(folder: &Path) -> Result<crate::extensions::PackageShaders, Diagnostic> {
     let found = crate::extensions::shaders_of(folder)?;
     for shader in &found.shaders {
@@ -181,8 +156,6 @@ pub fn check_package(folder: &Path) -> Result<crate::extensions::PackageShaders,
     Ok(found)
 }
 
-/// `compile`'s error, which reads `line:column: message` or starts with a space when nothing
-/// locates it, as a diagnostic.
 fn compile_diagnostic(error: &str) -> Diagnostic {
     let mut parts = error.splitn(3, ':');
     match (parts.next(), parts.next(), parts.next()) {
@@ -194,18 +167,14 @@ fn compile_diagnostic(error: &str) -> Diagnostic {
     }
 }
 
-/// What the panel draws behind its content, as config.toml picked it.
 pub struct Source {
     pick: Option<Pick>,
-    /// The file's text when it was last read, so a summon compiles it only once it changes.
     read: Option<String>,
     module: Option<Arc<str>>,
-    /// Why the picked file isn't what's drawing, until a version of it is.
     problem: Option<String>,
 }
 
 impl Source {
-    /// The source `pick` names. A file that fails falls back to the built-in shader.
     pub fn new(pick: &Backdrop) -> Source {
         let mut source = Source {
             pick: None,
@@ -232,18 +201,14 @@ impl Source {
         source
     }
 
-    /// The full module to draw, or `None` when the backdrop is off.
     pub fn module(&self) -> Option<&Arc<str>> {
         self.module.as_ref()
     }
 
-    /// Why the picked file isn't what's drawing.
     pub fn problem(&self) -> Option<&str> {
         self.problem.as_deref()
     }
 
-    /// Read a user's file again, so editing it shows on the next summon, and compile it if its
-    /// text changed. Returns the problem when it is new or different, for the caller to log.
     pub fn refresh(&mut self) -> Option<&str> {
         let result = match self.pick.as_ref()?.path() {
             Ok(path) => match read_at_most(&path) {
@@ -269,7 +234,6 @@ impl Source {
                 None
             }
             Err(message) => {
-                // Keep a version that worked, or fall back to the built-in one.
                 if self.module.is_none() {
                     self.module = Some(builtin());
                 }
@@ -282,8 +246,6 @@ impl Source {
     }
 }
 
-/// The file's text, read only as far as one byte past `MAX_LEN`: `compile` refuses anything longer,
-/// and a backdrop pointed at a huge file shouldn't load it all first.
 fn read_at_most(path: &Path) -> std::io::Result<String> {
     let mut bytes = Vec::new();
     std::io::Read::read_to_end(
@@ -291,13 +253,11 @@ fn read_at_most(path: &Path) -> std::io::Result<String> {
         &mut bytes,
     )?;
     if bytes.len() > MAX_LEN {
-        // Cut at the limit, possibly inside a character; `compile` refuses it for its length.
         return Ok(String::from_utf8_lossy_owned(bytes));
     }
     String::from_utf8(bytes).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
 }
 
-/// `~/x` under the home directory; a relative path beside config.toml.
 pub fn resolve(path: &str) -> PathBuf {
     if let Some(rest) = path.strip_prefix("~/")
         && let Some(home) = std::env::var_os("HOME")
@@ -313,8 +273,6 @@ pub fn resolve(path: &str) -> PathBuf {
 
 use dupin_shader::MAX_LEN;
 
-/// `user` wrapped and validated as Rune's Metal backend will draw it. An error reads
-/// `line:column: message`, counted in `user`.
 pub fn compile(user: &str) -> Result<Arc<str>, String> {
     dupin_shader::compile(user, metal::check)
 }
@@ -373,10 +331,6 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// Shaders naga accepts, and writes MSL for, that Metal itself refuses; each would end Dupin
-    /// in Rune's backend. A function whose locals pass the GPU's stack is refused too, but where
-    /// that limit falls depends on the GPU (a CI runner's virtual one takes 256 KB), so it has no
-    /// case here.
     #[test]
     fn what_metal_refuses_is_an_error() {
         if !metal::available() {
@@ -416,7 +370,6 @@ mod tests {
         );
     }
 
-    /// The deepest expression a file within the limit can hold is an error, not a stack overflow.
     #[test]
     fn the_longest_chain_within_the_limit_is_checked() {
         let head = "fn backdrop(p: vec2f, b: Backdrop) -> vec4f {\n    let x = p.x;\n    return vec4f(x";

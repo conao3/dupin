@@ -1,5 +1,3 @@
-//! File operations that never replace an existing entry.
-
 use dupin_spawn::Command;
 use std::collections::HashMap;
 use std::ffi::CString;
@@ -30,12 +28,10 @@ impl Default for FileTransfers {
 }
 
 impl FileTransfers {
-    /// Remove incomplete copies left behind by an interrupted process.
     pub fn recover_abandoned_copies(&self) -> io::Result<()> {
         self.journal.as_deref().map_or(Ok(()), staging::recover)
     }
 
-    /// Move an entry into a different folder, preserving its name.
     pub fn move_to(&self, path: &Path, folder: &Path) -> Result<PathBuf, String> {
         let name = file_name_of(path)?;
         let folder = transfer_folder(path, folder)?;
@@ -55,7 +51,6 @@ impl FileTransfers {
         }
     }
 
-    /// Copy into a folder, keeping the original name when available.
     pub fn copy_to(&self, path: &Path, folder: &Path) -> Result<PathBuf, String> {
         let name = file_name_of(path)?;
         let folder = transfer_folder(path, folder)?;
@@ -64,7 +59,6 @@ impl FileTransfers {
         self.copy_with_names(path, &folder, candidates)
     }
 
-    /// Copy beside the original under a Finder-style name that is available.
     pub fn duplicate(&self, path: &Path) -> Result<PathBuf, String> {
         let name = file_name_of(path)?;
         self.copy_with_names(
@@ -88,7 +82,6 @@ impl FileTransfers {
         let source = SourceSnapshot::read(path).map_err(|error| error.to_string())?;
         let staging = self.stage_copy(path, folder)?;
         publish_move(path, &source, &staging.entry(), destination, |path| {
-            // A writer can still modify the source between the last check and removal.
             crate::workspace::run(&crate::workspace::Action::Trash(path.to_owned()))
         })
     }
@@ -123,7 +116,6 @@ impl FileTransfers {
     }
 }
 
-/// Rename `path` to `name` in the same folder, returning the new path.
 pub fn rename(path: &Path, name: &str) -> Result<PathBuf, String> {
     if let Some(problem) = file_name::problem(name) {
         return Err(problem.into());
@@ -181,8 +173,6 @@ fn trash_move_source(
         return trash();
     }
 
-    // Moving to the Trash changes the parent. Restore the mode by descriptor
-    // because the original path may no longer name this folder.
     let entry = open_directory(path).map_err(prepare_error)?;
     if EntryStamp::from(&entry.metadata().map_err(prepare_error)?) != *original {
         return Err(changed());
@@ -221,7 +211,6 @@ fn rename_across_parents(
         return rename(source, destination);
     }
 
-    // Moving a directory to another parent needs write access to update its `..`.
     let entry = unlock_directory(source, &metadata)?;
     let result = rename(source, destination);
     if let Err(error) = entry.set_permissions(original) {
@@ -238,10 +227,6 @@ fn rename_across_parents(
     result
 }
 
-/// Give the owner write and search access to the folder `checked` describes, returning a
-/// descriptor to restore its mode by. The mode changes only through a descriptor whose
-/// identity matches `checked`: another user who can rename entries in the parent could have
-/// put a link, file or folder where the folder was.
 fn unlock_directory(source: &Path, checked: &fs::Metadata) -> io::Result<fs::File> {
     let open = |access| {
         OpenOptions::new()
@@ -343,7 +328,6 @@ fn rename_without_exclusive_support(source: &Path, destination: &Path) -> io::Re
             .symlink_metadata()
             .is_ok_and(|entry| file_identity(&entry) == file_identity(&metadata))
     {
-        // A case alias already holds the name. A rename between hard links is a no-op.
         fs::rename(source, destination)?;
         for entry in fs::read_dir(parent.join("."))? {
             if entry?.file_name() == old {
@@ -353,7 +337,6 @@ fn rename_without_exclusive_support(source: &Path, destination: &Path) -> io::Re
         return Ok(());
     }
 
-    // FAT volumes lack exclusive rename and hard links. Claim the destination before renaming.
     let directory = metadata.is_dir();
     let reservation = if directory {
         DirBuilder::new().mode(0o700).create(destination)?;
@@ -403,7 +386,6 @@ fn transfer_folder(path: &Path, folder: &Path) -> Result<PathBuf, String> {
         return Err("The destination is no longer a folder.".into());
     }
     let source = path.symlink_metadata().map_err(|error| error.to_string())?;
-    // Compare identities so case-insensitive volumes and symlinked destinations are covered.
     if source.is_dir()
         && folder.ancestors().any(|ancestor| {
             ancestor
@@ -416,14 +398,11 @@ fn transfer_folder(path: &Path, folder: &Path) -> Result<PathBuf, String> {
     Ok(folder)
 }
 
-/// Zip `path` beside itself as "name.zip", "name 2.zip", …, as Finder's Compress does,
-/// returning the archive's path.
 pub fn compress(path: &Path) -> Result<PathBuf, String> {
     let name = file_name_of(path)?;
     if !path.exists() {
         return Err(format!("“{name}” no longer exists."));
     }
-    // Claim the name before writing, so an existing entry is never replaced.
     let mut archive = None;
     let destination = claim(
         parent_folder(path)?,
@@ -443,9 +422,6 @@ pub fn compress(path: &Path) -> Result<PathBuf, String> {
     Ok(destination)
 }
 
-/// Zip `path` into `archive`, the file claimed as `destination`. ditto writes to standard
-/// output, not to the name: it follows a link there, and another user who can rename
-/// entries in the folder could swap the claimed name for one.
 fn write_archive(path: &Path, destination: &Path, archive: fs::File) -> Result<(), String> {
     let identity = file_identity(&archive.metadata().map_err(|error| error.to_string())?);
     let still_ours = || {
@@ -455,7 +431,6 @@ fn write_archive(path: &Path, destination: &Path, archive: fs::File) -> Result<(
     };
     let mut ditto = Command::new("/usr/bin/ditto");
     ditto.args(["-c", "-k", "--sequesterRsrc"]);
-    // A folder's archive holds the folder itself; a file's would otherwise hold its parent.
     if path.is_dir() {
         ditto.arg("--keepParent");
     }
@@ -480,7 +455,6 @@ fn write_archive(path: &Path, destination: &Path, archive: fs::File) -> Result<(
 }
 
 enum Attempt {
-    /// Something took the name since it looked free; try the next one.
     Taken,
     Failed(String),
 }
@@ -494,9 +468,6 @@ impl From<io::Error> for Attempt {
     }
 }
 
-/// Create an entry in `folder` under the first candidate name nothing occupies. `create`
-/// must refuse an existing destination; when it does, the next candidate is tried, so an
-/// entry that appears meanwhile (another Duplicate of the same item) is never replaced.
 fn claim(
     folder: &Path,
     candidates: impl Iterator<Item = String>,
@@ -515,8 +486,6 @@ fn claim(
     unreachable!("candidate names never run out")
 }
 
-/// Whether the name ends in an extension Finder treats as one: files and packages have
-/// them, folders don't.
 pub fn has_extension(path: &Path) -> bool {
     !path.is_dir()
         || autoreleasepool(|_| {

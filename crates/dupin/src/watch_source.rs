@@ -1,35 +1,25 @@
-//! What tells a watching worker that the files it read may have changed.
-
 use std::path::PathBuf;
 
 use dupin_mac::PathWatcher;
 
-/// Called with `true` when a watched root itself was replaced or moved.
 pub(crate) type Changed = Box<dyn Fn(bool) + Send + Sync>;
 
-/// The files within the roots that the worker last read, whose in-place writes count.
 pub(crate) type Files = Box<dyn Fn() -> Vec<PathBuf> + Send>;
 
-/// The paths a watch covers.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Roots {
-    /// A directory's entries, and writes to them.
     Entries(PathBuf),
-    /// The entries of each `shallow` directory, and all of each `recursive` tree.
     Trees {
         shallow: Vec<PathBuf>,
         recursive: Vec<PathBuf>,
     },
 }
 
-/// What reports changes under the roots a worker asks for.
 pub(crate) trait Source: Send + 'static {
-    /// Reports changes under `roots` to `changed` until the returned value is dropped.
     fn watch(&mut self, roots: &Roots, files: Files, changed: Changed)
     -> Result<Box<dyn Send>, &'static str>;
 }
 
-/// FSEvents, reconciled against the files' metadata for what the daemon misses.
 pub(crate) struct FsEvents;
 
 impl Source for FsEvents {
@@ -49,7 +39,6 @@ impl Source for FsEvents {
     }
 }
 
-/// Reports nothing, so the worker reads what it watches once.
 pub(crate) struct Unwatched;
 
 impl Source for Unwatched {
@@ -69,9 +58,6 @@ impl<S: Source + ?Sized> Source for Box<S> {
     }
 }
 
-/// The launcher's source: FSEvents, or nothing in a headless run. Its scratch home doesn't
-/// change while it runs, and each stream it started or stopped would wait on fseventsd, which
-/// can take seconds to answer; a run held up that way at exit outlives its deadline.
 pub(crate) fn launcher() -> Box<dyn Source> {
     if rune::tooling::is_headless() {
         Box::new(Unwatched)
@@ -80,7 +66,6 @@ pub(crate) fn launcher() -> Box<dyn Source> {
     }
 }
 
-/// Changes a test reports by hand, so it waits on no daemon and no clock.
 #[cfg(test)]
 pub(crate) mod manual {
     use std::os::unix::fs::MetadataExt;
@@ -93,16 +78,13 @@ pub(crate) mod manual {
 
     #[derive(Clone, Copy)]
     enum Reach {
-        /// The root and its direct entries.
         Entries,
-        /// The root and everything below it.
         Tree,
     }
 
     struct Root {
         path: PathBuf,
         reach: Reach,
-        /// Its device and inode when the watch started, if it existed.
         identity: Option<(u64, u64)>,
     }
 
@@ -121,8 +103,6 @@ pub(crate) mod manual {
         changed: Changed,
     }
 
-    /// A source that reports a change only when the test says one happened, and only to the
-    /// watches whose roots FSEvents would report it under.
     #[derive(Clone, Default)]
     pub(crate) struct Manual {
         watches: Arc<Mutex<Vec<Weak<Watched>>>>,
@@ -166,11 +146,7 @@ pub(crate) mod manual {
     }
 
     impl Manual {
-        /// Reports that `path` was written, created, removed or renamed to every watch whose
-        /// roots reach it, saying whether one of its roots is no longer the one it watched.
-        /// Panics when no watch reaches it, since then no change there would ever be seen.
         pub(crate) fn changed(&self, path: &Path) {
-            // As FSEvents reports it: through the real folders, but naming a link itself.
             let path = match (path.parent(), path.file_name()) {
                 (Some(parent), Some(name)) => canonical_root(parent).join(name),
                 _ => canonical_root(path),

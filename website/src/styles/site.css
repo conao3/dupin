@@ -112,7 +112,6 @@ a:hover .arrow {
 		transform 0.18s ease;
 }
 
-/* Touch browsers keep :hover after a tap, which would leave the button lifted. */
 @media (hover: hover) {
 	.btn-primary:hover {
 		background: var(--accent-btn-hover);
@@ -158,7 +157,6 @@ a:hover .arrow {
 	stroke-width: 1.6;
 }
 
-/* The four design choices (components/docs/DesignChoices.svelte) in the docs; the home page lays them out as tiles. */
 .doc-choices {
 	list-style: none;
 	margin: 0;

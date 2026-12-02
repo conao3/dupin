@@ -315,10 +315,8 @@ fn contacts_added_or_removed_before_the_last_one_read_move_nothing_after_it() {
             .map(|contact| contact.id)
             .collect()
     };
-    // Synced while the list was read: one added at the top, one before `b` removed.
     let synced = service(OsAccess::Allowed, names(&["0", "b", "c", "d", "e"]));
     assert_eq!(ids(&synced, &next), ["c", "d"], "nothing skipped or listed twice");
-    // `b` itself removed: the next one has taken its place.
     let removed = service(OsAccess::Allowed, names(&["a", "c", "d", "e"]));
     assert_eq!(ids(&removed, &next), ["c", "d"]);
 }

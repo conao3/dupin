@@ -23,7 +23,6 @@ type Mutable<T> = T extends readonly (infer Item)[]
 		? { -readonly [Key in keyof T]: Mutable<T[Key]> }
 		: T;
 
-// Zod's JSON Schema input requires mutable arrays, while the generated `as const` schema is readonly. `fromJSONSchema` returns an untyped schema, so its output type is restored from the same generated schema.
 const mutablePingJsonSchema: JSONSchema.JSONSchema = pingJsonSchema as unknown as Mutable<
 	typeof pingJsonSchema
 >;

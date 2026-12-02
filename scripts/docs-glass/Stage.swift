@@ -1,14 +1,3 @@
-// The stage scripts/docs-glass.nu records Dupin on:
-//
-//   stage preflight          exits 0 when this process may capture the screen, without asking
-//   stage wallpaper <image>  covers every screen with <image> below all windows until killed
-//   stage panel <pid>        prints the frame of <pid>'s largest on-screen window, in pixels
-//   stage displays           prints each display's size in points and pixels, and its modes
-//   stage windows            prints the on-screen windows, front to back
-//   stage scale            prints the main display's backing scale factor
-//   stage hidpi              makes a 2x virtual display the main one until killed
-//
-// The wallpaper is a window, so the desktop's own picture is never changed.
 import AppKit
 
 func fail(_ message: String) -> Never {
@@ -22,7 +11,6 @@ func wallpaper(_ path: String) -> Never {
     application.setActivationPolicy(.accessory)
     let windows = NSScreen.screens.map { screen in
         let window = NSWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
-        // Just above the desktop picture and its icons, below every app's windows.
         window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
         window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         window.ignoresMouseEvents = true
@@ -56,8 +44,6 @@ func panel(_ pid: Int32) -> Never {
     guard let frame = frames.max(by: { $0.width * $0.height < $1.width * $1.height }) else {
         fail("no window of \(pid) is on screen")
     }
-    // Window bounds are in points from the main screen's top left; recordings are in its pixels.
-    // `bottom` is where the Dock or the screen's edge begins, below which nothing is wallpaper.
     guard let screen = NSScreen.screens.first else { fail("no screen") }
     let scale = screen.backingScaleFactor
     let bottom = screen.frame.maxY - screen.visibleFrame.minY
@@ -67,7 +53,6 @@ func panel(_ pid: Int32) -> Never {
 }
 
 func modes(_ display: CGDirectDisplayID) -> [CGDisplayMode] {
-    // Scaled modes are listed only when asked for, as duplicates of the low-resolution ones.
     let options = [kCGDisplayShowDuplicateLowResolutionModes: true] as CFDictionary
     return (CGDisplayCopyAllDisplayModes(display, options) as? [CGDisplayMode] ?? []).filter { $0.isUsableForDesktopGUI() }
 }
@@ -109,9 +94,6 @@ func scale() -> Never {
     exit(0)
 }
 
-// A runner's display is a 1x framebuffer with no 2x mode, so this adds a virtual display (the
-// private CGVirtualDisplay, which needs no permission), makes it the main one and mirrors the
-// others to it. The display lasts as long as this process.
 func hidpi() -> Never {
     func make(_ name: String) -> NSObject.Type {
         guard let found = NSClassFromString(name) as? NSObject.Type else { fail("this macOS has no \(name)") }

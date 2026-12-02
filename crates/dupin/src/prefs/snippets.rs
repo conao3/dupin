@@ -1,6 +1,3 @@
-//! Snippets: the ones stored in Dupin, which are added, edited and deleted here, and
-//! config.toml's, a read-only declared source that only its own file changes.
-
 use dupin_core::Config;
 use dupin_core::snippets::{Problems, Snippet, Source};
 use rune::{El, TextEdit, auto_grow, col, el, row, text, text_input};
@@ -12,22 +9,17 @@ use crate::icons;
 
 const PREVIEW_CHARS: usize = 60;
 
-/// What the page lists and what is being typed on it.
 #[derive(Default)]
 pub(super) struct Snippets {
     listed: Vec<(Snippet, Source)>,
     notices: Vec<String>,
     editor: Option<Editor>,
-    /// The stored snippet whose Delete was pressed once, which a second press deletes.
     confirming: Option<String>,
-    /// A change is being written, so another waits.
     busy: bool,
-    /// What the last change did, or why it wasn't made.
     pub(super) outcome: Option<String>,
 }
 
 struct Editor {
-    /// The keyword of the stored snippet being edited; `None` while adding one.
     replaces: Option<String>,
     name: TextEdit,
     keyword: TextEdit,
@@ -42,7 +34,6 @@ impl Snippets {
         snippets
     }
 
-    /// Lists config.toml's snippets and the stored ones again, as the launcher lists them.
     pub(super) fn reflect(&mut self, config: &Config) {
         let listing = dupin_core::snippets::listing(&config.snippets, &crate::snippets::library().stored());
         self.listed = listing.snippets;
@@ -159,7 +150,6 @@ impl Prefs {
     }
 }
 
-/// The text on one line, cut to fit a row's description.
 fn preview(text: &str) -> String {
     let line: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
     if line.chars().count() > PREVIEW_CHARS {

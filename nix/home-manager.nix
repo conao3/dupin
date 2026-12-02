@@ -10,8 +10,6 @@
     let
       cfg = config.programs.dupin;
       toml = pkgs.formats.toml { };
-      # A bundled package runs only as the sealed copy that shipped, and Dupin pre-grants what
-      # it declares, so its entry names no revision.
       bundledPackages = lib.filterAttrs (_: package: package != { }) (
         lib.mapAttrs' (
           name: extension:
@@ -24,7 +22,6 @@
       bundled = cfg.package.bundledExtensions or { };
       bundledNames = lib.attrNames bundled;
       unknownBundled = lib.subtractLists bundledNames (lib.attrNames cfg.bundledExtensions);
-      # A denial of a scope the package doesn't declare would do nothing.
       undeclaredDenials = lib.concatLists (
         lib.mapAttrsToList (
           name: extension:
@@ -38,7 +35,6 @@
             }"
         ) cfg.bundledExtensions
       );
-      # The scope keys the capability broker reads; an entry it can't read keeps its package off.
       scope =
         let
           host = "[a-z0-9]([a-z0-9-]*[a-z0-9])?";
@@ -48,10 +44,6 @@
           "storage|dictionary|calculator|snippets|calendar|query|clipboard:(read|write|watch|paste)|windows:(read|arrange)|context:(frontmost|document)|apps:(read|control)|audio:(read|control)|bluetooth:(read|connect)|contacts:read|rows:(text|url|file|app)"
           + "|(files|exec|script):${name}|http:https://${host}(\\.${host})*(:[0-9]{1,5})?"
         );
-      # The capability broker's declarative base. Dupin knows a package by `name` in its
-      # package.json, whatever its folder is called, and its grants name the revision Dupin
-      # computes from the package. Only Dupin computes both, so they are filled in when the file
-      # builds rather than while Nix evaluates.
       grantsFile =
         pkgs.runCommand "dupin-extension-grants.toml"
           {
@@ -305,15 +297,12 @@
           config = {
             ProgramArguments = [ "${cfg.package}/Applications/Dupin.app/Contents/MacOS/dupin" ];
             RunAtLoad = true;
-            # Restart after a crash, not after Quit.
             KeepAlive.SuccessfulExit = false;
             ProcessType = "Interactive";
-            # launchd doesn't load the shell's session variables.
             EnvironmentVariables = {
               XDG_CONFIG_HOME = config.xdg.configHome;
             }
             // lib.optionalAttrs config.xdg.enable {
-              # Dupin keeps its data, Settings edits included, under XDG_DATA_HOME when the shell exports it.
               XDG_DATA_HOME = config.xdg.dataHome;
             };
           };

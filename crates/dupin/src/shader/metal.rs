@@ -1,9 +1,3 @@
-//! A user's backdrop taken through every step Rune's Metal backend will take with it: naga's MSL
-//! writer, Metal's compiler and the render pipeline it is drawn with. Rune ends the process on a
-//! failure at any of them, and each refuses things the steps before it accept: names Metal's
-//! headers reserve, nesting past its compiler's limits, a fragment function whose locals pass the
-//! GPU's stack. Running them here turns each into a message.
-
 use std::sync::OnceLock;
 
 use naga::back::msl;
@@ -18,7 +12,6 @@ use objc2_metal::{
 
 type Device = Retained<ProtocolObject<dyn MTLDevice>>;
 
-/// The Mac's Metal device, made once: each check runs on a thread of its own.
 struct Shared(Device);
 // SAFETY: Metal devices are thread-safe; Apple documents creating resources from any thread.
 unsafe impl Send for Shared {}
@@ -33,14 +26,11 @@ fn device() -> Option<&'static Device> {
         .map(|d| &d.0)
 }
 
-/// Whether this Mac has a Metal device to check with.
 #[cfg(test)]
 pub fn available() -> bool {
     device().is_some()
 }
 
-/// Check that Rune's Metal backend can draw `module`, with `dupin_u` in buffer 0. A Mac without a
-/// Metal device (a CI runner, say) checks the translation alone.
 pub fn check(module: &naga::Module, info: &naga::valid::ModuleInfo) -> Result<(), String> {
     let (lang, version) = msl_version();
     let vertex = translate(module, info, naga::ShaderStage::Vertex, "dupin_vs", lang)?;
@@ -51,7 +41,6 @@ pub fn check(module: &naga::Module, info: &naga::valid::ModuleInfo) -> Result<()
     }
 }
 
-/// MSL for one entry point, written as Rune's `translate` writes it, and the function's name.
 fn translate(
     module: &naga::Module,
     info: &naga::valid::ModuleInfo,
@@ -86,8 +75,6 @@ fn translate(
         entry_point: Some((stage, entry.to_owned())),
         ..Default::default()
     };
-    // Rune evaluates override expressions first; Dupin refuses overrides, but the pass also
-    // rewrites what Rune hands the writer.
     let (module, info) = naga::back::pipeline_constants::process_overrides(
         module,
         info,
@@ -105,7 +92,6 @@ fn translate(
     Ok((source, name))
 }
 
-/// Compile both stages as Rune does, one library each, and make the pipeline it draws with.
 fn pipeline(
     device: &Device,
     version: MTLLanguageVersion,
@@ -149,7 +135,6 @@ fn function(
         .ok_or_else(|| format!(" can't be compiled for Metal: no function {name}"))
 }
 
-/// The MSL version Rune compiles for on this macOS (`rune-gpu`'s `msl_version`).
 fn msl_version() -> ((u8, u8), MTLLanguageVersion) {
     match NSProcessInfo::processInfo().operatingSystemVersion().majorVersion {
         26.. => ((4, 0), MTLLanguageVersion::Version4_0),

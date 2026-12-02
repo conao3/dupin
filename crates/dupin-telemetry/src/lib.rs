@@ -1,34 +1,39 @@
-//! The anonymous daily usage ping, shared by the launcher that sends it and the collector in
-//! `telemetry/` that validates it.
-//!
-//! [`Ping`] is the single definition of the wire format. The collector never restates it:
-//! `generate-telemetry-schema` renders it as the JSON Schema module the collector validates
-//! against and derives its TypeScript type from, and a test fails while the committed module
-//! differs from what this crate generates.
-
 use serde::Serialize;
 
-/// The one document Dupin sends, at most once per UTC day.
-///
-/// The collector strips unknown keys rather than rejecting them, so a field can be added here
-/// before the collector is redeployed; removing or tightening one breaks the releases still
-/// sending it.
 #[derive(Debug, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[cfg_attr(
+    feature = "schema",
+    schemars(
+        description = "The one document Dupin sends, at most once per UTC day.\n\nThe collector strips unknown keys rather than rejecting them, so a field can be added here before the collector is redeployed; removing or tightening one breaks the releases still sending it."
+    )
+)]
 #[serde(rename_all = "camelCase")]
 pub struct Ping {
     pub event: PingEvent,
-    /// Random 128-bit value as lowercase hex, generated once per installation.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "Random 128-bit value as lowercase hex, generated once per installation.")
+    )]
     #[cfg_attr(feature = "schema", schemars(regex(pattern = "^[0-9a-f]{32}$")))]
     pub anonymous_id: String,
-    /// The release's version, as its `CFBundleShortVersionString` gives it.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "The release's version, as its `CFBundleShortVersionString` gives it.")
+    )]
     #[cfg_attr(feature = "schema", schemars(regex(pattern = r"^[\w.+-]{1,64}$")))]
     pub version: String,
     pub channel: Channel,
-    /// `macos` and the major version, such as `macos 26`.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "`macos` and the major version, such as `macos 26`.")
+    )]
     #[cfg_attr(feature = "schema", schemars(regex(pattern = r"^macos \d{1,3}$")))]
     pub os: String,
-    /// The CPU architecture, as Rust names it.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "The CPU architecture, as Rust names it.")
+    )]
     #[cfg_attr(feature = "schema", schemars(regex(pattern = r"^\w{1,32}$")))]
     pub arch: String,
 }
@@ -40,19 +45,18 @@ pub enum PingEvent {
     DupinDailyActive,
 }
 
-/// The release channel the build was packaged for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[cfg_attr(
+    feature = "schema",
+    schemars(description = "The release channel the build was packaged for.")
+)]
 #[serde(rename_all = "snake_case")]
 pub enum Channel {
     Stable,
     Nightly,
 }
 
-/// Renders [`Ping`]'s JSON Schema as the TypeScript module the collector imports.
-///
-/// Subschemas are inlined so the module is one self-contained object, which is what
-/// `json-schema-to-ts` needs to derive a type from it.
 #[cfg(feature = "schema")]
 pub fn generate_schema_module() -> String {
     let generator = schemars::r#gen::SchemaSettings::draft07()

@@ -51,7 +51,6 @@ fn compile(dir: &Path) -> Result<dupin_js_runtime::Package, Diagnostic> {
     dupin_js_runtime::Package::compile(sources, control()).map_err(failure)
 }
 
-/// What `search(query)` answers, as `{ title, subtitle, text }` objects like the fixture's.
 fn answer(dir: &Path, query: &str) -> Vec<Value> {
     compile(dir)
         .unwrap()
@@ -73,8 +72,6 @@ fn answer(dir: &Path, query: &str) -> Vec<Value> {
         .collect()
 }
 
-/// The scaffold's fixture states what its first query answers, and `--update` would write it
-/// back unchanged.
 fn assert_fixture_matches(dir: &Path) {
     let source = std::fs::read_to_string(dir.join("fixtures/search.json")).unwrap();
     let fixture = crate::fixture::parse("fixtures/search.json", source.as_bytes()).unwrap();
@@ -89,8 +86,6 @@ fn assert_fixture_matches(dir: &Path) {
     );
 }
 
-/// Links the entry with the launcher's JavaScript runtime. The launcher's full loader, which
-/// `dupin ext build` and `dupin ext dev` really validate with, is exercised by the `dupin` crate.
 fn validate(dir: &Path) -> Result<(), Diagnostic> {
     compile(dir)?
         .check(&dupin_js_runtime::Engine::new().map_err(failure)?, control())
@@ -98,8 +93,6 @@ fn validate(dir: &Path) -> Result<(), Diagnostic> {
         .map_err(failure)
 }
 
-/// Rolldown from `PATH`. The Nix checks and the dev shell put one there; elsewhere the tests that
-/// need it skip their bundling half and say so.
 fn rolldown() -> Option<Rolldown> {
     let found = Rolldown::find_on(
         Path::new("/nonexistent"),
@@ -331,8 +324,6 @@ fn rolldown_is_found_in_the_package_before_path() {
 #[test]
 fn scaffolding_names_a_package_after_the_folder_a_dot_path_leads_to() {
     let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-    // The crate's folder is a valid name and not empty, so getting past the name check proves
-    // the name came from the folder `src/..` leads to.
     assert_eq!(
         scaffold(&crate_dir.join("src/.."), Template::JavaScript)
             .unwrap_err()
@@ -356,8 +347,6 @@ fn bundling_a_package_named_by_a_relative_path_writes_its_own_entry() {
     assert_fixture_matches(&dir);
 }
 
-/// A package without a Rolldown configuration of its own, bundled with [`CONFIG`]. Its source is
-/// TypeScript because the loader compiles every JavaScript file in the folder.
 fn package_without_config(dir: &Path, main: &str, dependency: &str) {
     write(
         &dir.join("package.json"),
@@ -738,7 +727,6 @@ fn watching_publishes_again_after_an_edit() {
     while !link.exists() && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(10));
     }
-    // Modification times can be coarse; a different length is always a change.
     write(
         &package.path().join("main.js"),
         "export function search() { return [{ title: 'edited' }]; }\n",
@@ -783,7 +771,6 @@ fn update_types_replaces_a_symlinked_copy_instead_of_writing_through_it() {
 #[test]
 fn check_types_compares_bytes_and_leaves_the_manifest_to_the_launcher() {
     let dir = tempfile::tempdir().unwrap();
-    // No package.json: `ext check` has already let the launcher judge it.
     assert_eq!(crate::check_types(dir.path()).unwrap(), crate::Types::Missing);
     let declarations = dir.path().join(crate::DECLARATIONS_FILE);
     let utf16: Vec<u8> = crate::DECLARATIONS

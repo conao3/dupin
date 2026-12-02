@@ -1,6 +1,3 @@
-//! Several devices, each with its own data directory and store, syncing through one folder on
-//! this machine.
-
 use std::assert_matches;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -303,7 +300,6 @@ fn each_device_writes_only_its_own_directory() {
     assert_eq!(files_under(&b.own_dir(&world)).len(), 1);
     assert_eq!(a.values(), ["a", "b"]);
 
-    // B's later edit of A's record supersedes A's file, which A then removes.
     world.clock.advance(Duration::from_secs(1));
     b.set("k1", "b took over");
     sync_all(&mut [&mut a, &mut b]);
@@ -359,13 +355,11 @@ fn a_tombstone_waits_for_a_device_that_has_not_acknowledged_it() {
     sync_all(&mut [&mut a, &mut b]);
     let id = a.store().key_id("doomed");
     a.store().delete(&id).unwrap();
-    // B is away: A syncs alone for longer than 30 days.
     world.clock.advance(40 * DAY);
     for _ in 0..3 {
         a.sync();
     }
     assert_eq!(files_under(&a.own_dir(&world)).len(), 1);
-    // B comes back with its old copy, which must not resurrect.
     sync_all(&mut [&mut b, &mut a]);
     assert_eq!(b.get("doomed"), None);
     assert_eq!(a.get("doomed"), None);
@@ -405,7 +399,6 @@ fn blobs_arrive_after_their_records_and_equal_blobs_are_one_file() {
     assert_eq!(blobs.len(), 1);
     assert_eq!(a.values(), ["screenshot", "screenshot"]);
 
-    // A blob missing from the folder holds its record back until a holder uploads it again.
     let c = NewRecord {
         data: json!("late"),
         blobs: vec![vec![9; 100]],
@@ -473,8 +466,6 @@ fn replayed_older_files_never_win() {
     std::fs::write(&file, &old).unwrap();
     a.sync();
     assert_eq!(a.get("k").as_deref(), Some("new"));
-    // A newly joined device that sees only the replayed file takes it, as the design allows,
-    // until B's next export puts the newer one back.
     b.sync();
     a.sync();
     assert_eq!(a.get("k").as_deref(), Some("new"));
@@ -491,14 +482,12 @@ fn links_in_the_folder_are_never_followed() {
     std::fs::create_dir_all(&outside).unwrap();
     std::fs::write(outside.join("secret.txt"), b"private").unwrap();
 
-    // A link named like a record in B's directory, pointing outside the folder.
     let b_dir = b.own_dir(&world);
     std::os::unix::fs::symlink(
         outside.join("secret.txt"),
         b_dir.join(format!("{}.rec", "ef".repeat(16))),
     )
     .unwrap();
-    // A's own directory replaced by a link to somewhere else: A must not write through it.
     let a_dir = a.own_dir(&world);
     std::fs::remove_dir_all(&a_dir).unwrap();
     std::os::unix::fs::symlink(&outside, &a_dir).unwrap();
@@ -523,7 +512,6 @@ fn links_in_the_folder_are_never_followed() {
     );
     assert_eq!(std::fs::read(outside.join("secret.txt")).unwrap(), b"private");
 
-    // B's whole directory replaced with a link: A no longer reads it, and keeps what it has.
     std::fs::remove_file(&a_dir).unwrap();
     let moved = world.data_dir("moved");
     std::fs::rename(&b_dir, &moved).unwrap();
@@ -673,7 +661,6 @@ fn a_tampered_descriptor_is_reported_and_ignored() {
 fn a_clock_far_ahead_is_named_and_held() {
     let world = World::new();
     let mut a = world.first("a");
-    // B runs an hour fast.
     let fast = FakeClock::new();
     fast.advance(Duration::from_hours(1));
     let b_storage = Arc::new(
@@ -738,7 +725,6 @@ fn a_leaving_device_hands_its_files_over_before_removing_them() {
     assert!(!a.own_dir(&world).exists());
     assert_eq!(files_under(&b.own_dir(&world)).len(), 1, "B carries A's version");
 
-    // A new device still gets the record.
     let mut c = world.joiner("c");
     c.sync();
     assert_eq!(c.get("only-a").as_deref(), Some("a wrote this"));
@@ -892,7 +878,6 @@ fn copy_tree(from: &Path, to: &Path) {
     }
 }
 
-/// A small deterministic generator, so a failing simulation can be replayed from its seed.
 struct Lcg(u64);
 
 impl Lcg {
@@ -905,9 +890,6 @@ impl Lcg {
     }
 }
 
-/// Three devices edit, delete and sync in a random order while the folder truncates files,
-/// grows sync tools' copies and time jumps by up to days. Every device must end with the
-/// last write of every key, and nothing deleted may come back.
 #[test]
 fn random_interleavings_converge_on_the_last_write() {
     for seed in 1..=4u64 {
@@ -961,8 +943,6 @@ fn random_interleavings_converge_on_the_last_write() {
                 device.sync();
             }
         }
-        // A sync tool's copy in a device's own directory makes it take a new ID; the rounds
-        // above let it rejoin.
         for _ in 0..3 {
             for device in devices.iter_mut() {
                 device.sync();
@@ -981,7 +961,6 @@ fn random_interleavings_converge_on_the_last_write() {
     }
 }
 
-/// Sums the counts in a leaving device's record into the folding device's own.
 struct SumFold;
 
 impl crate::Fold for SumFold {

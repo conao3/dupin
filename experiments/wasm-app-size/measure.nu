@@ -102,7 +102,6 @@ def main [
     let metadata = $metadata | insert toolchain (
         checked nix shell --inputs-from $baseline nixpkgs#rustc --command rustc --version --verbose
     )
-    # A later build may trigger GC, so keep both package outputs rooted.
     print --stderr 'Building runtime and guest variants…'
     let variant_out = (checked
         nix

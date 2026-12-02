@@ -1,7 +1,3 @@
-//! What the sync engine needs from a namespace opened with [`Storage::open_synced`]: its
-//! versions and their sealed files to export as they are, and import of another device's
-//! files, which wins only with a newer stamp.
-
 use std::fs;
 use std::time::Duration;
 
@@ -12,17 +8,13 @@ use super::{
 use crate::device::hlc_from_millis;
 use crate::fs::Staged;
 
-/// One version a synced namespace holds: live, waiting for a blob, a tombstone or the clear
-/// marker.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Version {
     pub id: RecordId,
     pub stamp: Stamp,
     pub deleted: bool,
-    /// Only on the clear marker: every version stamped before this is cleared.
     clear_before: Option<Stamp>,
     pub blobs: Vec<BlobRef>,
-    /// Live, but a blob it uses has not arrived.
     pending: bool,
 }
 
@@ -43,29 +35,20 @@ impl Version {
     }
 }
 
-/// What importing another device's version did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Imported {
-    /// It is now this device's version of the record.
     Applied,
-    /// It won, but stays hidden until the blobs it uses arrive.
     Pending,
-    /// This device holds the same version or a newer one, or a clear marker covers it.
     Stale,
-    /// Its stamp is too far ahead of the wall clock; it is neither applied nor observed.
     Held,
-    /// The namespace's limits would evict it at once, so it is never shown.
     Expired,
 }
 
 impl Store {
-    /// The name a synced folder knows this namespace by: a keyed hash of its name, so the
-    /// folder never shows which namespaces sync.
     pub fn namespace_id(&self) -> String {
         hex(self.keys.namespace_id())
     }
 
-    /// Every version this namespace holds, the clear marker included.
     pub fn versions(&self) -> Vec<Version> {
         let state = self.state();
         let live = state
@@ -80,7 +63,6 @@ impl Store {
         live.chain(pending).chain(dead).collect()
     }
 
-    /// The sealed file of the version held for `id`, byte for byte.
     pub fn raw_record(&self, id: &RecordId) -> Result<Vec<u8>, Error> {
         let state = self.state();
         if state.current(id).is_none() {
@@ -89,7 +71,6 @@ impl Store {
         Ok(fs::read(self.paths.records.join(id.file_name()))?)
     }
 
-    /// The sealed file of a stored blob, byte for byte.
     pub fn raw_blob(&self, handle: &BlobHandle) -> Result<Vec<u8>, Error> {
         let state = self.state();
         if !state.blobs.contains_key(handle) {
@@ -102,15 +83,11 @@ impl Store {
         self.state().blobs.contains_key(handle)
     }
 
-    /// Opens a version file another device wrote for `id`, in full, without storing it. A file
-    /// sealed under another key or in a newer format is [`Error::NewerFormat`]; one that fails
-    /// to open is [`Error::Corrupt`].
     pub fn inspect(&self, id: &RecordId, bytes: &[u8]) -> Result<Version, Error> {
         let opened = open_record(&self.keys, id, bytes)?;
         Ok(Version::new(*id, &Meta::from(&opened.header), false))
     }
 
-    /// Blobs that pending versions use and this device does not hold.
     pub fn wanted_blobs(&self) -> Vec<BlobRef> {
         let state = self.state();
         let mut wanted: Vec<BlobRef> = state
@@ -125,10 +102,6 @@ impl Store {
         wanted
     }
 
-    /// Stores another device's version of `id` when it is newer than the one held here. The
-    /// file is checked in full and kept byte for byte. A version stamped more than
-    /// `max_drift` ahead of the wall clock is held: neither stored nor allowed to move this
-    /// device's clock.
     pub fn import_record(&self, id: &RecordId, bytes: &[u8], max_drift: Duration) -> Result<Imported, Error> {
         let opened = open_record(&self.keys, id, bytes)?;
         if !header_consistent(&opened.header, &opened.origin, id) {
@@ -204,8 +177,6 @@ impl Store {
                 .is_some_and(|oldest| (meta.stamp, *id) < *oldest)
     }
 
-    /// Stores a blob a pending version is waiting for, after checking that it opens and holds
-    /// the content its handle names. Returns whether it was wanted and stored.
     pub fn import_blob(&self, handle: &BlobHandle, bytes: &[u8]) -> Result<bool, Error> {
         let mut state = self.state();
         let wanted = state
@@ -234,9 +205,6 @@ impl Store {
         Ok(true)
     }
 
-    /// Drops the version held for `id` without a tombstone, if it is still the one stamped
-    /// `stamp`: a collected tombstone, or a version deleted elsewhere while this device was
-    /// away. Returns whether it did.
     pub fn forget_version(&self, id: &RecordId, stamp: Stamp) -> Result<bool, Error> {
         let mut state = self.state();
         if state.current(id).is_none_or(|meta| meta.stamp != stamp) {
@@ -246,9 +214,6 @@ impl Store {
         Ok(true)
     }
 
-    /// Re-stamps this device's own versions stamped more than `max_drift` ahead of the wall
-    /// clock, after the clock that stamped them was found wrong and corrected, so the other
-    /// devices, which hold those versions back, can apply them. Returns their IDs.
     pub fn restamp_ahead(&self, max_drift: Duration) -> Result<Vec<RecordId>, Error> {
         let mut state = self.state();
         let now = unix_millis(self.clock.now());

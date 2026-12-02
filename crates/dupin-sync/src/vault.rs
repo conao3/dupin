@@ -1,9 +1,3 @@
-//! The vault: one random key that seals everything that syncs, and `vault.dupin`, the one
-//! plaintext file in the folder. The header names the vault and its key epoch, and, when a
-//! passphrase protects the key, holds the key wrapped under an Argon2id key-encryption key. A
-//! value sealed under the vault key authenticates every field, so a Mac that holds the key
-//! detects any change to the header.
-
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
@@ -18,13 +12,11 @@ use crate::seal::{self, NONCE_LEN, TAG_LEN, length_prefixed};
 const MAGIC: &[u8; 4] = b"DUPV";
 pub const FORMAT: u8 = 1;
 pub const HEADER_NAME: &str = "vault.dupin";
-/// The most a header may be: it is small, and a tampered one must not make Dupin read much.
 pub const MAX_HEADER_BYTES: u64 = 16 * 1024;
 const CHECK_PLAINTEXT: &[u8] = b"dupin vault check";
 const KEY_LEN: usize = 32;
 const SALT_LEN: usize = 16;
 
-/// Argon2id cost, as stored in the header.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct KdfParams {
     memory_kib: u32,
@@ -33,19 +25,16 @@ pub struct KdfParams {
 }
 
 impl KdfParams {
-    /// About half a second on an Apple silicon Mac, once per Mac.
     pub const DEFAULT: KdfParams = KdfParams {
         memory_kib: 256 * 1024,
         iterations: 3,
         parallelism: 4,
     };
-    /// Joining refuses anything cheaper, so a tampered header can't downgrade the derivation.
     pub(crate) const FLOOR: KdfParams = KdfParams {
         memory_kib: 64 * 1024,
         iterations: 3,
         parallelism: 1,
     };
-    /// And anything this expensive, so a tampered header can't exhaust memory or time.
     const CEILING: KdfParams = KdfParams {
         memory_kib: 1024 * 1024,
         iterations: 16,
@@ -95,10 +84,7 @@ impl KdfParams {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum KeyMode {
-    /// The vault key is wrapped under a passphrase in the header.
     Passphrase,
-    /// The vault key travels as a synchronizable iCloud Keychain item. Dupin always also
-    /// writes a passphrase-wrapped copy, since it can't tell whether iCloud Keychain is on.
     Keychain,
 }
 
@@ -166,8 +152,6 @@ fn parse_hex_vec(text: &str) -> Option<Vec<u8>> {
         .collect()
 }
 
-/// A parsed `vault.dupin`. Parsing checks its shape; only [`VaultHeader::verify`] with the key,
-/// or unwrapping with the passphrase, proves it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VaultHeader {
     pub(crate) id: [u8; 16],
@@ -270,7 +254,6 @@ impl VaultHeader {
         self.wrapped.is_some()
     }
 
-    /// Every field but the sealed values themselves, length-prefixed.
     fn binding(&self, purpose: &str) -> Vec<u8> {
         let epoch = self.epoch.to_le_bytes();
         let mode: &[u8] = match self.mode {
@@ -305,8 +288,6 @@ impl VaultHeader {
         length_prefixed(&parts)
     }
 
-    /// Whether `key` is this vault's key: the sealed check, which authenticates every field of
-    /// the header, opens under it.
     pub(crate) fn verify(&self, key: &VaultKey) -> bool {
         if key.id() != self.id || key.epoch() != self.epoch {
             return false;
@@ -321,9 +302,6 @@ impl VaultHeader {
         .is_some_and(|plain| plain.as_slice() == CHECK_PLAINTEXT)
     }
 
-    /// Unwraps the vault key with the passphrase. The derivation's cost is checked against
-    /// [`KdfParams::FLOOR`] and [`KdfParams::CEILING`] first, and the unwrapped key must also
-    /// open the header's check.
     fn unwrap(&self, passphrase: &Passphrase) -> Result<VaultKey, Error> {
         let (Some((params, salt)), Some(wrapped)) = (self.kdf, &self.wrapped) else {
             return Err(Error::KeyUnavailable);
@@ -340,7 +318,6 @@ impl VaultHeader {
         Ok(key)
     }
 
-    /// A new header for `key`, with the key wrapped under `passphrase` when one is given.
     pub(crate) fn new(
         key: &VaultKey,
         mode: KeyMode,
@@ -374,13 +351,10 @@ impl VaultHeader {
     }
 }
 
-/// A new random vault key for epoch 1.
 pub fn new_vault_key() -> Result<VaultKey, Error> {
     Ok(VaultKey::new(seal::random::<16>(), 1, DataKey::generate()?)?)
 }
 
-/// Picks the header of the vault that wins among competing ones, the lowest vault ID, and
-/// opens it with the shared Keychain item when this Mac has it, otherwise with `passphrase`.
 pub fn open_winner(
     headers: &[VaultHeader],
     passphrase: Option<&Passphrase>,

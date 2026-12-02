@@ -17,7 +17,6 @@ in
     }:
     let
       inherit (config.packages) dupin changelogithub;
-      # A check that runs the Nushell `script` over the repository's tracked files.
       repoCheck =
         name: inputs: script:
         pkgs.runCommand name { nativeBuildInputs = [ pkgs.nushell ] ++ inputs; } ''
@@ -28,8 +27,6 @@ in
     in
     {
       checks = {
-        # Builds the release notes tool, so a dependency bump with a stale hash fails here, not
-        # at release time.
         inherit dupin changelogithub;
         e2e-assets =
           repoCheck "dupin-e2e-assets" [ pkgs.coreutils pkgs.jq pkgs.bash pkgs.zip pkgs.unzip ]
@@ -48,8 +45,6 @@ in
               nu scripts/tests/update-rune.nu
             '';
         inherit (dupin) hawk;
-        # Clippy and the tests share one debug build of the dependencies. Formatting is
-        # `checks.treefmt`, from nix/treefmt.nix.
         lint-and-test = dupin.lintAndTest;
         dependency-cache-keys = import ./tests/dependency-cache-keys.nix {
           inherit pkgs rustToolchain;
@@ -62,8 +57,6 @@ in
           module = self.homeManagerModules.default;
           inherit (dupin) bundledExtensions;
         };
-        # The scope keys the Home Manager module checks denials against, read by Nix from each
-        # bundled package.json, against what Dupin itself reads from the packages it ships.
         bundled-extension-scopes =
           pkgs.runCommand "dupin-bundled-extension-scopes"
             {
@@ -104,14 +97,10 @@ in
             '';
         renovate = repoCheck "dupin-renovate" [ ] "nu scripts/tests/renovate.nu";
         commit-title = repoCheck "dupin-commit-title" [ ] "nu scripts/tests/commit-title.nu";
-        # ImageMagick draws the composites again, to check they match their sources.
         docs-images = repoCheck "dupin-docs-images" [ pkgs.imagemagick ] ''
           nu scripts/tests/docs-images.nu
           nu scripts/docs-images.nu check
         '';
-        # Every crate the app links under a licence on deny.toml's allow-list, and
-        # packaging/third-party.toml listing every other third-party file it ships. The notices
-        # themselves are built from both, so they can't fall behind either.
         licences =
           pkgs.runCommand "dupin-licences"
             {
@@ -132,8 +121,6 @@ in
               touch $out
             '';
         third-party-notices = dupin.thirdPartyNotices;
-        # The bundled extensions, the notes example and the TypeScript examples against
-        # sdk/dupin.d.ts, as their authors' editors see them.
         extensions-typecheck = repoCheck "dupin-extensions-typecheck" [ pkgs.typescript ] ''
           ^tsc --project extensions/tsconfig.json
         '';

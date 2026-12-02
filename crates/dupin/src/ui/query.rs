@@ -5,7 +5,6 @@ use super::Ui;
 use super::action_screen::ActionScreen;
 
 impl Ui {
-    /// Cursor-only redraws do not emit Rune input-change callbacks.
     pub fn query_display(&self) -> TextEdit {
         if let Some(filter) = self.action_screen.as_ref().and_then(ActionScreen::filter) {
             return filter.query.clone();
@@ -15,7 +14,6 @@ impl Ui {
         query
     }
 
-    /// What the field edits: the open action screen's filter, or else the search.
     pub fn query_edit(&mut self) -> &mut TextEdit {
         if let Some(filter) = self.action_screen.as_mut().and_then(ActionScreen::filter_mut) {
             return &mut filter.query;
@@ -24,7 +22,6 @@ impl Ui {
         &mut self.query
     }
 
-    /// The field's text changed.
     pub fn edited(&mut self, tx: &mut Tx) {
         if self.picker.is_none() && self.filter_edited(tx) {
             return;
@@ -37,7 +34,6 @@ impl Ui {
             return;
         }
         self.action_screen = None;
-        // Typing lands an entrance still moving, so the list it filters draws once a frame.
         if tx.clock() - self.entered_at < f64::from(rune::tok::motion::SETTLE.duration) {
             tx.settle();
         }
@@ -78,7 +74,6 @@ fn mark_query_qualifiers(edit: &mut TextEdit, command: &CommandId) {
     }
 }
 
-/// A proposed file name is plain text: qualifiers only mean something in a search.
 pub(super) fn mark_session_query(edit: &mut TextEdit, session: &Session) {
     if session.renaming().is_none() {
         mark_query_qualifiers(edit, session.command_id());

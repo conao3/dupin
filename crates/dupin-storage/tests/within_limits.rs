@@ -37,7 +37,6 @@ fn limits(max_entries: usize, max_total_bytes: u64) -> Limits {
 fn a_record_with_no_room_is_refused_and_nothing_older_goes() {
     let dir = tempfile::tempdir().unwrap();
     let storage = Storage::new(dir.path(), MemoryKey::random());
-    // `"a"` is 3 bytes of JSON, so each record below is 3 + 10 bytes.
     let store = storage.open("ext-u-a", limits(10, 30)).unwrap();
     store.put_within_limits(record("a", &[1; 10])).unwrap();
     store.put_within_limits(record("b", &[2; 10])).unwrap();
@@ -48,7 +47,6 @@ fn a_record_with_no_room_is_refused_and_nothing_older_goes() {
             bytes: 39
         })
     );
-    // The same blob again costs only the record's JSON.
     store.put_within_limits(record("d", &[1; 10])).unwrap();
     assert_eq!(
         store.usage(),
@@ -94,7 +92,6 @@ fn records_past_their_age_make_room_first() {
 fn concurrent_writers_never_pass_the_limits_together() {
     let dir = tempfile::tempdir().unwrap();
     let storage = Storage::new(dir.path(), MemoryKey::random());
-    // Ten records of 3 + 97 bytes fit; the other writers must be refused.
     let store = Arc::new(storage.open("ext-u-a", limits(1000, 1000)).unwrap());
     let barrier = Arc::new(Barrier::new(32));
     let writers: Vec<_> = (0..32u8)

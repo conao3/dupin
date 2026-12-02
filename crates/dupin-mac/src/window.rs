@@ -1,5 +1,3 @@
-//! Native display selection and panel window settings.
-
 use std::ffi::c_void;
 use std::ptr::NonNull;
 
@@ -25,11 +23,6 @@ pub unsafe fn is_key_window(ns_view: NonNull<c_void>) -> bool {
     view_is_key(view)
 }
 
-/// Move and size the view's window to the frame AppKit saved under `name`, if it saved one, and
-/// save it there again whenever it moves or resizes. Either way the window is kept inside its
-/// screen's visible area, so a default size or a frame left on a larger display still fits.
-/// False when the window has no such name.
-///
 /// # Safety
 ///
 /// `ns_view` must point to a live AppKit `NSView` on the main thread.
@@ -54,11 +47,9 @@ pub unsafe fn autosave_frame(ns_view: NonNull<c_void>, name: &str) -> bool {
     window.setFrameAutosaveName(&name)
 }
 
-/// `frame` shrunk to fit `area` and moved inside it, keeping its top edge where it can.
 fn fit_within(frame: NSRect, area: NSRect) -> NSRect {
     let width = frame.size.width.min(area.size.width);
     let height = frame.size.height.min(area.size.height);
-    // Not `clamp`, which panics when rounding leaves the far bound a hair below the near one.
     let x = frame.origin.x.min(area.max().x - width).max(area.origin.x);
     let top = frame.max().y.max(area.origin.y + height).min(area.max().y);
     NSRect::new(NSPoint::new(x, top - height), NSSize::new(width, height))
@@ -68,7 +59,6 @@ pub(crate) fn view_is_key(view: &NSView) -> bool {
     view.window().is_some_and(|window| window.isKeyWindow())
 }
 
-/// A single screen's identity and bounds in AppKit points.
 pub struct DisplayGeometry {
     pub native_id: u32,
     pub frame: NSRect,
@@ -82,7 +72,6 @@ pub enum DisplayNotice {
     FocusedWindowUnavailable,
 }
 
-/// Resolve the display when the panel opens, falling back to the primary screen.
 pub fn display_geometry(selection: DisplaySelection) -> Option<DisplayGeometry> {
     let main = MainThreadMarker::new()?;
     let screens = NSScreen::screens(main);
@@ -172,7 +161,6 @@ fn appkit_frame(mut frame: NSRect, primary_top: f64) -> Option<NSRect> {
     {
         return None;
     }
-    // Accessibility measures from the primary display's top edge.
     frame.origin.y = primary_top - frame.max().y;
     Some(frame)
 }
@@ -204,19 +192,15 @@ mod tests {
         let visible = rect(0.0, 80.0, 1280.0, 720.0);
         let inside = rect(100.0, 200.0, 960.0, 500.0);
         assert_eq!(fit_within(inside, visible), inside);
-        // Taller and wider than the screen: it shrinks to the visible area.
         assert_eq!(fit_within(rect(-50.0, 0.0, 2000.0, 1200.0), visible), visible);
-        // Left on a display to the right: it comes back, top edge kept.
         assert_eq!(
             fit_within(rect(1500.0, 300.0, 960.0, 400.0), visible),
             rect(320.0, 300.0, 960.0, 400.0)
         );
-        // Above the menu bar: its top comes down to the visible area's.
         assert_eq!(
             fit_within(rect(100.0, 600.0, 960.0, 640.0), visible),
             rect(100.0, 160.0, 960.0, 640.0)
         );
-        // 0.1 + 0.4 - 0.4 rounds below 0.1: the far bound lands left of the near one.
         let fitted = fit_within(rect(0.0, 0.0, 1.0, 1.0), rect(0.1, 0.1, 0.4, 0.4));
         assert_eq!((fitted.origin.x, fitted.size.width), (0.1, 0.4));
     }

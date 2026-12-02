@@ -1,7 +1,3 @@
-//! Text snippets, from config.toml and from Dupin's encrypted storage: which ones are usable,
-//! what stops one from being saved, and how their placeholders are filled in when one is used.
-//! The bundled `snippets` extension lists them.
-
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -11,14 +7,9 @@ use crate::config::Snippet as ConfigSnippet;
 const MAX_KEYWORD_BYTES: usize = 32;
 const MAX_NAME_CHARS: usize = 80;
 const MAX_TEXT_BYTES: usize = 64 * 1024;
-/// As many rows as one extension's catalogue holds.
 pub const MAX_SNIPPETS: usize = 10_000;
-/// Every snippet's keyword, name and text together: the package gets them all with each
-/// catalogue it is asked for, and Dupin holds each text once for copying and again for
-/// pasting. Within this and [`MAX_SNIPPETS`], the rows they become fit in one catalogue.
 const MAX_TOTAL_TEXT_BYTES: usize = 1024 * 1024;
 
-/// The wall-clock time where the user is, as placeholders show it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LocalTime {
     pub year: i32,
@@ -44,8 +35,6 @@ const PLACEHOLDERS: [(&str, Placeholder); 4] = [
     (CLIPBOARD_PLACEHOLDER, Placeholder::Clipboard),
 ];
 
-/// The next placeholder at or after `from`: its byte range and kind. Braces that don't spell
-/// one are ordinary text.
 fn next_placeholder(text: &str, from: usize) -> Option<(usize, usize, Placeholder)> {
     text[from..].match_indices('{').find_map(|(offset, _)| {
         let start = from + offset;
@@ -56,17 +45,14 @@ fn next_placeholder(text: &str, from: usize) -> Option<(usize, usize, Placeholde
     })
 }
 
-/// Whether the text holds a placeholder, so what it becomes depends on when it is used.
 pub fn has_placeholders(text: &str) -> bool {
     next_placeholder(text, 0).is_some()
 }
 
-/// Whether expanding the snippet requires clipboard text.
 pub fn needs_clipboard(text: &str) -> bool {
     text.contains(CLIPBOARD_PLACEHOLDER)
 }
 
-/// Fill the placeholders using the activation time and any clipboard text already read.
 pub fn expand(text: &str, now: LocalTime, clipboard: &str) -> String {
     let date = format!("{:04}-{:02}-{:02}", now.year, now.month, now.day);
     let time = format!("{:02}:{:02}", now.hour, now.minute);
@@ -90,8 +76,6 @@ pub fn expand(text: &str, now: LocalTime, clipboard: &str) -> String {
     out
 }
 
-/// A snippet the user stored in Dupin, as its record holds it. A field a later version adds is
-/// ignored, so its records still list here.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Snippet {
     pub keyword: String,
@@ -114,7 +98,6 @@ impl Snippet {
             && text_problem(&self.text).is_none()
     }
 
-    /// The snippet as it is stored: its name trimmed, and none when blank.
     pub fn normalized(mut self) -> Self {
         self.name = self
             .name
@@ -124,8 +107,6 @@ impl Snippet {
     }
 }
 
-/// Where a listed snippet comes from: config.toml, which only its own file changes, or Dupin's
-/// encrypted storage, which Settings and the launcher edit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Source {
@@ -133,7 +114,6 @@ pub enum Source {
     Stored,
 }
 
-/// What is wrong with a snippet the user is saving, by field, as a form shows it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Problems {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -150,17 +130,12 @@ impl Problems {
     }
 }
 
-/// The snippets Dupin lists, in keyword order, and why any were left out.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Listing {
     pub snippets: Vec<(Snippet, Source)>,
     pub notices: Vec<String>,
 }
 
-/// config.toml's `declared` snippets and the `stored` ones as one list in keyword order. A
-/// keyword both hold is config.toml's, the declared base that a stored snippet never silently
-/// replaces, and a notice names it. Invalid snippets, and those past [`MAX_SNIPPETS`] or the
-/// text budget in keyword order, are left out with a notice.
 pub fn listing(declared: &BTreeMap<String, ConfigSnippet>, stored: &[Snippet]) -> Listing {
     let mut merged: BTreeMap<String, (Snippet, Source)> = BTreeMap::new();
     let (mut invalid_declared, mut invalid_stored) = (false, false);
@@ -245,10 +220,6 @@ pub fn listing(declared: &BTreeMap<String, ConfigSnippet>, stored: &[Snippet]) -
     listing
 }
 
-/// What the bundled `snippets` extension reads as `ctx.preferences`: the usable snippets in
-/// keyword order, each with where it comes from, and whether Enter pastes them. Dupin hands
-/// over the snippets rather than the package reading config.toml or storage, so it checks
-/// them here and the package lists what it gets.
 pub fn preferences(
     declared: &BTreeMap<String, ConfigSnippet>,
     stored: &[Snippet],
@@ -274,10 +245,6 @@ pub fn preferences(
     (preferences, notice)
 }
 
-/// What stops `draft`, already [`Snippet::normalized`], from being stored in place of the
-/// stored snippet `replaces`, or as a new one without it, beside config.toml's `declared`
-/// snippets and the `stored` ones: an invalid field, a keyword another snippet has, a snippet
-/// no longer there to replace, or going past what Dupin lists.
 pub fn check_save(
     declared: &BTreeMap<String, ConfigSnippet>,
     stored: &[Snippet],

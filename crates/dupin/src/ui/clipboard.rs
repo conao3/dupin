@@ -23,9 +23,6 @@ impl Ui {
         }
     }
 
-    /// Follows `[clipboard]`: the settings the clipboard service reads, the history's
-    /// clipboard watch, and what it stored, deleted when it is turned off. Returns whether it
-    /// was turned on or off.
     pub(crate) fn apply_clipboard(&mut self, config: &dupin_core::config::Clipboard) -> bool {
         let toggled = self.clipboard.apply(config, &self.extensions.bridge);
         if toggled {
@@ -34,7 +31,6 @@ impl Ui {
         toggled
     }
 
-    /// Presses ⌘V in the app in front, once the panel has closed, while `permit` still holds.
     pub(super) fn paste_clipboard(&self, permit: &dupin_extension_bridge::Permit) {
         if !self.extensions.bridge.validate(permit) {
             return;
@@ -50,9 +46,6 @@ impl Ui {
         });
     }
 
-    /// Closes the panel after an extension's action put something on the clipboard and, when
-    /// it asked to paste, pastes it into the app in front, as a row's own paste does: while the
-    /// extension holds `clipboard:paste` and macOS lets Dupin post ⌘V.
     pub(super) fn close_after_copy(&mut self, extension: &Extension, paste: bool, tx: &mut Tx) {
         if paste {
             let request = Request::Clipboard(ClipboardAccess::Paste);
@@ -71,11 +64,6 @@ impl Ui {
         self.hide_and_reset(tx);
     }
 
-    /// Paste an extension row's text once the panel closes, while the extension holds
-    /// `clipboard:paste` and macOS lets Dupin post ⌘V, or copy it now. A refusal for want of
-    /// consent waits in the panel and Settings, as a request from the extension's code would.
-    /// A built-in's port pastes as the built-in did: Dupin asks macOS for its own access on
-    /// first use and explains a refusal with the built-in's notice.
     pub(super) fn run_paste(&mut self, extension: &Extension, text: String, template: bool, tx: &mut Tx) {
         let text = RowText::new(text, template);
         if let Some(notice) = crate::features::paste_notice(&extension.package) {

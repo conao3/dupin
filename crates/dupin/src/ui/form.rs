@@ -1,7 +1,3 @@
-//! What is typed into an extension's form. Dupin keeps a page's drafts while the page stays
-//! open, including while a page above it is, moves focus between its fields, checks that
-//! required fields are filled in and hands the package the values only on submit.
-
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -11,16 +7,12 @@ use rune::{Key, KeyEvent, TextEdit, Tx};
 
 use super::Ui;
 
-/// The drafts of the form on one page of the stack.
 pub(crate) struct Draft {
-    /// How many pages deep the form is, which drafts stay with while pages above it open.
     depth: usize,
     pub form: Arc<Form>,
     pub entries: Vec<Entry>,
     pub focus: usize,
-    /// What is wrong with each field, by field ID, as Dupin or the package said.
     pub errors: BTreeMap<String, String>,
-    /// The package is taking the values, so another submit waits for it.
     pub submitting: bool,
 }
 
@@ -48,7 +40,6 @@ impl Entry {
     }
 }
 
-/// The element key of field `index`'s control.
 pub(crate) fn field_key(index: usize) -> String {
     format!("form-field-{index}")
 }
@@ -78,8 +69,6 @@ impl Draft {
         self.entries.iter().map(Entry::value).collect()
     }
 
-    /// Takes `form`, a new answer for the same page, keeping what was typed while its fields
-    /// are the same.
     fn renew(&mut self, form: Arc<Form>) {
         let same_fields = form.fields.len() == self.form.fields.len()
             && form
@@ -108,7 +97,6 @@ impl Draft {
 }
 
 impl Ui {
-    /// The drafts of the form the page on screen shows.
     pub(crate) fn form_draft(&self) -> Option<&Draft> {
         let depth = self.session.depth();
         self.session.form()?;
@@ -121,14 +109,10 @@ impl Ui {
         self.forms.iter_mut().find(|draft| draft.depth == depth)
     }
 
-    /// Keeps the drafts in step with the pages: drops those of closed pages, starts drafts for
-    /// a form that just showed and keeps a page's drafts across its view's new answers.
     pub(super) fn sync_forms(&mut self, tx: &mut Tx) {
         let depth = self.session.depth();
         self.forms.retain(|draft| draft.depth <= depth);
         let Some(form) = self.session.form().cloned() else {
-            // A page that answered with something else no longer holds a form; one that is
-            // still being asked keeps its drafts for the answer.
             if self.session.results() == dupin_core::session::Results::Done {
                 self.forms.retain(|draft| draft.depth != depth);
             }
@@ -153,7 +137,6 @@ impl Ui {
         }
     }
 
-    /// The text field `index` edits, for the field's own edits.
     pub(crate) fn form_edit(&mut self, index: usize) -> &mut TextEdit {
         let edits = self.form_draft().is_some_and(|draft| draft.is_text(index));
         if !edits {
@@ -168,7 +151,6 @@ impl Ui {
         }
     }
 
-    /// A field's text changed, which answers what was wrong with it.
     pub(crate) fn form_edited(&mut self, index: usize) {
         if let Some(draft) = self.form_draft_mut()
             && let Some(field) = draft.form.fields.get(index)
@@ -194,7 +176,6 @@ impl Ui {
         }
     }
 
-    /// A press on field `index`: it takes focus, and a checkbox or select changes.
     pub(crate) fn press_field(&mut self, index: usize, tx: &mut Tx) {
         self.focus_field(index, tx);
         self.change_field(index, 1);
@@ -226,7 +207,6 @@ impl Ui {
         changed
     }
 
-    /// Keys while a form shows. True consumes the key.
     pub(crate) fn form_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
         let focused = tx.focused().and_then(field_of_key);
         let Some(draft) = self.form_draft_mut() else {
@@ -289,8 +269,6 @@ impl Ui {
         }
     }
 
-    /// Checks the drafts and, once every field is filled in as it must be, hands the values
-    /// to the package's submit action, as choosing an action would.
     pub(crate) fn submit_form(&mut self, tx: &mut Tx) {
         let Some(draft) = self.form_draft_mut() else {
             return;
@@ -321,7 +299,6 @@ impl Ui {
         }
     }
 
-    /// The package answered a submit; another may follow.
     pub(super) fn form_answered(&mut self, anchor: &dupin_core::Anchor) {
         if self.session.is_current(anchor)
             && let Some(draft) = self.form_draft_mut()
@@ -330,8 +307,6 @@ impl Ui {
         }
     }
 
-    /// Shows the package's `errors` under the fields of the form `anchor` names, while it
-    /// still shows. Errors for fields the form doesn't have are left out.
     pub(super) fn show_field_errors(
         &mut self,
         anchor: &dupin_core::Anchor,

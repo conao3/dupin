@@ -1,8 +1,5 @@
 name: Telemetry
 
-# The collector Worker in telemetry/, deployed with `void deploy` when a change to it reaches main.
-# CI's `telemetry` job tests pull requests.
-
 on:
   push:
     branches: [main]
@@ -25,7 +22,6 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-      # setup-nix's Hestia cache checks for evicted packs up front.
       actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,8 +32,6 @@ jobs:
       - run: just telemetry::test
       - run: just telemetry::typecheck
 
-      # Until the repository has the credentials and the KV namespace, this skips the deployment
-      # and says why instead of failing.
       - name: Check for Cloudflare credentials
         id: credentials
         env:

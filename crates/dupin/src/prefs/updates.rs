@@ -6,8 +6,6 @@ use super::{Page, Prefs, footer_link};
 use crate::icons;
 use crate::update::Status;
 
-/// Whether to install updates by themselves, and where the updater is: the version, what it
-/// is doing, and the one thing to do next.
 pub(super) fn page(s: &Prefs, k: &Kit) -> Vec<El> {
     let locked = s.locked("auto_update");
     let next_auto_update = !s.config.auto_update;

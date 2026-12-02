@@ -1,4 +1,3 @@
-// The bench prepends `const DATA = [...]` with 400 generated candidates.
 const CANDIDATES = DATA.map((candidate) => ({
 	...candidate,
 	haystack: `${candidate.title} ${candidate.subtitle}`.toLowerCase(),

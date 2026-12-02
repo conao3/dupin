@@ -1,23 +1,15 @@
-//! What the user opened, for ranking: frecency (how often, weighted towards recently, as
-//! Firefox ranks its address bar) and Alfred-style knowledge of which result was picked for
-//! which query.
-
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
 use crate::Item;
 
-/// Visits kept per item; frecency samples these.
 const VISITS_KEPT: usize = 10;
-/// Queries remembered per item.
 const QUERIES_KEPT: usize = 20;
-/// Items remembered at all; the least frecent go first.
 const ITEMS_KEPT: usize = 500;
 
 const DAY: u64 = 24 * 60 * 60;
 
-/// How much a visit or a pick counts by its age, as Firefox's frecency buckets do.
 fn weight(age_secs: u64) -> f64 {
     match age_secs / DAY {
         0..4 => 100.0,
@@ -28,18 +20,9 @@ fn weight(age_secs: u64) -> f64 {
     }
 }
 
-/// The boost for frecency is logarithmic: it reorders results that match about equally well.
-/// A first visit adds about 55 and a hundred recent ones about 110.
 const FRECENCY_SCALE: f64 = 12.0;
-/// Picked in the last few days for exactly this query: Alfred's knowledge puts it first among
-/// matches as good as it. Older picks count less, by the weight of their age.
 const SAME_QUERY: i32 = 1000;
-/// Picked in the last few days for a longer query this one begins (picked for "safari", now
-/// "saf").
 const LONGER_QUERY: i32 = 200;
-/// The most the history adds to a score. The matcher keeps its classes of match further apart
-/// than this ([`crate::fuzzy::CLASS`]), so picks and frecency never lift a looser match over a
-/// better one, such as a scattered match over the query typed from a word start.
 const MAX_BOOST: i32 = SAME_QUERY + 300;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -49,18 +32,12 @@ pub struct History {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 struct Entry {
-    /// Every time the item was opened, not just the visits kept.
     count: u32,
-    /// Unix seconds of the latest visits, oldest first.
     visits: Vec<u64>,
-    /// Unix seconds of the latest time the item was opened for each query (trimmed and
-    /// lowercased).
     queries: HashMap<String, u64>,
 }
 
 impl Entry {
-    /// What the latest pick for a query `matches` accepts is worth at `now`: `full` when
-    /// recent, less as it ages.
     fn knowledge(&self, full: i32, now: u64, matches: impl Fn(&str) -> bool) -> i32 {
         self.queries
             .iter()
@@ -96,8 +73,6 @@ impl History {
         self.items.is_empty()
     }
 
-    /// Several devices' logs as one: counts add, visits are the union of the latest ten, each
-    /// query keeps its latest pick, and the 500 items most frecent at `now` are kept.
     pub fn merged<'a>(parts: impl IntoIterator<Item = &'a History>, now: u64) -> History {
         let mut merged = History::default();
         for part in parts {
@@ -136,8 +111,6 @@ impl History {
         merged
     }
 
-    /// The same history with each item ID rewritten by `rewrite`, which drops an item by
-    /// returning `None`: how paths under the home folder become portable between Macs.
     pub fn map_ids(&self, rewrite: impl Fn(&str) -> Option<String>) -> History {
         let mut mapped = History::default();
         let mut collided = Vec::new();
@@ -157,11 +130,9 @@ impl History {
         if collided.is_empty() {
             return mapped;
         }
-        // Rewriting never adds items, so no item is dropped for the limit whatever `now` is.
         History::merged(std::iter::once(&mapped).chain(&collided), 0)
     }
 
-    /// Return up to `limit` item ids ordered by frecency at `now`.
     pub(crate) fn ranked_ids(&self, limit: usize, now: u64) -> Vec<String> {
         let mut ranked: Vec<_> = self
             .items
@@ -182,7 +153,6 @@ impl History {
             .collect()
     }
 
-    /// The item with this id was opened, after typing `query`, at `now` (Unix seconds).
     pub fn record(&mut self, id: &str, query: &str, now: u64) {
         let entry = self.items.entry(id.to_owned()).or_default();
         entry.count = entry.count.saturating_add(1);
@@ -193,16 +163,14 @@ impl History {
         let query = normalize(query);
         if !query.is_empty() {
             entry.queries.insert(query, now);
-            if entry.queries.len() > QUERIES_KEPT {
-                // Forget the query picked longest ago (ties: the alphabetically last).
-                if let Some(stalest) = entry
+            if entry.queries.len() > QUERIES_KEPT
+                && let Some(stalest) = entry
                     .queries
                     .iter()
                     .min_by(|a, b| a.1.cmp(b.1).then(b.0.cmp(a.0)))
                     .map(|(q, _)| q.clone())
-                {
-                    entry.queries.remove(&stalest);
-                }
+            {
+                entry.queries.remove(&stalest);
             }
         }
         if self.items.len() > ITEMS_KEPT {
@@ -217,7 +185,6 @@ impl History {
         }
     }
 
-    /// What the history adds to an item's match score for `query` at `now`.
     pub(crate) fn boost(&self, id: &str, query: &str, now: u64) -> i32 {
         let Some(entry) = self.items.get(id) else { return 0 };
         let query = normalize(query);
@@ -228,8 +195,6 @@ impl History {
         (same.max(longer) + (entry.frecency(now).ln_1p() * FRECENCY_SCALE) as i32).min(MAX_BOOST)
     }
 
-    /// Sort ranked items (all with a `score`) by score plus boost, keeping the providers'
-    /// order among equals. Items without scores keep the provider's order.
     pub(crate) fn rerank(&self, items: &mut [Item], query: &str, now: u64) {
         if items.is_empty() || items.iter().any(|item| item.score.is_none()) {
             return;
@@ -343,7 +308,6 @@ mod tests {
         assert_eq!(titles(&far), ["Prefix", "Often"]);
     }
 
-    /// Apps as Spotlight names them, ranked as the apps source ranks them before usage.
     const APPS: &[(&str, &[&str])] = &[
         ("Music", &["Apple Music", "Apple Radio", "Cloud Music Library"]),
         ("Arc", &[]),
@@ -403,7 +367,6 @@ mod tests {
             open(name, "", times);
         }
         open("Ardia", "a", 3);
-        // Picks made while the app wanted was off screen.
         for (query, names) in [
             (
                 "ar",

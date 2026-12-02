@@ -1,5 +1,4 @@
 self-hosted-runner:
-  # Blacksmith runners (docs.blacksmith.sh, "Instance Types").
   labels:
     - blacksmith-2vcpu-ubuntu-2404
     - blacksmith-32vcpu-ubuntu-2404

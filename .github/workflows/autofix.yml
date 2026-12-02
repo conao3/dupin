@@ -1,10 +1,7 @@
-# autofix.ci only accepts fixes from a workflow with this exact name.
 name: autofix.ci
 
 on:
   pull_request:
-  # Blacksmith commits the job's sticky /nix store only from main, so without this run every
-  # pull request would start from a cold store.
   push:
     branches: [main]
 
@@ -14,13 +11,10 @@ concurrency:
 
 permissions:
   contents: read
-  # setup-nix's Hestia cache checks for evicted packs up front.
   actions: read
 
 jobs:
   autofix:
-    # Neither fetching Rune nor the formatter depends on the flake's aarch64-darwin packages;
-    # the flake exports its formatter for x86_64-linux too.
     runs-on: blacksmith-32vcpu-ubuntu-2404
     timeout-minutes: 30
     steps:
@@ -33,15 +27,10 @@ jobs:
           cache-scope: autofix
       - run: nix profile install --inputs-from . nixpkgs#just nixpkgs#nushell .#rust-toolchain
 
-      # Apart from nix fmt below, so a formatter that no longer builds for Linux fails the job
-      # instead of hiding behind its continue-on-error.
       - run: just formatter
 
-      # Changes nothing, offline, unless the pull request moved Rune's pin.
       - run: just update-rune
 
-      # After the Rune step, so whatever it rewrites is formatted too. A finding no formatter can
-      # fix, such as a typo or a zizmor one, still lets the fixes through; CI's treefmt check fails on it.
       - if: github.event_name == 'pull_request'
         run: just fmt
         continue-on-error: true

@@ -1,28 +1,18 @@
-//! A catalogue item's `webSearch`: an alias the main search routes to the item and a URL
-//! template Dupin fills with what follows it. Dupin, not the package, fills the template as the
-//! user types, so a web search costs no call into the package per keystroke.
-
 use serde::{Deserialize, Serialize};
 
 pub const MAX_ALIAS_BYTES: usize = 32;
 pub const MAX_TITLE_BYTES: usize = 512;
 pub const MAX_TEMPLATE_BYTES: usize = 4096;
-/// The highest `fallback` position.
 pub const MAX_FALLBACK: u32 = 1000;
 pub const PLACEHOLDER: &str = "{query}";
-/// The one template that opens Apple Maps rather than the browser.
 pub const MAPS_TEMPLATE: &str = "maps://?q={query}";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WebSearch {
-    /// Typed first in the main search, then a space and the query.
     pub alias: String,
-    /// An HTTP or HTTPS URL, or [`MAPS_TEMPLATE`], with one [`PLACEHOLDER`].
     pub url: String,
-    /// The row's title once a query is typed, with one [`PLACEHOLDER`].
     pub title: String,
-    /// Offered, lowest first, when nothing else matches the main search.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fallback: Option<u32>,
 }
@@ -38,7 +28,6 @@ impl WebSearch {
         Ok(())
     }
 
-    /// Apple Maps needs something to look for; a browser search opens with an empty query.
     pub fn opens_maps(&self) -> bool {
         self.url == MAPS_TEMPLATE
     }
@@ -47,8 +36,6 @@ impl WebSearch {
         !self.opens_maps()
     }
 
-    /// The template with `query` percent-encoded into it, or none when the URL would be longer
-    /// than a template may be.
     pub fn url_for(&self, query: &str) -> Option<String> {
         let encoded = percent_encode(query);
         let length = (self.url.len() - PLACEHOLDER.len()).checked_add(encoded.len())?;
@@ -79,8 +66,6 @@ pub fn check_alias(alias: &str) -> Result<(), String> {
     }
 }
 
-/// An HTTP or HTTPS URL with a host and no credentials, whose one placeholder is in its path,
-/// query or fragment; or exactly [`MAPS_TEMPLATE`].
 pub fn check_template(template: &str) -> Result<(), String> {
     if template == MAPS_TEMPLATE {
         return Ok(());
@@ -126,7 +111,6 @@ fn check_title(title: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// RFC 3986 percent-encoding of the UTF-8 bytes, leaving only unreserved characters as they are.
 pub fn percent_encode(value: &str) -> String {
     const HEX: &[u8; 16] = b"0123456789ABCDEF";
     let mut encoded = String::with_capacity(value.len());

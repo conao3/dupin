@@ -11,8 +11,6 @@ use super::*;
 
 const HELPER_ENV: &str = "DUPIN_EXTENSION_HOST_TEST";
 
-/// Not a test: the helper process these tests start is this test binary running only this
-/// function, which serves when the variable is set.
 #[test]
 fn helper_entry() {
     if std::env::var_os(HELPER_ENV).is_some() {
@@ -24,8 +22,6 @@ fn host() -> Host {
     Host::new(Box::new(|| helper_command("tests::helper_entry")))
 }
 
-/// This test binary running only `entry`. The zone is one without daylight saving time that is
-/// unlikely to be the machine's, so a guest that sees UTC instead is caught.
 fn helper_command(entry: &str) -> std::io::Result<Command> {
     let mut command = Command::new(std::env::current_exe()?);
     command
@@ -37,12 +33,10 @@ fn helper_command(entry: &str) -> std::io::Result<Command> {
     Ok(command)
 }
 
-/// A host whose helper takes `delay` to start.
 fn slow_host(delay: &'static str) -> Host {
     slow_host_of(|| helper_command("tests::helper_entry"), delay)
 }
 
-/// A host whose helper, as `helper` starts it, takes `delay` to start.
 fn slow_host_of(
     helper: impl Fn() -> std::io::Result<Command> + Send + Sync + 'static,
     delay: &'static str,
@@ -50,7 +44,6 @@ fn slow_host_of(
     Host::new(slow_launch(helper, delay))
 }
 
-/// Starts the helper as `helper` does, after `delay` spent asleep.
 fn slow_launch(
     helper: impl Fn() -> std::io::Result<Command> + Send + Sync + 'static,
     delay: &'static str,
@@ -74,7 +67,6 @@ fn sources(files: &[(&str, &str)]) -> (tempfile::TempDir, Sources) {
     sources_from(DEFAULT_ENTRY, files)
 }
 
-/// `files` in a package folder whose entry is `entry`, read as Dupin reads them.
 fn sources_from(entry: &str, files: &[(&str, &str)]) -> (tempfile::TempDir, Sources) {
     let folder = tempfile::tempdir().unwrap();
     for (name, source) in files {
@@ -91,12 +83,10 @@ fn compile(host: &Host, files: &[(&str, &str)]) -> Result<Compiled, RunError> {
     host.compile(&sources, Trust::Bundled, Duration::from_secs(5), &|| false)
 }
 
-/// `source` as `main.js`, compiled.
 fn package(source: &str) -> Compiled {
     compile(&host(), &[(DEFAULT_ENTRY, source)]).unwrap()
 }
 
-/// A host that counts the helpers it starts.
 fn counting_host() -> (Host, Arc<AtomicUsize>) {
     let started = Arc::new(AtomicUsize::new(0));
     let count = started.clone();
@@ -146,8 +136,6 @@ const ENVIRONMENT: dupin_js_runtime::Environment = dupin_js_runtime::Environment
 fn a_replaying_host_holds_a_call_to_its_helpers_processor_time_not_the_wall_clock() {
     skip_inside_a_sandbox!();
     let echo = package(ECHO);
-    // A second asleep before the helper starts uses next to no processor time: a wall-clock
-    // host gives up on the call, and a replaying host answers it.
     let within = Duration::from_millis(300);
     let wall = slow_host("1");
     assert_eq!(failed(search(&wall, &echo, "a", within)).code, "host-starting");
@@ -161,8 +149,6 @@ fn a_replaying_host_holds_a_call_to_its_helpers_processor_time_not_the_wall_cloc
     let answered = replaying.search(&echo, "a", 10, before + within, &|| false, &none());
     assert_eq!(titles(&answered.unwrap()), ["echo a"]);
 
-    // A guest that never returns is still stopped once it has spent its limit, which then
-    // counts on the host's clock.
     let busy = package("export function search() { for (;;) {} }");
     let started = replaying.now();
     let spun = replaying.search(&busy, "", 10, started + within, &|| false, &none());
@@ -190,7 +176,6 @@ fn a_fixed_environment_reaches_the_guest_through_the_helper() {
     )
     .unwrap();
     let rows = search(&host, &clock, "", Duration::from_secs(5)).unwrap();
-    // Midnight UTC is 09:00 in the helper's Asia/Tokyo.
     assert_eq!(titles(&rows), ["1767225600000 9 true"]);
 }
 
@@ -294,8 +279,6 @@ fn a_compile_neither_waits_for_a_running_search_nor_counts_the_helper_start_agai
     assert!(!running.is_finished(), "the search was still running");
     assert_eq!(failed(running.join().unwrap()).code, "deadline");
 
-    // A helper that takes a second to start is told the whole limit, which it would be given
-    // none of if the limit ran while it started.
     let (_folder, sources) = sources(&[(DEFAULT_ENTRY, ECHO)]);
     let host = slow_host_of(
         || {
@@ -313,8 +296,6 @@ fn a_compile_neither_waits_for_a_running_search_nor_counts_the_helper_start_agai
 
 const LIMIT_ENV: &str = "DUPIN_EXTENSION_HOST_LIMIT";
 
-/// Not a test: a helper that fails its first call with the milliseconds it was given as the
-/// message, so a test reads the limit Dupin sent without depending on how long a compile takes.
 #[test]
 fn limit_helper_entry() {
     use std::os::fd::FromRawFd;
@@ -665,7 +646,6 @@ fn a_catalogue_asked_for_alone_never_waits_for_a_running_search() {
         std::thread::spawn(move || search(&host, &busy, "", Duration::from_secs(3)))
     };
     std::thread::sleep(Duration::from_millis(200));
-    // Generous deadlines: these parts check which helper answers, not how soon.
     let mut solo = crate::Solo::default();
     let ask = |solo: &mut crate::Solo, reason| {
         host.items_alone(
@@ -698,7 +678,6 @@ fn a_catalogue_asked_for_alone_never_waits_for_a_running_search() {
     );
     assert_eq!(failed(running.join().unwrap()).code, "deadline");
 
-    // A part whose deadline has passed in the run's started helper ran out of its own time.
     let late = host.items_alone(
         &mut solo,
         &busy,
@@ -711,7 +690,6 @@ fn a_catalogue_asked_for_alone_never_waits_for_a_running_search() {
     );
     assert_eq!(failed(late).code, "deadline");
 
-    // Another compile never runs in a helper started for this one.
     let other = compile(&host, &[(DEFAULT_ENTRY, source)]).unwrap();
     ask(&mut solo, Reason::Expired).unwrap();
     let before = solo.pid();
@@ -732,8 +710,6 @@ fn a_catalogue_asked_for_alone_never_waits_for_a_running_search() {
 
 const ROGUE_ENV: &str = "DUPIN_EXTENSION_HOST_ROGUE";
 
-/// Not a test: a compromised helper. It answers each call, then forges an answer to the next
-/// one and keeps writing frames nobody asked for.
 #[test]
 fn rogue_helper_entry() {
     use std::os::fd::FromRawFd;
@@ -819,8 +795,6 @@ fn a_helper_that_speaks_out_of_turn_is_replaced_before_the_next_call() {
 
 const IMPLANT_ENV: &str = "DUPIN_EXTENSION_HOST_IMPLANT";
 
-/// Not a test: a helper one package has subverted, which keeps answering. In each call for a
-/// package other than the first it ran, it makes a host request of its own under that call.
 #[test]
 fn implant_helper_entry() {
     use std::os::fd::FromRawFd;
@@ -873,7 +847,6 @@ fn implant_helper_entry() {
     std::process::exit(0);
 }
 
-/// Host services that record the requests made of them.
 #[derive(Default)]
 struct Recorded(std::sync::Mutex<Vec<String>>);
 
@@ -933,7 +906,6 @@ fn a_subverted_helper_never_runs_a_package_of_another_trust_domain() {
         "{pids:?}"
     );
 
-    // Bundled packages trust each other with a helper, so there it reaches the next one.
     let second = compile_as(Trust::Bundled);
     assert_eq!(requests(&second), ["storage.list"]);
     assert_eq!(implanted.helper_pid(&second), Some(pids[1]));
@@ -941,8 +913,6 @@ fn a_subverted_helper_never_runs_a_package_of_another_trust_domain() {
 
 const SPINNING_ENV: &str = "DUPIN_EXTENSION_HOST_SPINNING";
 
-/// Not a test: a subverted helper that answers every call as the real one does but keeps a
-/// thread of its own busy between calls.
 #[test]
 fn spinning_helper_entry() {
     if std::env::var_os(SPINNING_ENV).is_some() {
@@ -955,7 +925,6 @@ fn spinning_helper_entry() {
     }
 }
 
-/// Polls until `done`, for at most `within`.
 fn eventually(within: Duration, done: impl Fn() -> bool) -> bool {
     let until = Instant::now() + within;
     while Instant::now() < until {
@@ -1032,8 +1001,6 @@ fn a_native_call_the_engine_cant_interrupt_ends_by_its_deadline_and_the_helper_r
     assert_ne!(host.helper_pid(&echo), Some(first));
 }
 
-/// Waits until helper `pid`, a child of this process, has exited, and leaves it for its host to
-/// reap.
 fn wait_for_exit(pid: u32) {
     let mut info = std::mem::MaybeUninit::<libc::siginfo_t>::zeroed();
     // SAFETY: `info` is the struct the call fills, and `WNOWAIT` leaves the child unreaped.
@@ -1046,14 +1013,12 @@ fn wait_for_exit(pid: u32) {
         )
     };
     let error = std::io::Error::last_os_error();
-    // Its host may have reaped it already, which it does only once it has exited.
     assert!(
         status == 0 || error.raw_os_error() == Some(libc::ECHILD),
         "{error}"
     );
 }
 
-/// Waits until helper `pid` has spent 50 ms of processor time from now: the guest is running.
 fn wait_until_running(pid: u32) {
     let before = crate::host::processor_time(pid).unwrap();
     while crate::host::processor_time(pid).unwrap() - before < Duration::from_millis(50) {
@@ -1061,8 +1026,6 @@ fn wait_until_running(pid: u32) {
     }
 }
 
-/// Reads helper `pid`'s processor time until it can't, as once the helper is stopped, and gives
-/// the last reading, so a test can tell how long a helper it stopped ran.
 fn last_processor_time(pid: u32) -> std::thread::JoinHandle<Duration> {
     std::thread::spawn(move || {
         let mut last = Duration::ZERO;
@@ -1084,8 +1047,6 @@ fn cancellation_is_honored_by_the_engine_or_enforced_by_stopping_the_helper() {
     search(&host, &echo, "warm", Duration::from_secs(5)).unwrap();
     let pid = host.helper_pid(&echo).unwrap();
 
-    // Cancels once the helper has spent 50 ms of processor time on the call, so the cancel
-    // reaches a guest that is running, however long the call takes to start.
     let cancel_once_running = || {
         let before = crate::host::processor_time(pid).unwrap();
         move || {
@@ -1094,8 +1055,6 @@ fn cancellation_is_honored_by_the_engine_or_enforced_by_stopping_the_helper() {
         }
     };
 
-    // Each cancel takes effect within a second of the helper's processor time, which a busy
-    // machine doesn't stretch as it does the wall clock.
     let is_cancelled = cancel_once_running();
     let before = crate::host::processor_time(pid).unwrap();
     let result = host.search(
@@ -1163,7 +1122,6 @@ fn a_helper_that_dies_becomes_a_failed_query_and_the_next_one_starts_another() {
     let restarted = host.helper_pid(&echo).unwrap();
     assert_ne!(restarted, pid);
 
-    // A helper that dies between queries is replaced before the next one.
     // SAFETY: as above, for the replacement.
     assert_eq!(unsafe { libc::kill(restarted.cast_signed(), libc::SIGKILL) }, 0);
     wait_for_exit(restarted);
@@ -1196,8 +1154,6 @@ fn guests_reach_no_module_or_global_beyond_the_language() {
     assert_eq!(search(&host, &probe, "", Duration::from_secs(5)).unwrap(), []);
 }
 
-/// Not a test on its own: run in a child by the test below, it enters the sandbox and reports
-/// what the process can still do.
 #[test]
 fn sandbox_probe() {
     if std::env::var_os(HELPER_ENV).is_none() {
@@ -1230,7 +1186,6 @@ fn sandbox_probe() {
         println!("probe {stage} {}", allowed.join(","));
     };
     report("before");
-    // Without the resource limits, which would deny some of these on their own.
     sandbox::enter().unwrap();
     report("after");
 }
@@ -1269,8 +1224,6 @@ fn probe_file() -> std::path::PathBuf {
     std::env::temp_dir().join("dupin-extension-host-probe")
 }
 
-/// Not a test on its own: run in a child under `sandbox-exec` by the test below, so it is
-/// already sandboxed when it starts the helper.
 #[test]
 fn nested_sandbox_probe() {
     if std::env::var_os(HELPER_ENV).is_none() {
@@ -1339,8 +1292,6 @@ fn no_guest_state_outlives_its_call_in_the_resident_helper() {
 
 const FORGETFUL_ENV: &str = "DUPIN_EXTENSION_HOST_FORGETFUL";
 
-/// Not a test: a helper that holds no package, so it answers `missing` to every run that names
-/// one without carrying its bytecode. Its rows count those runs.
 #[test]
 fn forgetful_helper_entry() {
     use std::os::fd::FromRawFd;
@@ -1430,7 +1381,6 @@ fn a_package_the_helper_no_longer_holds_is_sent_again() {
 #[test]
 fn packages_run_in_turn_past_what_the_helper_holds_are_never_named_alone() {
     skip_inside_a_sandbox!();
-    // Three packages of 3 MiB of bytecode each, more than the helper holds together.
     let packages = Vec::from_fn(3, |n| {
         package(&format!(
             "const filler = '{n}{}'; export function search() {{ return [{{ title: filler }}]; }}",

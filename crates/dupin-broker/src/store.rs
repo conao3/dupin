@@ -11,13 +11,9 @@ const VERSION: u32 = 1;
 
 #[derive(Debug)]
 pub enum StoreError {
-    /// The declared base or a saved record isn't of the expected shape.
     Invalid(String),
-    /// The local grants couldn't be read, so nothing may overwrite them.
     Unreadable,
-    /// The [`LocalStore`] couldn't be read.
     Read(String),
-    /// The [`LocalStore`] couldn't be written.
     Write(String),
 }
 
@@ -38,17 +34,10 @@ fn invalid(name: &str, error: toml::de::Error) -> StoreError {
     StoreError::Invalid(format!("{name} is invalid: {}", error.message()))
 }
 
-/// The read-only declarative grants, such as a Home Manager module writes. They apply only to
-/// the revision they name, so changing a package's contents needs a new declaration.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Base {
     pub(crate) packages: BTreeMap<PackageId, BasePackage>,
-    /// Entries that couldn't be read, by the key they were written under, with why. What such
-    /// an entry meant to deny is unknown, so the broker keeps its package off.
     rejected: BTreeMap<String, String>,
-    /// Why a file that exists couldn't be used at all. It carries the user's denials, none of
-    /// which are known, so the broker gives no package anything from the base or a bundled
-    /// pre-grant while it stands.
     unusable: Option<String>,
 }
 
@@ -103,8 +92,6 @@ struct BaseFile {
 }
 
 impl Base {
-    /// Reads the file, setting aside each package entry that is invalid rather than the whole
-    /// file, so one mistyped scope leaves every other declaration in force.
     pub fn parse(source: &str) -> Result<Self, StoreError> {
         let file: BaseFile = toml::from_str(source).map_err(|e| invalid("the declared grants", e))?;
         check_version(file.version)?;
@@ -127,8 +114,6 @@ impl Base {
         self.packages.get(id)
     }
 
-    /// Reads the base at `path`. A missing file declares nothing; one that can't be read or
-    /// parsed is [`Base::unusable`].
     pub fn read(path: &Path) -> Self {
         match std::fs::read_to_string(path) {
             Ok(source) => Self::parse(&source).unwrap_or_else(|error| Self::unusable(error.to_string())),
@@ -137,7 +122,6 @@ impl Base {
         }
     }
 
-    /// Stands in for a base file that exists but couldn't be used, for `reason`.
     pub fn unusable(reason: impl Into<String>) -> Self {
         Self {
             unusable: Some(reason.into()),
@@ -153,7 +137,6 @@ impl Base {
         self.rejected.contains_key(id.as_str())
     }
 
-    /// Why the file, or each entry set aside, couldn't be used, for Settings to show.
     pub fn problems(&self) -> Vec<String> {
         if let Some(reason) = &self.unusable {
             return vec![format!(
@@ -170,7 +153,6 @@ impl Base {
     }
 }
 
-/// The user's own choices, one record per package in a [`LocalStore`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Local {
     pub(crate) packages: Option<BTreeMap<PackageId, LocalPackage>>,
@@ -194,8 +176,6 @@ impl LocalPackage {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "decision", rename_all = "kebab-case", deny_unknown_fields)]
 pub(crate) enum Record {
-    /// `approved` is the scope as declared when the user approved it, so a later revision that
-    /// widens it asks again.
     Granted {
         revision: Revision,
         approved: Scope,
@@ -205,8 +185,6 @@ pub(crate) enum Record {
     Revoked,
 }
 
-/// One package's decisions as a [`LocalStore`] keeps them: `{ "package": …, "enabled": …,
-/// "scopes": { … } }`.
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct LocalRecord {
@@ -217,13 +195,8 @@ struct LocalRecord {
     scopes: BTreeMap<ScopeKey, Record>,
 }
 
-/// Where the user's decisions are kept: one record per package with any, which only the broker
-/// encodes and reads. The store itself must keep a record from being read as another
-/// package's.
 pub trait LocalStore: Send {
-    /// Every record [`LocalStore::write`] was handed and didn't delete since.
     fn read(&mut self) -> Result<Vec<serde_json::Value>, String>;
-    /// Replaces the record of each package in `changes`, or deletes it for `None`.
     fn write(&mut self, changes: Vec<(PackageId, Option<serde_json::Value>)>) -> Result<(), String>;
 }
 
@@ -236,8 +209,6 @@ impl Default for Local {
 }
 
 impl Local {
-    /// Reads every package's decisions from `store`. A store that can't be read, or a record
-    /// that isn't valid, is an error, since what it would deny is unknown.
     pub fn load(store: &mut dyn LocalStore) -> Result<Self, StoreError> {
         Self::from_records(store.read().map_err(StoreError::Read)?)
     }
@@ -284,15 +255,10 @@ impl Local {
         })
     }
 
-    /// The package a record of [`Local::record`] names, for a store that checks it was kept
-    /// under that package.
     pub fn record_package(record: &serde_json::Value) -> Option<PackageId> {
         PackageId::new(record.get("package")?.as_str()?).ok()
     }
 
-    /// Stands in for grants that exist but couldn't be read. Every grant they might have
-    /// revoked is unknown, so nothing is granted, bundled packages lose their pre-grants, and
-    /// saving is refused rather than overwriting what is stored.
     pub fn unreadable() -> Self {
         Self { packages: None }
     }
@@ -306,8 +272,6 @@ impl Local {
         .map_err(|error| StoreError::Invalid(format!("couldn't encode grants: {error}")))
     }
 
-    /// The record of each package whose decisions differ from `before`, or `None` for one left
-    /// with none, which has no record.
     pub(crate) fn changes(
         &self,
         before: &Self,
@@ -331,7 +295,6 @@ impl Local {
         Ok(changes)
     }
 
-    /// Every package's record, as [`LocalStore::write`] is handed them.
     pub fn records(&self) -> Result<Vec<serde_json::Value>, StoreError> {
         let packages = self.packages.as_ref().ok_or(StoreError::Unreadable)?;
         packages
@@ -359,7 +322,6 @@ struct Memory {
     unwritable: Option<String>,
 }
 
-/// Decisions kept in memory, for tests and fixtures. Clones share the records.
 #[derive(Clone, Debug, Default)]
 pub struct MemoryLocal(Arc<Mutex<Memory>>);
 
@@ -372,17 +334,14 @@ impl MemoryLocal {
         self.memory().records.clone()
     }
 
-    /// Stores `record` under `id`, as another writer would.
     pub fn insert(&self, id: PackageId, record: serde_json::Value) {
         self.memory().records.insert(id, record);
     }
 
-    /// Makes every read fail with `problem` while it is set.
     pub fn set_unreadable(&self, problem: Option<&str>) {
         self.memory().unreadable = problem.map(str::to_owned);
     }
 
-    /// Makes every write fail with `problem` while it is set.
     pub fn set_unwritable(&self, problem: Option<&str>) {
         self.memory().unwritable = problem.map(str::to_owned);
     }

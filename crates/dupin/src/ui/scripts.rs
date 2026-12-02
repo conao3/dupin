@@ -20,7 +20,6 @@ impl Ui {
             changed
         };
         let first = !std::mem::replace(&mut self.scripts_catalog_ready, true);
-        // The save acknowledgement applies the latest catalogue without releasing reserved chords early.
         if (first || changed) && self.control_save.is_none() {
             self.refresh_hotkeys();
         }
@@ -126,8 +125,6 @@ impl Ui {
         self.show_script_output(start.id);
     }
 
-    /// Run the script a kind's configured action names on the row's value. The panel stays for
-    /// an inline card and closes otherwise, as when the script is run from its own row.
     pub(super) fn run_configured_script(&mut self, name: &str, argument: String, tx: &mut Tx) {
         let args = vec![argument];
         let command = self

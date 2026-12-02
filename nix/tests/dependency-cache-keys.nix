@@ -1,5 +1,3 @@
-# Fails evaluation when a release version bump would give any dependency-only output a new
-# store path, including ones buildPackage creates when given no cargoArtifacts.
 {
   pkgs,
   rustToolchain,

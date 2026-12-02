@@ -1,17 +1,12 @@
-//! `[aliases]`: shorthands the user types in the main search, each reaching a command, an
-//! app, a web search or a file.
-
 use std::collections::BTreeMap;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-/// The most aliases config.toml takes.
 pub const MAX_ALIASES: usize = 64;
 const MAX_ALIAS_CHARS: usize = 32;
 const MAX_TARGET_BYTES: usize = 1024;
 
-/// Shorthands by what is typed.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(try_from = "BTreeMap<String, AliasTarget>")]
 pub struct Aliases(pub BTreeMap<String, AliasTarget>);
@@ -39,8 +34,6 @@ impl TryFrom<BTreeMap<String, AliasTarget>> for Aliases {
     }
 }
 
-/// Whether `alias` can be typed as a keyword: up to 32 ASCII letters, digits, underscores or
-/// hyphens, as a web search's keyword is.
 pub fn check_alias(alias: &str) -> Result<(), String> {
     if alias.is_empty()
         || alias.len() > MAX_ALIAS_CHARS
@@ -55,8 +48,6 @@ pub fn check_alias(alias: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Whether `name` can name a command, as an alias or a `target = "dupin"` binding does: a
-/// built-in's name or an extension's package name.
 pub fn check_command_name(name: &str) -> Result<(), String> {
     if name.is_empty()
         || name.len() > 64
@@ -71,18 +62,11 @@ pub fn check_command_name(name: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// What an alias reaches, written as a string in config.toml.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum AliasTarget {
-    /// A command by name: a built-in's (`calendar`, `dictionary`, `files`, …) or an
-    /// extension's package name. Typing the alias and Space enters it.
     Command(String),
-    /// `app:<bundle id>`: the app, shown first while the alias is typed.
     App(String),
-    /// `web:<keyword>`: a web search, which the alias takes a query for as its keyword does.
     Web(String),
-    /// `file:<path>`: a file or folder by absolute or `~/` path, shown first while the alias is
-    /// typed.
     File(String),
 }
 

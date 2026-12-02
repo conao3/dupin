@@ -1,7 +1,5 @@
 use std::fmt;
 
-/// Why an install, update, removal or lock read failed, precise enough for a person or an agent
-/// to act on: a stable kebab-case `code`, the package file or key at fault, and a hint.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Error {
     pub code: &'static str,

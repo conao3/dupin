@@ -7,17 +7,11 @@ use store::Store;
 
 use crate::prefs::Prefs;
 
-/// How wide the list of saved snapshots is, beside the selected one.
 const LIST_WIDTH: f32 = 260.0;
-/// How tall the list of saved snapshots is, above the selected one, when they don't fit side
-/// by side.
 const STACKED_LIST_HEIGHT: f32 = 180.0;
 
-/// The saved snapshots, as Settings' Snapshots page lists them, and the writer that saves and
-/// deletes them.
 pub struct Snapshots {
     loaded: bool,
-    /// The commands a snapshot can be opened in the panel with, once the panel has said.
     sources: Option<Vec<String>>,
     entries: Vec<Snapshot>,
     filtered: Vec<usize>,
@@ -27,7 +21,6 @@ pub struct Snapshots {
     query: TextEdit,
     selected: Option<String>,
     pending_delete: Option<String>,
-    /// The snapshot whose content Copy last put on the clipboard.
     copied: Option<String>,
     problem: Option<String>,
     panel: AppHandle<crate::ui::Ui>,
@@ -75,7 +68,6 @@ impl Snapshots {
         self.sources = Some(sources);
     }
 
-    /// Whether the command `mode` is still there to open a snapshot it saved, as far as is known.
     fn available(&self, mode: &str) -> bool {
         self.sources
             .as_ref()
@@ -132,7 +124,6 @@ impl Snapshots {
         call.finish(Ok(serde_json::Value::Null));
     }
 
-    /// Clears the search, as opening the page does, and selects the snapshot `id`, if any.
     pub fn reveal(&mut self, id: Option<&str>, tx: &mut Tx) {
         self.query = TextEdit::new("");
         self.query.focused = true;
@@ -147,8 +138,6 @@ impl Snapshots {
         self.pending_delete = None;
     }
 
-    /// Narrow the list to the query, keeping the selection when it still matches, and scroll to
-    /// the selected snapshot: the list would otherwise keep the offset it had before.
     fn filter(&mut self, tx: &mut Tx) {
         let query = dupin_core::snapshots::normalize(&self.query.text);
         self.filtered = self
@@ -209,7 +198,6 @@ impl Snapshots {
         }
     }
 
-    /// Runs the search the snapshot `id` saved again, if its command is still available.
     pub fn resume_id(&mut self, id: &str) {
         if let Some(saved) = self.entries.iter().find(|s| s.id == id).cloned() {
             if !self.available(&saved.mode) {
@@ -220,7 +208,6 @@ impl Snapshots {
         }
     }
 
-    /// Puts the selected snapshot's saved content on the clipboard, as plain text.
     fn copy(&mut self, tx: &mut Tx) {
         let Some(saved) = self
             .selected
@@ -233,7 +220,6 @@ impl Snapshots {
         self.copied = Some(saved.id.clone());
     }
 
-    /// The page's keys; it leaves the others, ⌘W among them, to the window.
     pub fn key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
         match ev.key {
             Key::Command('f') => tx.focus("snapshot-search", false),
@@ -264,7 +250,6 @@ impl Snapshots {
         true
     }
 
-    /// Lists `entries` as if the writer had just read them from storage.
     #[cfg(test)]
     pub(crate) fn seed(&mut self, entries: Vec<Snapshot>, tx: &mut Tx) {
         self.loaded = true;
@@ -273,7 +258,6 @@ impl Snapshots {
         self.filter(tx);
     }
 
-    /// How many snapshots are saved, of how many storage keeps, for the page's title band.
     pub fn count(&self, k: &Kit) -> Option<El> {
         self.loaded.then(|| {
             text(format!(
@@ -288,7 +272,6 @@ impl Snapshots {
     }
 }
 
-/// What a snapshot holds, as the page names it.
 fn kind(saved: &Snapshot) -> &'static str {
     if saved.mode == crate::features::calculator::CALCULATOR
         || matches!(saved.views.first(), Some(dupin_core::View::Pair { .. }))
@@ -301,8 +284,6 @@ fn kind(saved: &Snapshot) -> &'static str {
     }
 }
 
-/// Settings' Snapshots page: a search over the saved snapshots and their list on the left, the
-/// selected one's saved content and actions on the right.
 pub fn page(s: &Snapshots, k: &Kit, now: u64, narrow: bool) -> El {
     let c = &k.c;
     let search = text_input(&s.query, k.ty.ui)
@@ -422,7 +403,6 @@ pub fn page(s: &Snapshots, k: &Kit, now: u64, narrow: bool) -> El {
         .child(detail(s, k))
 }
 
-/// Why the snapshots couldn't be read, else why the last thing done with one failed.
 fn problem(s: &Snapshots, k: &Kit) -> Option<El> {
     let problem = s.archive_problem.as_deref().or(s.problem.as_deref())?;
     Some(text(problem).key("snapshot-problem").color(k.c.text_base).wrap())
@@ -546,7 +526,6 @@ fn detail(s: &Snapshots, k: &Kit) -> El {
         .children(saved_views(&saved.views, k))
 }
 
-/// A snapshot's saved views as cards, as they were shown when it was saved.
 fn saved_views<'a>(views: &'a [dupin_core::View], k: &'a Kit) -> impl Iterator<Item = El> + 'a {
     views.iter().map(|view| {
         let card = col()
@@ -605,7 +584,6 @@ fn saved_views<'a>(views: &'a [dupin_core::View], k: &'a Kit) -> impl Iterator<I
     })
 }
 
-/// A snapshot's saved views as plain text, one paragraph each, for the clipboard.
 fn plain_text(views: &[dupin_core::View]) -> String {
     views
         .iter()
@@ -707,8 +685,6 @@ fn summaries(entries: &[Snapshot], problem: Option<String>, budget: usize) -> cr
     list
 }
 
-/// What the Snapshots page shows of one snapshot: its metadata and visible views, never its
-/// resume state. Views that would not fit in `budget` bytes are left out and counted.
 fn content(entry: &Snapshot, budget: usize) -> serde_json::Value {
     let mut value = serde_json::json!({
         "id": entry.id,
@@ -738,9 +714,6 @@ fn content(entry: &Snapshot, budget: usize) -> serde_json::Value {
     value
 }
 
-/// What the `snap` keyword lists: each saved snapshot's metadata, newest first, as the
-/// Snapshots page last loaded it, and the commands a snapshot may resume. Only the metadata the
-/// page's own list shows is kept here, never saved content.
 pub struct Listing {
     entries: Option<Vec<crate::control::SnapshotSummary>>,
     pub sources: Vec<String>,
@@ -751,15 +724,11 @@ impl Listing {
         self.entries = Some(summaries(saved, None, usize::MAX).entries);
     }
 
-    /// The saved snapshots, as [`read_listing`] or the Snapshots page last left them.
     pub fn entries(&self) -> &[crate::control::SnapshotSummary] {
         self.entries.as_deref().unwrap_or_default()
     }
 }
 
-/// Reads the saved snapshots' metadata from the store if the Snapshots page hasn't yet. It
-/// takes the store's lock and the listing's one after the other, never together, since the
-/// writer takes them in the other order.
 pub fn read_listing() {
     if listing().entries.is_some() {
         return;
@@ -797,8 +766,6 @@ fn button(label: &str, variant: rune_kit::ButtonVariant, disabled: bool, k: &Kit
         .key(label)
 }
 
-/// How long before `now` the Unix second `then` was, as the page's list says it: relative within
-/// a week, else the day.
 pub fn saved_ago(now: u64, then: u64) -> String {
     match now.saturating_sub(then) {
         0..60 => "Just now".into(),
@@ -812,7 +779,7 @@ pub fn saved_date(seconds: u64) -> String {
         return "unknown date".into();
     };
     let mut date = std::mem::MaybeUninit::<libc::tm>::uninit();
-    // gmtime_r writes only to the supplied storage and has no shared calendar state.
+    // SAFETY: gmtime_r writes only to the supplied storage and has no shared calendar state.
     if unsafe { libc::gmtime_r(&seconds, date.as_mut_ptr()) }.is_null() {
         return "unknown date".into();
     }
@@ -912,7 +879,6 @@ mod tests {
         assert!(contains(&runtime, "Archive can't be opened"));
         assert!(!contains(&runtime, "No snapshots yet"));
 
-        // A save that failed leaves the archive readable, and still empty.
         runtime.update(|s, _| {
             s.archive_problem = None;
             s.problem = Some("Snapshot writer is unavailable.".into());
@@ -1182,8 +1148,6 @@ mod tests {
         drop(send);
         thread.join().unwrap();
 
-        // The Keychain refuses the key: the save fails, its work is released and what was saved
-        // stays sealed as it was.
         let (send, rx) = std::sync::mpsc::channel();
         send.send(Request::Save(saved, crate::ui::Busy::new(running.clone())))
             .ok()

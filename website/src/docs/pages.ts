@@ -1,9 +1,5 @@
 import { repo } from '../site.ts';
 
-// The pages of docs/ the site publishes, by section, as paths relative to docs/. Pages for
-// people working on Dupin itself (development, architecture, design) stay on GitHub, and links
-// to them go there. What is native and what is a bundled extension follows the built-ins table
-// in docs/design/extension-platform.md.
 export const sections = [
 	{
 		title: 'Getting started',
@@ -89,16 +85,13 @@ const published = new Set<string>(docPaths);
 
 export const isPublished = (path: string): path is DocPath => published.has(path);
 
-// usage.md is the front page of the docs; every other page sits at its path without `.md`.
 export const docRoute = (path: DocPath) =>
 	path === 'usage.md' ? '/docs/' : `/docs/${path.replace(/\.md$/, '')}/`;
 
-// The page's Markdown twin, as the build writes it beside the HTML.
 export const markdownRoute = (path: DocPath) =>
 	path === 'usage.md' ? '/docs.md' : `/docs/${path.replace(/\.md$/, '')}.md`;
 
 export const githubUrl = (repoPath: string, kind: 'blob' | 'tree' = 'blob') =>
 	`${repo}/${kind}/main/${repoPath}`;
 
-// The page's title, its first heading.
 export const docTitle = (source: string) => /^# (.+)$/m.exec(source)?.[1].trim() ?? 'Dupin';

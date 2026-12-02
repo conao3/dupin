@@ -1,31 +1,23 @@
 use serde::{Deserialize, Serialize};
 
-/// The clipboard history. Off by default: it records what you copy, which can be private.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields, try_from = "ClipboardValues")]
 pub struct Clipboard {
     pub enabled: bool,
     pub max_entries: usize,
-    /// Larger copies are skipped rather than truncated, so a copied-back entry is never partial.
     max_entry_bytes: usize,
-    /// How long an entry is kept after it was copied.
     pub retention: Retention,
     pub include_images: bool,
     pub include_files: bool,
-    /// The largest image kept, after converting it to PNG.
     max_image_bytes: usize,
-    /// Bundle identifiers that replace the default exclusions outright, when set.
     #[serde(skip_serializing_if = "Option::is_none")]
     ignored_apps: Option<Vec<String>>,
-    /// Bundle identifiers excluded besides the defaults.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     add_ignored_apps: Vec<String>,
-    /// Default exclusions turned off.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     remove_ignored_apps: Vec<String>,
 }
 
-/// The bundle identifiers and settings labels of apps ignored by default.
 pub const DEFAULT_IGNORED_CLIPBOARD_APPS: &[(&str, &str)] = &[
     ("com.apple.keychainaccess", "Keychain Access"),
     ("com.apple.Passwords", "Apple Passwords"),
@@ -58,8 +50,6 @@ pub enum Retention {
 }
 
 impl Clipboard {
-    /// Apps whose copies are never read, which every extension follows too: the defaults, or
-    /// `ignored_apps` in their place, less `remove_ignored_apps`, plus `add_ignored_apps`.
     pub fn ignored_apps(&self) -> Vec<String> {
         let base: Vec<&str> = match &self.ignored_apps {
             Some(apps) => apps.iter().map(String::as_str).collect(),
@@ -78,8 +68,6 @@ impl Clipboard {
         apps
     }
 
-    /// Excludes or includes one app, recording the whole list as changes to the defaults, in
-    /// place of any `ignored_apps`, so exclusions added to the defaults later still apply.
     pub fn set_app_ignored(&mut self, id: &str, ignored: bool) {
         let mut apps = self.ignored_apps();
         apps.retain(|app| app != id);

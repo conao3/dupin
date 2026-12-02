@@ -1,13 +1,9 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-/// Whether an extension may reach addresses on the user's own networks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PrivateNetworks {
-    /// Only globally routable addresses. The default.
     #[default]
     Block,
-    /// Also RFC 1918, carrier-grade NAT and IPv6 unique local addresses, for a user who granted a
-    /// LAN service. Loopback, link-local, multicast and reserved addresses stay blocked.
     Allow,
 }
 
@@ -67,7 +63,6 @@ fn classify_v6(ip: Ipv6Addr) -> Class {
     if let Some(v4) = ip.to_ipv4_mapped() {
         return classify_v4(v4);
     }
-    // NAT64 and 6to4 carry an IPv4 destination, which decides where the packet ends up.
     if s[..6] == [0x64, 0xff9b, 0, 0, 0, 0] {
         return classify_v4(embedded_v4(s[6], s[7]));
     }
@@ -78,7 +73,6 @@ fn classify_v6(ip: Ipv6Addr) -> Class {
         0xfc00..=0xfdff => Class::Private,
         0xfe80..=0xfebf => Class::LinkLocal,
         0xff00..=0xffff => Class::Multicast,
-        // 2001::/23 holds Teredo, benchmarking and ORCHID; 2001:db8::/32 is documentation.
         0x2001 if s[1] < 0x200 || s[1] == 0xdb8 => Class::Reserved,
         0x2000..=0x3fff => Class::Public,
         _ => Class::Reserved,

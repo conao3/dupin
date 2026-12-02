@@ -5,14 +5,12 @@ use crate::scope::{
     Method, Origin, RowField, RowKind, Scope, ScopeKey, ScopeName, StorageOp, WindowsAccess,
 };
 
-/// One operation a host service is about to perform for a package.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Request {
     Http {
         url: String,
         method: Method,
     },
-    /// `path` is relative to the root the user picked for the scope; empty means the root.
     Files {
         scope: ScopeName,
         access: FilesAccess,
@@ -25,40 +23,28 @@ pub enum Request {
         name: ScopeName,
         output: bool,
     },
-    /// Its quota isn't checked here: only the store can check it and write in one step, so
-    /// the service applies the quota the permit's scope names.
     Storage {
         op: StorageOp,
     },
-    /// Keeping the package's namespace in the sync folder while sync is on.
     StorageSync,
     Clipboard(ClipboardAccess),
     DictionaryLookup,
     CalculatorEvaluate,
-    /// Adding, changing or deleting one of the snippets the user stores in Dupin.
     SnippetsWrite,
-    /// The window, in whole days around today, the read covers.
     CalendarRead {
         past_days: u32,
         future_days: u32,
     },
     Windows(WindowsAccess),
-    /// Handing the package what Dupin noted about where the user was when the panel opened.
     Context(ContextAccess),
-    /// Listing the running apps, or hiding or quitting one.
     Apps(AppsAccess),
-    /// Listing the sound devices, or choosing the default one or changing an output's volume.
     Audio(AudioAccess),
-    /// Reading the people in Contacts.
     Contacts(ContactsAccess),
-    /// Listing the paired Bluetooth devices, or connecting or disconnecting one.
     Bluetooth(BluetoothAccess),
-    /// Handing the package `field` of rows of `kind` that Dupin's own sources found.
     Rows {
         kind: RowKind,
         field: RowField,
     },
-    /// Handing the package what the user typed.
     Query,
 }
 
@@ -100,8 +86,6 @@ impl Request {
         })
     }
 
-    /// Mutations and runs of native programs need a host-verified user activation, except a
-    /// profile `declared` to run in the background, which the user allowed as such.
     pub(crate) fn needs_activation(&self, declared: &Scope) -> bool {
         match self {
             Self::Http { method, .. } => method.mutates(),
@@ -125,7 +109,6 @@ impl Request {
         }
     }
 
-    /// Why the request goes beyond the declared scope its key names, if it does.
     pub(crate) fn exceeds(&self, declared: &Scope) -> Option<String> {
         match (self, declared) {
             (Self::Http { method, .. }, Scope::Http { methods, origin }) => (!methods.contains(method))
@@ -169,8 +152,6 @@ impl Request {
     }
 }
 
-/// A lexical check only: the files service still resolves symlinks against the picked root
-/// when it opens the path.
 fn relative(path: &str) -> Result<(), String> {
     if path.contains('\0') {
         return Err("a path can't contain NUL".into());

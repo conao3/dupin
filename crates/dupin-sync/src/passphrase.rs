@@ -1,22 +1,16 @@
-//! Recovery passphrases: generated from the EFF long word list, or chosen by the user and
-//! checked against a bundled list of common passwords.
-
 use std::fmt;
 
 use zeroize::Zeroizing;
 
 use crate::words::WordList;
 
-/// Passwords of at least the minimum length from a list of the most used ones, lowercased.
 const COMMON: &str = include_str!("../data/common_passwords.txt");
 pub const GENERATED_WORDS: usize = 6;
 pub const MIN_CHARS: usize = 12;
 
-/// A passphrase, zeroized when dropped.
 #[derive(Clone)]
 pub struct Passphrase {
     text: Zeroizing<String>,
-    /// Generated, or chosen and checked: fit to protect a new vault.
     checked: bool,
 }
 
@@ -42,7 +36,6 @@ impl fmt::Display for Weakness {
 }
 
 impl Passphrase {
-    /// Six words from the EFF long list (7,776 words), about 77 bits.
     pub fn generate(words: &WordList) -> Result<Self, getrandom::Error> {
         let mut chosen = Zeroizing::new(String::with_capacity(64));
         for index in 0..GENERATED_WORDS {
@@ -57,7 +50,6 @@ impl Passphrase {
         })
     }
 
-    /// A passphrase the user chose, refused when it is short or common.
     pub fn chosen(text: &str) -> Result<Self, Weakness> {
         if text.chars().count() < MIN_CHARS {
             return Err(Weakness::TooShort);
@@ -72,7 +64,6 @@ impl Passphrase {
         })
     }
 
-    /// A passphrase typed to unlock an existing vault: never judged, since it is already set.
     pub fn entered(text: &str) -> Self {
         Self {
             text: Zeroizing::new(text.to_owned()),
@@ -89,7 +80,6 @@ impl Passphrase {
     }
 }
 
-/// A uniform value below `bound`, by rejection sampling.
 fn uniform(bound: u32) -> Result<u32, getrandom::Error> {
     let zone = u32::MAX - (u32::MAX % bound);
     loop {

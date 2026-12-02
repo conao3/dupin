@@ -1,5 +1,3 @@
-//! Gregorian wall-clock time in the user's time zone for ISO date placeholders.
-
 use dupin_core::snippets::LocalTime;
 use objc2_foundation::{NSCalendar, NSCalendarIdentifierGregorian, NSCalendarUnit, NSDate, NSTimeZone};
 

@@ -5,34 +5,20 @@ use headless-config.nu [scenario-env panel-height headless headless-in]
 export const MANIFEST = path self docs-images/images.toml
 export const GLASS = path self ../docs/images/glass.json
 const THEMES = [light dark]
-# In the order they are made: composites are drawn from the images and clips.
 const KINDS = [images clips composites]
-# Pages draw at twice their size, so `width` in the Markdown is half the PNG's.
 const SCALE = 2
-# Clips draw at 1.25 times their size and 10 frames a second: a clip's bytes go to the frames
-# that differ, so these keep a busy one, such as scrolling emoji, near 250 KB, and text stays
-# readable on a Retina screen.
 const CLIP_SCALE = 1.25
 export const CLIP_FPS = 10
-# Clips render this many points tall, more than the panel ever is, and are cut to it.
 const CLIP_HEIGHT = 720
-# A window image's content is measured this many points tall, more than any page grows to.
 const MEASURE_HEIGHT = 4000
-# Room below the panel for the captions, so they never cover a row.
 export const CAPTION_SPACE = 60
-# How tall the website's home demo frame is, in points, for a width of 680. A home clip is at
-# least this tall, so a backdrop shader, which draws only inside the panel, never leaves the
-# frame short of it.
 const HOME_FRAME_HEIGHT = 578
-# How a clip's steps are paced, in seconds.
 const CLIP_START = 0.6
 const CLIP_TYPING = 0.12
 const CLIP_PAUSE = 0.8
 const CLIP_HOLD = 1.6
-# Keys a replay presses closer together than this share one caption.
 const CAPTION_JOIN = 0.4
 
-# The keys a clip's steps name, as Rune names them and as a caption shows them.
 const KEYS = {
     space: {name: " ", caption: "␣ Space"}
     tab: {name: Tab, caption: "⇥ Tab"}
@@ -127,8 +113,6 @@ def "main check" []: nothing -> nothing {
     }
 }
 
-# The extensions the files of `kind` have: clips are animated WebP, or MP4 with a WebP poster, and
-# composites WebP.
 def kind-extensions [kind: string]: nothing -> list<string> {
     match $kind {
         images => [png]
@@ -137,7 +121,6 @@ def kind-extensions [kind: string]: nothing -> list<string> {
     }
 }
 
-# The `glass = true` clips scripts/docs-glass.nu has recorded from the real app, by id, with how.
 export def captured-glass []: nothing -> record {
     if ($GLASS | path exists) {
         open $GLASS | get clips
@@ -146,7 +129,6 @@ export def captured-glass []: nothing -> record {
     }
 }
 
-# Everything wrong with docs/images/glass.json: each clip it lists must be a `glass = true` clip.
 export def glass-problems [manifest: record, captured: record]: nothing -> list<string> {
     let glass = manifest-entries $manifest [clips] | where {|clip| $clip.glass? | default false } | each {|clip| image-id $clip }
     $captured | columns | where {|id| $id not-in $glass } | each {|id| $"($GLASS | path basename) lists ($id), which is not a `glass = true` clip" }
@@ -156,7 +138,6 @@ export def image-id [image: record]: nothing -> string {
     $"($image.page)/($image.name)"
 }
 
-# The manifest's entries of `kinds`, each clip and composite marked as one.
 export def manifest-entries [manifest: record, kinds: list<string>]: nothing -> list<record> {
     $kinds | each {|kind|
         $manifest | get --optional $kind | default [] | each {|entry|
@@ -169,12 +150,10 @@ export def manifest-entries [manifest: record, kinds: list<string>]: nothing -> 
     } | flatten
 }
 
-# The themes an image or clip is rendered in: both, unless it names `themes`.
 export def image-themes [image: record]: nothing -> list<string> {
     $image.themes? | default $THEMES
 }
 
-# The repository path an image or clip is saved at in `theme`.
 export def theme-path [image: record, theme: string]: nothing -> string {
     let clip = ($image.clip? | default false) or $image.steps? != null
     let extension = if ($image.composite? | default false) or $image.recipe? != null {
@@ -183,14 +162,10 @@ export def theme-path [image: record, theme: string]: nothing -> string {
     $"docs/images/(image-id $image)-($theme).($extension)"
 }
 
-# The still a video clip shows before it plays, and in place of it under reduced motion: its
-# last frame.
 export def poster-path [image: record, theme: string]: nothing -> string {
     $"docs/images/(image-id $image)-($theme)-poster.webp"
 }
 
-# The repository paths an image or clip is saved at: one for each theme, and a video clip's
-# poster beside each.
 export def image-paths [image: record]: nothing -> list<string> {
     image-themes $image | each {|theme|
         if ($image.video? | default false) {
@@ -201,8 +176,6 @@ export def image-paths [image: record]: nothing -> list<string> {
     } | flatten
 }
 
-# The images and clips a Markdown document embeds, as repository paths: each `src` or `srcset`
-# that is a relative path to a PNG or WebP, outside code blocks.
 export def embedded [doc: string, text: string]: nothing -> list<string> {
     let folder = $doc | path dirname
     let text = $text | str replace --all --regex '(?s)```.*?```' ''
@@ -211,7 +184,6 @@ export def embedded [doc: string, text: string]: nothing -> list<string> {
     | get url
     | where {|url| not ($url =~ '^[a-z]+:') }
     | each {|url| resolve-dots ($folder | path join $url) }
-    # The website's pages name the images at the paths the site serves them from.
     let served = $text
     | parse --regex `["'](?P<url>/docs/images/[^"']+\.(?:png|webp|mp4))["']`
     | get url
@@ -229,8 +201,6 @@ def resolve-dots [path: string]: nothing -> string {
     } | str join /
 }
 
-# Everything wrong with the images and clips: `files` are those in docs/images, `docs` the
-# Markdown documents with their text, and `exists` tells whether a repository path exists.
 export def problems [
     manifest: record
     files: list<string>
@@ -298,8 +268,6 @@ def source-problems [image: record, manifest: record, exists: closure]: nothing 
     $sources | where {|source| not (do $exists $source) } | each {|source| $"($id) renders from ($source), which does not exist" }
 }
 
-# The stills a composite is drawn from in `theme`: each source's file in that theme, or a video
-# clip's poster.
 export def composite-sources [composite: record, manifest: record, theme: string]: nothing -> list<string> {
     let entries = manifest-entries $manifest [images clips]
     $composite.sources | each {|id|
@@ -308,9 +276,6 @@ export def composite-sources [composite: record, manifest: record, theme: string
     }
 }
 
-# Everything wrong with how a composite is declared: a recipe this script draws, and sources
-# that are images or video clips in the manifest, rendered in each of its themes. An animated
-# clip has no single still to draw from.
 export def composite-problems [composite: record, manifest: record]: nothing -> list<string> {
     let id = image-id $composite
     if $composite.recipe != grid {
@@ -336,7 +301,6 @@ export def composite-problems [composite: record, manifest: record]: nothing -> 
     } | flatten
 }
 
-# Draw a composite in each of its themes, to its paths or the same paths under `into`.
 def draw-composite [composite: record, manifest: record, --into: path]: nothing -> list<string> {
     image-themes $composite | each {|theme|
         let out = if $into == null { theme-path $composite $theme } else { $into | path join (theme-path $composite $theme) }
@@ -346,8 +310,6 @@ def draw-composite [composite: record, manifest: record, --into: path]: nothing 
     }
 }
 
-# Stills in a grid `columns` wide, each `width` pixels with rounded corners and transparent gutters
-# between them, so the grid sits on a light page and a dark one alike.
 def grid [
     sources: list<string>
     out: path
@@ -378,9 +340,6 @@ def grid [
     rm --recursive $tmp
 }
 
-# The composites whose committed files no longer match what their sources draw. The encoder may
-# differ in a few pixels from one machine to another, so a file matches when no more than 0.1% of
-# its pixels differ by more than a tenth.
 def stale-composites [manifest: record]: nothing -> list<string> {
     let tmp = mktemp --directory | path expand
     let stale = manifest-entries $manifest [composites] | each {|composite|
@@ -425,7 +384,6 @@ def render [
     {image: $id, files: $files}
 }
 
-# An extension's fixture, through `dupin ext render`, with its theme set to each of ours.
 def render-extension [image: record, bin: path, tmp: path]: nothing -> list<string> {
     let fixture = $image.extension | path join fixtures $image.fixture
     let step = if $image.step? == null {
@@ -444,8 +402,6 @@ def render-extension [image: record, bin: path, tmp: path]: nothing -> list<stri
     }
 }
 
-# A headless launcher scenario, with its sidecar fixtures as scripts/render.nu reads them. With a
-# `window`, that window is drawn instead of the panel, at `width` and the height of its content.
 def render-scenario [
     image: record
     manifest: record
@@ -467,8 +423,6 @@ def render-scenario [
     let size = if $image.window? == null {
         $"680x(open $tree | panel-height)"
     } else {
-        # Measured again at the image's width, where text wraps as it will in the image, and far
-        # taller than any page, so nothing scrolls out of the measurement.
         let tall = $tmp | path join $"(image-id $image | str replace --all / -)-tall.json"
         headless-in $environment $bin ...$script --theme dark --tree $tall --size $"($image.width)x($MEASURE_HEIGHT)"
         $"($image.width)x([(open $tree | get viewport.1) (open $tall | content-height)] | math max | math ceil)"
@@ -482,9 +436,6 @@ def render-scenario [
     }
 }
 
-# A clip: its `steps` played into the panel in real time, with the sidecar fixtures of the
-# scenario `fixtures` names, recorded as an animated WebP with a caption below the panel naming
-# each key pressed or the text typed. The panel is as tall as it gets after any step.
 def render-clip [
     clip: record
     manifest: record
@@ -525,10 +476,6 @@ def render-clip [
     } | flatten
 }
 
-# Cuts `pngs`, a clip's frames at `scale`, to the lowest edge the panel reaches in any
-# frame, since it grows and shrinks as results change, with room for the captions below unless
-# `captions` is null; draws the captions; and encodes them at `out`: as an animated WebP, or with
-# `video`, over its `background` as an MP4 with its last frame as a WebP `poster`.
 def finish-clip [
     pngs: list<string>
     captions
@@ -545,7 +492,6 @@ def finish-clip [
     } else {
         $CAPTION_SPACE * $scale | math round
     }
-    # H.264 takes only even sides.
     let height = ([
         ($bottom + $space + 1)
         ($min_height | default 0)
@@ -558,19 +504,12 @@ def finish-clip [
         encode-video $pngs $out $video
         return
     }
-    # Lossy frames: lossless ones are several times larger, and the panel's soft glass hides
-    # the difference. Frames that repeat the last cost nothing.
     let result = ^img2webp -loop 0 -lossy -q 75 -m 6 -d (1000 // $CLIP_FPS | into string) ...$pngs -o $out | complete
     if $result.exit_code != 0 {
         error make {msg: $"img2webp failed for ($out):\n($result.stderr)"}
     }
 }
 
-# Encodes `pngs` over `video.background` as an H.264 MP4 at `out`, which every browser plays and
-# which takes a fraction of an animated WebP's bytes when a backdrop shader changes every pixel of
-# every frame, and saves the last frame as `video.poster`.
-# `-tune grain` keeps the dither a smooth gradient is drawn with, which `animation` smooths away
-# and leaves as bands.
 export def encode-video [pngs: list<string>, out: path, video: record]: nothing -> nothing {
     ^magick mogrify -background $video.background -flatten ...$pngs
     let frames = $pngs | first | path dirname | path join "frame_*.png"
@@ -585,9 +524,6 @@ export def encode-video [pngs: list<string>, out: path, video: record]: nothing 
     ^magick ($pngs | last) -quality 95 -define webp:sns-strength=0 -define webp:filter-strength=0 $video.poster
 }
 
-# An extension's fixture played through `dupin ext render --record`, up to `step` or its last
-# step, as a clip: the replay's own keys, captioned from the script it records beside the
-# frames.
 def render-extension-clip [clip: record, bin: path, tmp: path]: nothing -> list<string> {
     let name = image-id $clip | str replace --all / -
     let fixture = $clip.extension | path join fixtures $clip.fixture
@@ -615,9 +551,6 @@ def render-extension-clip [clip: record, bin: path, tmp: path]: nothing -> list<
     }
 }
 
-# Captions for a recorded Rune script: typed text as it grows, and keys pressed within
-# `CAPTION_JOIN` seconds of each other as one caption, since a replay presses them faster than a
-# caption could be read.
 export def script-captions [events: list<record>]: nothing -> list<record> {
     let names = $KEYS | transpose key spec | each {|key| {name: $key.spec.name, key: $key.key} }
     $events | each {|event|
@@ -651,9 +584,6 @@ export def script-captions [events: list<record>]: nothing -> list<record> {
     } | reject key latest
 }
 
-# Draws each caption on the frames it is shown in, as a pill centred at the bottom: from its
-# time until the next caption's, or `CLIP_HOLD` seconds, whichever is sooner. One style for both
-# themes, in Inter, which `DUPIN_CAPTION_FONT` names (the dev shell sets it).
 export def caption [
     frames: list<string>
     captions: list<record>
@@ -691,10 +621,6 @@ export def caption [
     } | ignore
 }
 
-# A clip's steps as a Rune script and the captions that name them: `{type: "cal"}` types one
-# character at a time, or all at once with `burst`, `{key: "tab"}` (with `cmd`, `shift`, `alt` or `ctrl`) presses a key, and
-# `{wait: 1.5}` waits. Each step but a wait is followed by a pause, and the last by a hold before
-# the `end` mark.
 export def clip-timeline [steps: list<record>]: nothing -> record {
     let start = {
         t: $CLIP_START
@@ -759,7 +685,6 @@ def key-name [key: string]: nothing -> string {
     $KEYS | get --optional $key | get --optional name | default $key
 }
 
-# A key as the caption names it: modifiers as macOS draws them, then the key, as in `⌘K`.
 export def key-caption [step: record]: nothing -> string {
     let modifiers = [[flag, glyph]; [ctrl, ⌃] [alt, ⌥] [shift, ⇧] [cmd, ⌘]]
     | where {|modifier| $step | get --optional $modifier.flag | default false }
@@ -775,11 +700,6 @@ export def key-caption [step: record]: nothing -> string {
     }
 }
 
-# A scratch home and configuration for a headless run, with the sidecar fixtures beside
-# `scenario`, the manifest's documents and history, and an entry's own `config`.
-#
-# Each runs in a home of its own, with its configuration in ~/.config/dupin, so the paths Settings
-# shows are the same on every Mac and in every run. The record is the run's whole environment.
 export def scratch-environment [
     scenario: path
     image: record
@@ -801,10 +721,8 @@ export def scratch-environment [
     if $image.config? != null {
         cp $image.config ($config | path join dupin config.toml)
     }
-    # `backdrop` picks an example shader as Settings does, from the `shaders` folder.
     cp --recursive examples/shaders ($config | path join dupin shaders)
     if $image.backdrop? != null {
-        # Parsed and written again, since a key appended to the text would land in its last table.
         let file = $config | path join dupin config.toml
         let settings = if ($file | path exists) { open $file } else { {} }
         $settings | upsert backdrop $image.backdrop | to toml | save --force $file
@@ -826,10 +744,6 @@ export def scratch-environment [
     $environment
 }
 
-# How tall a window must be to show all of its content, in points, from a tree laid out
-# `MEASURE_HEIGHT` tall: the lowest edge of any element in the top half, with a gap and the
-# window's own margin below it. What reaches the bottom half is pinned to the window's bottom
-# edge (a sidebar, its footer, a page's scroll view), not content.
 def content-height []: record -> int {
     let bottom = $in.elements
     | where rect? != null
@@ -839,8 +753,6 @@ def content-height []: record -> int {
     $bottom + 24 | math ceil
 }
 
-# A usage history in which the home opened `recent`, the first most often, each an hour before
-# the next, so Recent items lists them in that order.
 def write-history [home: path, recent: list<string>]: nothing -> nothing {
     let now = date now | into int | $in // 1_000_000_000
     let items = $recent | enumerate | each {|entry|
@@ -853,7 +765,6 @@ def write-history [home: path, recent: list<string>]: nothing -> nothing {
     {items: $items} | to json | save ($support | path join history.json)
 }
 
-# The manifest's fixture documents, as files that name themselves; folders end with a slash.
 def make-documents [folder: path, documents: list<string>]: nothing -> nothing {
     mkdir $folder
     for document in $documents {

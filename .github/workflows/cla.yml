@@ -3,9 +3,6 @@ name: CLA
 on:
   issue_comment:
     types: [created]
-  # pull_request_target runs this workflow as the base branch defines it, with a token that
-  # can write; that is how it can record signatures and comment on forks' pull requests. It
-  # checks out no pull request code.
   pull_request_target: # zizmor: ignore[dangerous-triggers]
     types: [opened, reopened, closed, synchronize]
 
@@ -32,6 +29,5 @@ jobs:
         with:
           path-to-signatures: signatures/version1/cla.json
           path-to-document: https://github.com/dupinapp/dupin/blob/main/CLA.md
-          # Signatures live on their own unprotected branch, away from main.
           branch: cla-signatures
           allowlist: ryoppippi,dupin-release[bot],autofix-ci[bot],dependabot[bot],renovate[bot],github-actions[bot],coderabbitai[bot]

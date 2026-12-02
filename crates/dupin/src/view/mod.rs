@@ -1,5 +1,3 @@
-//! The panel: a query field over a virtualised result list.
-
 mod actions;
 mod detail;
 mod files;
@@ -33,7 +31,6 @@ pub fn view(s: &Ui, cx: &mut Cx<Ui>) -> El {
     dupin_panel::panel(s.active_radius, &t, content)
 }
 
-/// `parts`, listed from the field outwards, in the order they stack from the panel's top.
 fn from_field(s: &Ui, mut parts: Vec<El>) -> Vec<El> {
     if s.grows_up() {
         parts.reverse();
@@ -51,7 +48,6 @@ fn launcher(s: &Ui, t: &ResolvedTheme, dark: bool) -> El {
     )
 }
 
-/// What the panel shows, from the field outwards.
 fn launcher_parts(s: &Ui, t: &ResolvedTheme, accent: Color) -> Vec<El> {
     if let Some(entry) = &s.script_entry {
         return scripts::script_arguments(s, entry, t).into();

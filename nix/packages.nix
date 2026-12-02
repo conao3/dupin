@@ -1,6 +1,5 @@
 { inputs, ... }:
 {
-  # The autofix.ci workflow relocks Cargo.lock on a Linux runner.
   flake.packages.x86_64-linux.rust-toolchain = import ./rust-toolchain.nix {
     rust-bin = inputs.rust-overlay.lib.mkRustBin { } inputs.nixpkgs.legacyPackages.x86_64-linux;
   };
@@ -31,7 +30,6 @@
         inherit (config.packages) cargo-hawk;
       };
       blacksmith = pkgs.callPackage ./blacksmith.nix { };
-      # scripts/package-app.nu lays out Dupin.dmg over this.
       dmg-background =
         pkgs.runCommand "dupin-dmg-background"
           {
@@ -61,7 +59,6 @@
         rust-toolchain = rustToolchain;
         dupin-latency = dupin.latencyBinary;
         dupin-search-quality = dupin.searchQualityBinary;
-        # What scripts/package-app.nu signs: the one build that can send the usage ping.
         dupin-release = dupin.release;
         default = dupin;
       };

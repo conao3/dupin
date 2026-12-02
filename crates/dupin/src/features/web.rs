@@ -58,9 +58,6 @@ fn start(providers: &mut Providers) {
     providers.add(WEB_FALLBACKS, Arc::new(WebProvider::new(web, true)));
 }
 
-/// Runs after the extensions feature has registered this configuration's extensions, so their
-/// keywords take precedence over the aliases other packages list and their catalogues are the
-/// ones searched.
 fn reload(ui: &mut Ui, _: &Config, commands: &mut ConfiguredCommands) -> bool {
     let configured = preferences::set(WEB_SEARCH_PACKAGE, std::mem::take(&mut commands.web.preferences));
     let next = WebSearches::new(

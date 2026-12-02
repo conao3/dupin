@@ -1,17 +1,11 @@
-//! The `shaders` key of a package's `dupin` object: the backdrop shaders it contributes, read
-//! the same way by the installer, `dupin ext search` and the launcher.
-
 use serde_json::{Map, Value};
 
 use crate::Error;
 
 const PACKAGE_JSON: &str = "package.json";
-/// Shaders one package may contribute.
 const MAX_SHADERS: usize = 16;
-/// The longest shader file, as the launcher's backdrop compiles it.
 pub(crate) const MAX_SHADER_BYTES: u64 = 32 * 1024;
 const HINT: &str = "`shaders` takes `{ \"<name>\": { \"title\": \"<title>\", \"file\": \"<file>.wgsl\" } }`; see docs/features/shaders.md.";
-/// The keys only a package that runs JavaScript reads, which a shader pack can't hold.
 const CODE_KEYS: [&str; 7] = [
     "main",
     "defaultSearch",
@@ -22,14 +16,10 @@ const CODE_KEYS: [&str; 7] = [
     "provides",
 ];
 
-/// One backdrop shader a package contributes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Shader {
-    /// What `backdrop = "ext:<package>/<name>"` picks it by.
     pub name: String,
-    /// What Settings lists it as.
     pub title: String,
-    /// The WGSL file, relative to the package folder, without a leading `./`.
     pub file: String,
 }
 
@@ -40,9 +30,6 @@ fn problem(field: &str, message: impl Into<String>) -> Error {
         .hint(HINT)
 }
 
-/// The shaders `dupin` declares, in the order of their names; none without a `shaders` key.
-/// A package without a `keyword` is a shader pack: it must declare a shader and runs no code,
-/// so it may not hold a key that only code reads.
 pub fn parse(dupin: &Map<String, Value>) -> Result<Vec<Shader>, Error> {
     let shaders = match dupin.get("shaders") {
         None => Vec::new(),

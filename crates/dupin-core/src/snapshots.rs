@@ -2,11 +2,8 @@ use crate::View;
 use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization;
 
-/// How many snapshots can be kept.
 pub const MAX_ENTRIES: usize = 100;
-/// How many bytes of snapshots, as JSON, can be kept in all.
 pub const MAX_BYTES: usize = 8 * 1024 * 1024;
-/// How large one snapshot can be, as JSON.
 pub const MAX_ENTRY_BYTES: usize = 512 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

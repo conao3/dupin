@@ -7,9 +7,6 @@ use std::time::{Duration, Instant};
 
 use super::*;
 
-/// Threads that open and close sockets, socket pairs and pipes as fast as they can until
-/// dropped, each one, between its creation and std's `fcntl`, a descriptor a child spawned
-/// meanwhile would keep.
 struct Churn {
     stop: Arc<AtomicBool>,
     threads: Vec<thread::JoinHandle<()>>,
@@ -41,8 +38,6 @@ impl Drop for Churn {
     }
 }
 
-/// The descriptors `ls -l /dev/fd/` printed, by number, with each one's type: the first letter
-/// of its mode. `ls` adds the directories it opens to read `/dev/fd` itself.
 fn table(listing: &[u8]) -> Vec<(RawFd, char)> {
     String::from_utf8_lossy(listing)
         .lines()
@@ -54,7 +49,6 @@ fn table(listing: &[u8]) -> Vec<(RawFd, char)> {
         .collect()
 }
 
-/// What `ls` held beyond the standard streams, `mapped` and the directories it opened itself.
 fn unexpected(table: &[(RawFd, char)], mapped: &[RawFd]) -> Vec<(RawFd, char)> {
     table
         .iter()
@@ -88,7 +82,6 @@ fn a_child_holds_only_the_descriptors_it_is_given_while_others_are_opened() {
     drop(churn);
 }
 
-/// The same churn leaks into a child std starts, which is what the test above guards against.
 #[test]
 #[expect(clippy::disallowed_types, reason = "shows the leak std's children have")]
 fn a_std_child_inherits_descriptors_opened_meanwhile() {
@@ -144,7 +137,6 @@ fn the_environment_and_directory_are_the_commands() {
     let printed = String::from_utf8(output.stdout).unwrap();
     let mut lines = printed.lines();
     assert_eq!(lines.next().map(Path::new), Some(dir.as_path()));
-    // The shell sets these itself.
     let variables: Vec<_> = lines
         .filter(|line| !["PWD=", "SHLVL=", "_="].iter().any(|own| line.starts_with(own)))
         .collect();
@@ -225,8 +217,6 @@ fn the_child_starts_with_no_blocked_signals_and_the_default_sigpipe() {
         .output()
         .unwrap();
     assert_eq!(output.status.signal(), Some(libc::SIGUSR1));
-    // The test harness ignores SIGPIPE, and a shell can't take back a disposition it inherits
-    // as ignored.
     let output = Command::new("/bin/sh")
         .args(["-c", "kill -PIPE $$; sleep 1"])
         .output()

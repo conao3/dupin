@@ -5,8 +5,6 @@ use std::time::Duration;
 
 use crate::{Error, Store};
 
-/// Applies a store's limits on a background thread every `interval`, so records age out while
-/// nothing is being written. Stops when dropped or when the store is gone.
 pub struct Sweeper {
     stop: Option<Sender<()>>,
     thread: Option<JoinHandle<()>>,

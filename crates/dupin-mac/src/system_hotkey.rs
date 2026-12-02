@@ -37,7 +37,6 @@ const SYSTEM: &[(Option<&str>, u32, u32, &str)] = &[
 
 type Definition = CFDictionary<CFString, CFType>;
 
-/// The enabled macOS shortcut on the chord, independent of any Dupin registration.
 pub fn owner(shortcut: &Shortcut) -> Option<&'static str> {
     if rune::tooling::is_headless() {
         return None;
@@ -148,7 +147,6 @@ fn is_enabled((code, modifiers): (u32, u32)) -> bool {
 fn keycode(key: PhysicalKeyCode) -> Option<u32> {
     use PhysicalKeyCode::*;
 
-    // Rune's Carbon backend uses these virtual key codes, including for Insert.
     Some(match key {
         KeyA => 0,
         KeyS => 1,

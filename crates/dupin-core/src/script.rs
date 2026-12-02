@@ -271,7 +271,6 @@ pub struct OutputLine {
     pub text: Arc<str>,
 }
 
-// The shared string allocates its reference counts even for an empty line.
 const OUTPUT_LINE_OVERHEAD: usize = size_of::<OutputLine>() + 2 * size_of::<usize>();
 
 #[derive(Clone, Debug, Default)]

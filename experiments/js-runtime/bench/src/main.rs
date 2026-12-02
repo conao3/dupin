@@ -17,7 +17,6 @@ const WORD_COUNT: &str = include_str!("../fixtures/word-count.js");
 const SEARCH_QUERY: &str = "pr";
 const WORD_QUERY: &str = "two words";
 const SEARCH_ROWS: usize = 50;
-/// Rust's default for spawned threads, as provider workers use.
 const WORKER_STACK: usize = 2 * 1024 * 1024;
 const WARM_GATE_P95_MS: f64 = 5.0;
 const WARM_GATE_P99_MS: f64 = 10.0;

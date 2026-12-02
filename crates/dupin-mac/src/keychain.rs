@@ -1,7 +1,3 @@
-//! Keys as generic password items in the user's Keychain: the storage data key, this Mac's own
-//! copy of each sync vault key, and, in builds that can, the synchronizable vault key item
-//! iCloud Keychain carries to the owner's other Macs.
-
 use std::ptr::{self, NonNull};
 
 use dupin_storage::{DataKey, Error, KeyProvider};
@@ -19,25 +15,18 @@ use zeroize::Zeroizing;
 const STORAGE_SERVICE: &str = "app.dupin.Dupin.storage";
 const DATA_KEY_ACCOUNT: &str = "data-key";
 const SYNC_SERVICE: &str = "app.dupin.Dupin.sync";
-/// The data protection keychain needs an entitlement from a provisioning profile, which an
-/// ad-hoc or Developer ID build without one lacks.
 const ERR_SEC_MISSING_ENTITLEMENT: i32 = -34018;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Keychain {
-    /// Honors the accessibility class, and is the only one that can synchronize.
     DataProtection,
-    /// The login keychain, for builds without the entitlement. It ignores the accessibility
-    /// class and never synchronizes.
     Login,
 }
 
-/// One generic password item.
 struct Item<'a> {
     service: &'a str,
     account: &'a str,
     label: &'a str,
-    /// Carried by iCloud Keychain; only ever in the data protection keychain.
     synchronizable: bool,
 }
 
@@ -182,8 +171,6 @@ fn sync_failure(operation: &str, status: i32) -> dupin_sync::Error {
     dupin_sync::Error::KeyStore(format!("Keychain {operation} failed with OSStatus {status}"))
 }
 
-/// Reads the data key from the Keychain, creating it only when no item exists. A locked or
-/// refused Keychain is an error, never a reason to make a new key.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct KeychainKey;
 
@@ -202,7 +189,6 @@ impl KeyProvider for KeychainKey {
         let key = DataKey::generate()?;
         match DATA_KEY.add(key.as_bytes()) {
             Ok(()) => Ok(key),
-            // Another process added it between our lookup and our add; use theirs.
             Err(status) if status == errSecDuplicateItem => DATA_KEY
                 .find()
                 .map_err(|status| failure("read", status))?
@@ -213,8 +199,6 @@ impl KeyProvider for KeychainKey {
     }
 }
 
-/// This Mac's own copy of each vault key epoch, `vault-<vault id>-<epoch>.local`: never
-/// synchronizable, this device only where the build can say so.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct VaultKeychain;
 
@@ -232,7 +216,6 @@ fn put(item: &Item<'_>, key: &DataKey) -> Result<(), dupin_sync::Error> {
     }
 }
 
-/// Compares two keys in time that doesn't depend on where they differ.
 fn same_key(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
@@ -278,15 +261,10 @@ fn shared_item(account: &str) -> Item<'_> {
     }
 }
 
-/// The synchronizable vault key item, `vault-<vault id>-<epoch>`, end-to-end encrypted by
-/// iCloud Keychain. Only a build signed with a keychain access group, which needs a
-/// provisioning profile, can keep one; [`ICloudKeychain::available`] says whether this one is.
 #[derive(Debug, Clone, Copy)]
 pub struct ICloudKeychain(());
 
 impl ICloudKeychain {
-    /// `Some` when this process carries the `keychain-access-groups` entitlement. Ad hoc, Nix
-    /// and Developer ID builds without a provisioning profile don't, and use a passphrase.
     pub fn available() -> Option<Self> {
         // SAFETY: Creates a task reference for this process; `None` on failure.
         let task = unsafe { SecTask::from_self(None) }?;

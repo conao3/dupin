@@ -1,6 +1,3 @@
-//! Settings → Appearance over config.toml and the Mac: the page itself is `dupin-settings`'s,
-//! which the website's demo draws too.
-
 use dupin_core::Backdrop;
 use dupin_core::config::Theme;
 use dupin_settings::appearance::{BACKDROP, Host};
@@ -74,10 +71,6 @@ impl Host for Prefs {
     }
 }
 
-/// The backdrop menu: the built-in shader, none, an example (copied beside config.toml to
-/// be edited), a file in the shaders folder or a shader an installed package contributes. A
-/// file elsewhere, or a package's shader no longer installed, that config.toml names shows
-/// checked with them.
 fn pick_backdrop(s: &mut Prefs, tx: &mut Tx) {
     let current = &s.config.backdrop;
     let id = |b: &Backdrop| match b {
@@ -167,7 +160,6 @@ fn open_shaders_folder() {
     });
 }
 
-/// The example a `backdrop` path is Settings' copy of.
 fn example_of(path: &str) -> Option<&'static str> {
     EXAMPLES
         .iter()

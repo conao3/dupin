@@ -1,25 +1,13 @@
-//! The `audio` capability: the Mac's sound outputs and inputs, which of them is the default,
-//! an output's volume and mute, and changing those.
-//!
-//! A device is named by its CoreAudio UID, which stays the same across launches and
-//! reconnections, where its numeric object ID doesn't. Only devices that can be the default
-//! for their direction are listed, never hidden ones, and a request reaches only a device the
-//! list holds for the direction it names, so a package can't change anything else. None of it
-//! needs macOS access.
-
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
 use crate::service::{Authority, ServiceError, bounded, one_line};
 
-/// The most devices listed in each direction.
 pub const MAX_DEVICES: usize = 64;
 pub const MAX_NAME_BYTES: usize = 256;
-/// The longest device ID a request may name or a listing holds.
 pub const MAX_ID_BYTES: usize = 256;
 
-/// Which way sound goes through a device.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Direction {
@@ -36,7 +24,6 @@ impl Direction {
     }
 }
 
-/// How a device connects to the Mac, as CoreAudio reports it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Transport {
@@ -52,7 +39,6 @@ pub enum Transport {
     Pci,
     Virtual,
     Aggregate,
-    /// An iPhone's microphone through Continuity.
     Continuity,
     #[default]
     Other,
@@ -61,19 +47,14 @@ pub enum Transport {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Device {
-    /// Its CoreAudio UID.
     pub id: String,
     pub name: String,
     #[serde(default)]
     pub transport: Transport,
-    /// The default device for its direction.
     #[serde(default)]
     pub default: bool,
-    /// An output's volume from 0 to 1, or none for an input or an output without a volume
-    /// Dupin can set.
     #[serde(default)]
     pub volume: Option<f64>,
-    /// Whether an output is muted, or none for an input or an output that can't be muted.
     #[serde(default)]
     pub muted: Option<bool>,
 }
@@ -101,21 +82,14 @@ impl Devices {
     }
 }
 
-/// Where the devices come from: CoreAudio in `dupin-mac`, [`Fixture`] in tests.
 pub trait Audio: Send + Sync {
-    /// Every device that can be the default output or input, each flagged if it is.
     fn devices(&self) -> Result<Devices, ServiceError>;
-    /// Makes the device with this UID the default for `direction`. Each change checks
-    /// `authority` once it has found the device, just before it changes it, and answers
-    /// [`ServiceError::NotFound`] for a device that went away and
-    /// [`ServiceError::Unsupported`] for one without the control.
     fn set_default(
         &self,
         direction: Direction,
         id: &str,
         authority: Authority<'_>,
     ) -> Result<(), ServiceError>;
-    /// Sets the output with this UID to `volume`, from 0 to 1.
     fn set_volume(&self, id: &str, volume: f64, authority: Authority<'_>) -> Result<(), ServiceError>;
     fn set_muted(&self, id: &str, muted: bool, authority: Authority<'_>) -> Result<(), ServiceError>;
 }
@@ -129,7 +103,6 @@ impl<A: Audio> Service<A> {
         Self { backend }
     }
 
-    /// The outputs, then the inputs, each with at most one default.
     pub fn devices(&self) -> Result<Devices, ServiceError> {
         let Devices { outputs, inputs } = self.backend.devices()?;
         Ok(Devices {
@@ -138,7 +111,6 @@ impl<A: Audio> Service<A> {
         })
     }
 
-    /// Makes the listed device the default for `direction`, and returns it as it is now.
     pub fn set_default(
         &self,
         direction: Direction,
@@ -150,7 +122,6 @@ impl<A: Audio> Service<A> {
         self.now(direction, &device.id)
     }
 
-    /// Sets a listed output's volume, from 0 to 1, and returns it as it is now.
     pub fn set_volume(
         &self,
         id: &str,
@@ -160,14 +131,11 @@ impl<A: Audio> Service<A> {
         if !(0.0..=1.0).contains(&volume) {
             return Err(ServiceError::Invalid("a volume is from 0 to 1".into()));
         }
-        // The backend tells a device without the control from one unplugged since the listing,
-        // which the listing can't.
         let device = self.find(Direction::Output, id)?;
         self.backend.set_volume(&device.id, volume, authority)?;
         self.now(Direction::Output, &device.id)
     }
 
-    /// Mutes or unmutes a listed output, and returns it as it is now.
     pub fn set_muted(&self, id: &str, muted: bool, authority: Authority<'_>) -> Result<Device, ServiceError> {
         let device = self.find(Direction::Output, id)?;
         self.backend.set_muted(&device.id, muted, authority)?;
@@ -188,7 +156,6 @@ impl<A: Audio> Service<A> {
             .ok_or_else(|| ServiceError::NotFound(format!("no {} device has that ID", direction.noun())))
     }
 
-    /// The device after a change, read again, since macOS may round a volume or refuse it.
     fn now(&self, direction: Direction, id: &str) -> Result<Device, ServiceError> {
         self.find(direction, id).map_err(|error| match error {
             ServiceError::NotFound(_) => {
@@ -203,8 +170,6 @@ fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= MAX_ID_BYTES && !id.chars().any(char::is_control)
 }
 
-/// The devices a guest may see: valid and distinct IDs, bounded names, one default at most,
-/// and a volume and mute only for outputs, the volume within 0 to 1.
 fn listed(devices: Vec<Device>, direction: Direction) -> Vec<Device> {
     let mut listed: Vec<Device> = Vec::new();
     for device in devices {
@@ -233,9 +198,6 @@ fn listed(devices: Vec<Device>, direction: Direction) -> Vec<Device> {
     listed
 }
 
-/// Fixed devices that the requests change in place: choosing a default moves the flag to it,
-/// and an output's volume and mute take the value set, the volume rounded to the nearest of
-/// `volume_steps` steps when the fixture has them, as many devices round it.
 #[derive(Debug, Default)]
 pub struct Fixture {
     devices: Mutex<Devices>,
@@ -250,7 +212,6 @@ impl Fixture {
         }
     }
 
-    /// Rounds every volume set to the nearest of `steps` steps from 0 to 1.
     pub fn with_volume_steps(self, steps: u32) -> Self {
         Self {
             volume_steps: Some(steps.max(1)),
@@ -262,8 +223,6 @@ impl Fixture {
         self.devices.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Changes the output with this ID, refusing as `unsupported` one without the control,
-    /// whose value the fixture gives as `null`.
     fn output(
         &self,
         id: &str,

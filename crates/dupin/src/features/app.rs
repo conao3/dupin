@@ -32,7 +32,6 @@ fn start(providers: &mut Providers) {
     );
 }
 
-/// Dupin's commands on itself. Whether this build updates itself is fixed for its lifetime.
 pub(crate) struct AppProvider {
     updates: bool,
 }

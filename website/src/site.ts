@@ -22,11 +22,9 @@ export const channels = {
 	},
 } as const;
 
-// Until the first stable release ships, every download link points at the nightly build.
 export const stableReleased = false;
 export const downloadChannel: keyof typeof channels = stableReleased ? 'stable' : 'nightly';
 
-// macOS delivers a chord to only one app, so ⌘Space has to be freed before Dupin can take it.
 export const freeHotkeySteps = [
 	'System Settings → Keyboard → Keyboard Shortcuts… → Spotlight → untick "Show Spotlight search".',
 	'Remove ⌘Space from any other launcher that holds it, such as Raycast or Alfred.',

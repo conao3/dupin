@@ -1,6 +1,3 @@
-# Hardware key codes, as Dupin's Carbon hotkeys match them: `keystroke` would map a character
-# through the runner's keyboard layout. Names follow rune's `Key`, so `backspace` is the key
-# macOS labels delete and `delete` deletes forwards.
 const KEY_CODES = {
     a: 0
     s: 1
@@ -72,7 +69,6 @@ const MODIFIERS = {
     ctrl: 'control down'
 }
 
-# The System Events script that presses each chord (`cmd+shift+s`, `alt+space`, `down`) in turn.
 export def key-script [...chords: string]: nothing -> string {
     let strokes = $chords | each {|chord|
         let parts = $chord | split row '+'

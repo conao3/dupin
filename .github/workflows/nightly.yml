@@ -17,7 +17,6 @@ jobs:
       contents: read
     outputs:
       sha: ${{ steps.head.outputs.sha }}
-      # A dispatch skips the check, so only a scheduled run that found nothing new is 'false'.
       build: ${{ steps.published.outputs.build != 'false' }}
     steps:
       - id: head
@@ -25,8 +24,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: echo "sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" >> "$GITHUB_OUTPUT"
 
-      # A scheduled run publishes only when main has moved since the published nightly, so
-      # installed copies aren't offered the same build again.
       - if: github.event_name == 'schedule'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

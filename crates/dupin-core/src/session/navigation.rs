@@ -13,7 +13,6 @@ impl Renaming {
         &self.path
     }
 
-    /// Why Enter can't rename to the proposed name.
     pub fn problem(&self) -> Option<&'static str> {
         crate::file_name::problem(&self.name)
     }
@@ -33,30 +32,22 @@ impl Destination {
     }
 }
 
-/// The view an action was chosen on, so that what it asks for once it has run, such as opening
-/// another view, lands only while that view is still the one on screen.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Anchor {
     command: CommandId,
-    /// The command whose row was selected, which searches a view the action opens.
     origin: CommandId,
     navigation: u64,
 }
 
-/// What became of an action's request to move between views or change one.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Navigated {
     Done(Vec<Effect>),
-    /// The user has moved on from the view the action was chosen on.
     Stale,
-    /// Opening another view would stack more than the session keeps.
     TooDeep,
-    /// The action wasn't chosen on a view it could close or change.
     NoPage,
 }
 
 impl Session {
-    /// Where an action chosen now was chosen.
     pub fn anchor(&self) -> Anchor {
         Anchor {
             command: self.search.command.clone(),
@@ -70,7 +61,6 @@ impl Session {
         }
     }
 
-    /// Whether `anchor`'s view is still the one on screen.
     pub fn is_current(&self, anchor: &Anchor) -> bool {
         anchor.navigation == self.navigation
             && anchor.command == self.search.command
@@ -78,7 +68,6 @@ impl Session {
             && self.destination.is_none()
     }
 
-    /// How many views are open above the command's own results.
     pub fn depth(&self) -> usize {
         self.visits
             .iter()
@@ -87,8 +76,6 @@ impl Session {
             + usize::from(self.page().is_some())
     }
 
-    /// Opens `page` above `anchor`'s view, searched by the command whose row the action was
-    /// chosen from.
     pub fn open_page(&mut self, anchor: &Anchor, page: Page) -> Navigated {
         if !self.is_current(anchor) {
             return Navigated::Stale;
@@ -100,8 +87,6 @@ impl Session {
         Navigated::Done(self.visit(anchor.origin.clone(), SearchLocation::Page(page)))
     }
 
-    /// Leaves `anchor`'s view for `command`'s search with `query` typed, as typing its keyword
-    /// and the query would.
     pub fn enter_command_from(&mut self, anchor: &Anchor, command: &CommandId, query: &str) -> Navigated {
         if !self.is_current(anchor) {
             return Navigated::Stale;
@@ -110,7 +95,6 @@ impl Session {
             .map_or(Navigated::NoPage, Navigated::Done)
     }
 
-    /// Closes `anchor`'s view, as Esc does.
     pub fn close_page(&mut self, anchor: &Anchor) -> Navigated {
         if !self.is_current(anchor) {
             return Navigated::Stale;
@@ -121,7 +105,6 @@ impl Session {
         Navigated::Done(self.leave_view())
     }
 
-    /// Gives `anchor`'s view `state` and searches it again.
     pub fn replace_page_state(&mut self, anchor: &Anchor, state: serde_json::Value) -> Navigated {
         if !self.is_current(anchor) {
             return Navigated::Stale;
@@ -134,7 +117,6 @@ impl Session {
         Navigated::Done(self.refresh())
     }
 
-    /// Searches `anchor`'s view again.
     pub fn refresh_page(&mut self, anchor: &Anchor) -> Navigated {
         if !self.is_current(anchor) {
             return Navigated::Stale;
@@ -174,7 +156,6 @@ impl Session {
             Effect::CancelSearch,
             Effect::ReplaceQuery(self.search.query.clone()),
         ];
-        // Resume an unfinished search without losing the rows or selection it had already found.
         if matches!(self.search.results, Results::Searching { .. }) {
             effects.extend(self.refresh());
         }
@@ -287,8 +268,6 @@ impl Session {
         effects
     }
 
-    /// Moves to `command`'s search at `location`, keeping the current view to return to with
-    /// `selected` reselected; the caller searches the new view.
     pub(super) fn push_visit(
         &mut self,
         command: CommandId,

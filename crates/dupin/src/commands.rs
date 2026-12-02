@@ -18,21 +18,15 @@ pub struct Registration {
     pub scripts: Arc<RwLock<crate::scripts::catalog::Catalog>>,
     pub file_demotions: Arc<RwLock<Vec<String>>>,
     pub system_provider: Arc<system_commands::SystemProvider>,
-    /// The built-in commands bundled extensions answer, by command.
     pub ports: HashMap<CommandId, Arc<crate::features::extensions::Port>>,
 }
 
 pub struct ConfiguredCommands {
     pub registry: CommandRegistry,
     pub notice: Option<String>,
-    /// config.toml's web searches, as the bundled web-search package receives them.
     pub web: crate::web::Configured,
-    /// What the bundled snippets package reads as `ctx.preferences`.
     pub snippets: dupin_js_runtime::Preferences,
-    /// `[aliases]` that name a command no built-in answers, by alias: an extension's, which
-    /// gets them once it registers.
     pub package_aliases: Vec<(String, String)>,
-    /// Why each alias that reaches nothing was left out, by alias.
     pub alias_problems: std::collections::BTreeMap<String, String>,
 }
 
@@ -67,7 +61,6 @@ pub(super) struct Configure {
     pub snippets: dupin_js_runtime::Preferences,
     pub package_aliases: Vec<(String, String)>,
     pub alias_problems: std::collections::BTreeMap<String, String>,
-    /// Where an app is installed, by bundle identifier, for `app:` aliases.
     pub application: fn(&str) -> Option<std::path::PathBuf>,
 }
 
@@ -91,7 +84,6 @@ pub fn configured(config: &Config) -> Result<ConfiguredCommands, CommandError> {
     configured_with(config, dupin_mac::workspace::application_path)
 }
 
-/// [`configured`], finding apps for `app:` aliases with `application`.
 pub(crate) fn configured_with(
     config: &Config,
     application: fn(&str) -> Option<std::path::PathBuf>,
@@ -128,8 +120,6 @@ pub(crate) fn configured_with(
     })
 }
 
-/// Search the sources `[advanced.commands.default]` appends after the main search's own. One
-/// whose feature is off answers no command, so it is left out with a notice.
 fn append_sources(config: &Config, commands: &mut Configure) {
     let mut after = commands
         .registry
@@ -155,7 +145,6 @@ pub(super) struct Providers<'a> {
     pub apps: Arc<AppsProvider>,
     pub kinds: Kinds,
     composition: &'a crate::composition::Composition,
-    /// `None` in a headless run, which reads fixture events.
     pub prompts: Option<Prompts>,
 }
 
@@ -164,17 +153,14 @@ impl Providers<'_> {
         self.registration.providers.insert(id(command), provider);
     }
 
-    /// Register the native source `name` as its command's provider.
     pub fn add_source(&mut self, name: &str, provider: Arc<dyn Provider>) {
         self.add(crate::features::source_command(name), provider);
     }
 
-    /// What the native source `name` is composed with.
     pub fn rows(&self, name: &str) -> dupin_mac::kinds::Rows {
         self.composition.rows(name)
     }
 
-    /// Where the bundled extension that ports `command` is handed in once it loads.
     pub fn port(&mut self, command: &str) -> Arc<crate::features::extensions::Port> {
         self.registration.ports.entry(id(command)).or_default().clone()
     }
@@ -463,7 +449,6 @@ mod tests {
                 _ => None,
             })
             .unwrap();
-        // The bundled calculator's row for it.
         let mut answer = Item::path("/answer".into(), String::new(), Vec::new());
         answer.id = "answer".into();
         answer.view = View::Pair {
@@ -639,7 +624,6 @@ mod tests {
 
         dupin_extension_host::skip_inside_a_sandbox!();
         let configured = configured(&Config::default()).unwrap();
-        // Lists fixed searches rather than reading the preferences the web tests change.
         let folder = tempfile::tempdir().unwrap();
         let root = folder.path().join("web-search");
         std::fs::create_dir_all(&root).unwrap();
@@ -942,7 +926,6 @@ mod tests {
             searched[apps + 1..apps + 3],
             ["extension-search.bookmarks", "extension-search.clips"]
         );
-        // The keyword command lists its catalogue before anything is typed.
         let effects = session.set_query("bm ");
         assert!(
             effects.iter().any(|effect| matches!(

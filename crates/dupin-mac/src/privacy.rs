@@ -1,5 +1,3 @@
-//! Read macOS privacy grants without prompting, and link to the panes that change them.
-
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -25,29 +23,22 @@ pub enum Permission {
     Accessibility,
     Calendars,
     Contacts,
-    /// Pasting from other apps without the system's prompt: the pasteboard access policy.
     Pasteboard,
     Bluetooth,
 }
 
-/// What macOS reports for a permission.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Access {
     Allowed,
-    /// Accessibility is untrusted after Dupin previously requested access, or the pasteboard
-    /// asks on every read.
     NotAllowed,
     NotDetermined,
     Denied,
-    /// A configuration profile or parental controls decide, not the user.
     Restricted,
-    /// Calendars: Dupin may add events but not read them.
     WriteOnly,
     Unknown,
 }
 
 impl Permission {
-    /// The name System Settings lists it under.
     pub fn name(self) -> &'static str {
         match self {
             Permission::Accessibility => "Accessibility",
@@ -58,7 +49,6 @@ impl Permission {
         }
     }
 
-    /// The row in Settings → Permissions an extension capability's OS permission joins.
     pub const fn of(permission: OsPermission) -> Self {
         match permission {
             OsPermission::Calendars => Self::Calendars,
@@ -69,7 +59,6 @@ impl Permission {
         }
     }
 
-    /// The current state, without asking for access.
     pub fn status(self) -> Access {
         match self {
             Permission::Accessibility if accessibility::is_trusted() => Access::Allowed,
@@ -82,20 +71,16 @@ impl Permission {
         }
     }
 
-    /// The System Settings pane that grants this permission.
     pub fn settings_url(self) -> &'static str {
         match self {
             Permission::Accessibility => accessibility::SETTINGS_URL,
             Permission::Calendars => CALENDARS_SETTINGS_URL,
             Permission::Contacts => CONTACTS_SETTINGS_URL,
-            // The per-app pasteboard list has no documented anchor.
             Permission::Pasteboard => PRIVACY_SETTINGS_URL,
             Permission::Bluetooth => crate::bluetooth::SETTINGS_URL,
         }
     }
 
-    /// The key of `Info.plist` that says why Dupin asks, for a permission macOS asks for
-    /// through a prompt of its own, which it shows only when the app has one.
     fn usage_description(self) -> Option<&'static str> {
         match self {
             Permission::Calendars => Some("NSCalendarsFullAccessUsageDescription"),
@@ -104,15 +89,12 @@ impl Permission {
         }
     }
 
-    /// Open Privacy & Security at this permission's list.
     pub fn open_settings(self) -> bool {
         crate::workspace::open_url(self.settings_url())
     }
 }
 
 impl Access {
-    /// What the extension broker is told. Anything short of allowed that only System
-    /// Settings can change counts as denied, so the broker never offers a prompt for it.
     pub(crate) fn os_access(self) -> OsAccess {
         match self {
             Access::Allowed => OsAccess::Allowed,
@@ -132,8 +114,6 @@ pub enum PermissionStatus {
 }
 
 impl PermissionStatus {
-    /// What the extension broker is told. A request in flight or unfinished is still
-    /// undetermined; an unavailable request can't be granted from this build.
     pub fn os_access(self) -> OsAccess {
         match self {
             PermissionStatus::Access(access) => access.os_access(),
@@ -171,15 +151,10 @@ struct PromptsInner {
     changed: Box<dyn Fn(Permission) + Send + Sync>,
 }
 
-/// Coordinates the prompts macOS shows for Calendars and Contacts across the launcher and
-/// Settings, so one request is in flight per permission and only a deliberate press asks again
-/// after an unfinished one. The other permissions have no prompt to coordinate, so their status
-/// is what macOS reports.
 #[derive(Clone)]
 pub struct Prompts(Arc<PromptsInner>);
 
 impl Prompts {
-    /// `changed` hears which permission's request finished.
     pub fn new(changed: impl Fn(Permission) + Send + Sync + 'static) -> Self {
         Self(Arc::new(PromptsInner {
             prompts: Mutex::default(),
@@ -194,13 +169,10 @@ impl Prompts {
         }
     }
 
-    /// Request access after an explicit press in Settings or on a Request Access row.
     pub fn request(&self, permission: Permission) {
         self.start(permission, true, || permission.status(), queue_request);
     }
 
-    /// Requests access the first time a feature that needs it is used, if macOS hasn't been
-    /// asked, and otherwise only reads the status.
     pub fn request_on_use(&self, permission: Permission) -> PermissionStatus {
         self.start(permission, false, || permission.status(), queue_request)
     }
@@ -246,8 +218,6 @@ impl Prompts {
     }
 }
 
-/// Shows macOS's prompt for `permission` on the main thread, whose answer finishes the request;
-/// false when this build can't ask, as one without the `Info.plist` key that explains why.
 fn queue_request(prompts: Prompts, permission: Permission) -> bool {
     let Some(key) = permission.usage_description() else {
         return false;
@@ -264,7 +234,6 @@ fn queue_request(prompts: Prompts, permission: Permission) -> bool {
             prompts.finish(permission, Prompt::Finished);
             return;
         }
-        // The launcher panel can be key while another app is active.
         let main = MainThreadMarker::new().expect("NSOperationQueue.mainQueue runs on the main thread");
         let app = NSApplication::sharedApplication(main);
         if !app.isActive() {
@@ -278,8 +247,8 @@ fn queue_request(prompts: Prompts, permission: Permission) -> bool {
             static EVENTS: Retained<EKEventStore> = unsafe { EKEventStore::new() };
             static CONTACTS: Retained<CNContactStore> = unsafe { CNContactStore::new() };
         }
-        // Each framework copies the completion block. Keep the stores on the main thread for
-        // their lifetime.
+        // SAFETY: Each framework copies the completion block. Keep the stores on the main thread
+        // for their lifetime.
         match permission {
             Permission::Calendars => EVENTS.with(|store| unsafe {
                 store.requestFullAccessToEventsWithCompletion(RcBlock::as_ptr(&completion));
@@ -302,8 +271,6 @@ pub(crate) fn calendar_authorization() -> EKAuthorizationStatus {
     unsafe { EKEventStore::authorizationStatusForEntityType(EKEntityType::Event) }
 }
 
-/// `EKAuthorizationStatus`; macOS 14 renamed `authorized` (3) to `fullAccess` and added
-/// `writeOnly` (4).
 fn calendar_access(raw: isize) -> Access {
     match raw {
         0 => Access::NotDetermined,
@@ -320,8 +287,6 @@ pub(crate) fn contacts_authorization() -> CNAuthorizationStatus {
     unsafe { CNContactStore::authorizationStatusForEntityType(CNEntityType::Contacts) }
 }
 
-/// `CNAuthorizationStatus`. Limited access (4) still reads the contacts the user chose, so it
-/// counts as allowed.
 fn contacts_access(raw: isize) -> Access {
     match raw {
         0 => Access::NotDetermined,

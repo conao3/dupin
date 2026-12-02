@@ -1,8 +1,3 @@
-//! `clipboard:watch`: a package registers a handler, and while it is on and holds the scope,
-//! each copy reaches it through the extension host. One delivery runs at a time per package;
-//! copies that arrive meanwhile are coalesced to the newest, so a slow handler never queues
-//! more than one.
-
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
@@ -16,10 +11,8 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use crate::Inner;
 use crate::services::Subscription;
 
-/// The most a change event carries of copied text.
 const MAX_EVENT_TEXT_BYTES: usize = 64 * 1024;
 
-/// A package's latest copied image, held by the bridge under the token its event carries.
 pub(crate) struct Staged {
     pub token: String,
     pub png: Arc<Vec<u8>>,
@@ -34,7 +27,6 @@ pub(crate) struct Watches {
 
 struct Watch {
     deliver: Deliver,
-    /// The subscription and the permit it runs under, while the package may watch.
     active: Option<(Permit, Subscription)>,
     slot: Arc<Slot>,
 }
@@ -69,8 +61,6 @@ impl Watches {
 }
 
 impl Inner {
-    /// Subscribes each registered package that may watch now and drops the rest, after any
-    /// change to grants, enablement or OS access.
     pub(crate) fn refresh_watches(self: &Arc<Self>) {
         let ids: Vec<_> = self.watches.lock().keys().cloned().collect();
         for id in ids {
@@ -118,9 +108,6 @@ impl Inner {
         self.lock().broker.validate(permit)
     }
 
-    /// The change as `id`'s handler receives it: an image's bytes stay with the bridge under a
-    /// token the handler can store them by, and each copied file carries a handle that lets the
-    /// package put it back on the clipboard, while it may use its storage.
     fn prepared(self: &Arc<Self>, id: &PackageId, mut event: Value) -> Value {
         if let Some(data) = event.as_object_mut().and_then(|event| event.remove("data"))
             && let Some(png) = data.as_str().and_then(|data| BASE64.decode(data).ok())
@@ -200,8 +187,6 @@ fn changed(
                         .take();
                     let Some(event) = next else {
                         slot.busy.store(false, Ordering::Release);
-                        // A copy that landed between the take and the release starts no thread
-                        // of its own, so look once more.
                         if slot
                             .latest
                             .lock()

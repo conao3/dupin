@@ -1,9 +1,3 @@
-//! Sync between Macs through a folder some other tool keeps in step, end-to-end encrypted with
-//! one vault key. See `docs/design/sync.md` for the design and `docs/features/sync.md` for
-//! what it does.
-//!
-//! Every call blocks on file I/O and must run on a worker thread, never the UI thread.
-
 mod descriptor;
 mod engine;
 mod error;

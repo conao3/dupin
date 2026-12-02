@@ -256,7 +256,6 @@ fn refresh(
         Err(TryLockError::Error(error)) => return Err(error),
     }
     let result = refresh_locked(directory, &mut marker, state, fetch, notify);
-    // A forked child can keep the lock alive after our descriptor closes.
     marker.unlock()?;
     result
 }
@@ -272,7 +271,6 @@ fn refresh_locked(
     if !metadata.is_file() {
         return Err(io::Error::other("the exchange-rate marker is not a file"));
     }
-    // Read under the lock so a successful refresh by another instance also resets our schedule.
     if let Some(refreshed) = publish_cache(directory, state, notify) {
         let remaining = INTERVAL.saturating_sub(refreshed.elapsed().unwrap_or_default());
         if !remaining.is_zero() {
@@ -288,7 +286,6 @@ fn refresh_locked(
             .and_then(|text| text.trim().parse::<u64>().ok())
             .map(Duration::from_secs)
             .filter(|delay| (FIRST_RETRY..=INTERVAL).contains(delay));
-        // Older builds left a one-byte marker, so give it only the initial cooldown.
         let delay = previous.unwrap_or(FIRST_RETRY);
         let age = metadata.modified()?.elapsed().unwrap_or_default();
         if age < delay {
@@ -299,7 +296,6 @@ fn refresh_locked(
     if !state.enabled() {
         return Ok(INTERVAL);
     }
-    // Record the retry before contacting the ECB so a restart cannot bypass the backoff.
     let recorded = format!("{}\n", retry.as_secs());
     marker.rewind()?;
     marker.write_all(recorded.as_bytes())?;
@@ -332,7 +328,6 @@ fn refresh_locked(
 fn write_cache(directory: &Path, xml: &str) -> io::Result<SystemTime> {
     let destination = directory.join(XML_FILE);
     let temporary = destination.with_added_extension("tmp");
-    // The refresh lock gives this writer exclusive access, including to a previous crash's file.
     match fs::remove_file(&temporary) {
         Ok(()) => {}
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}

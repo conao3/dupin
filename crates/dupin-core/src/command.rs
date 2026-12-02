@@ -62,10 +62,8 @@ impl QueryPresentation {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum QueryEligibility {
-    /// The command is eligible when the query contains non-whitespace text.
     #[default]
     NonEmpty,
-    /// The command is eligible only when the query is empty or whitespace.
     EmptyOnly,
     Any,
 }
@@ -83,9 +81,7 @@ impl QueryEligibility {
 #[derive(Clone, Debug, PartialEq)]
 pub struct CommandSpec {
     id: CommandId,
-    /// What lists of commands call it, where its chip is not a name of its own.
     title: Option<String>,
-    /// What its chip and the rows that name it show beside its name.
     icon: Option<crate::Icon>,
     pub result_limit: usize,
     candidate_limit: Option<usize>,
@@ -94,10 +90,7 @@ pub struct CommandSpec {
     pub presentation: QueryPresentation,
     pub deadline: std::time::Duration,
     pub(crate) query_eligibility: QueryEligibility,
-    /// Whether rows that name commands while the main search is typed, and `?`, name it.
     hinted: bool,
-    /// The global shortcut that opens it, as macOS writes it (⇧⌘V), which the rows naming it
-    /// show beside its keywords.
     shortcut: Option<String>,
 }
 
@@ -133,7 +126,6 @@ impl CommandSpec {
         self.icon.as_ref()
     }
 
-    /// The command's name: its title, or else its chip or placeholder.
     fn title(&self) -> &str {
         self.title
             .as_deref()
@@ -141,8 +133,6 @@ impl CommandSpec {
             .unwrap_or(&self.presentation.placeholder)
     }
 
-    /// Keeps the command out of the rows that name commands as the main search's query is
-    /// typed, and out of `?`, while its keywords still enter it.
     pub fn unhinted(mut self) -> Self {
         self.hinted = false;
         self
@@ -162,7 +152,6 @@ impl CommandSpec {
         self
     }
 
-    /// Mark this provider's results as fallback results for the default search.
     pub fn with_fallback(mut self) -> Self {
         self.fallback = true;
         self
@@ -172,7 +161,6 @@ impl CommandSpec {
         self.fallback
     }
 
-    /// The total candidate budget, before ranking and the visible result limit.
     pub fn candidate_limit(&self) -> usize {
         self.candidate_limit
             .unwrap_or(self.result_limit)
@@ -219,23 +207,17 @@ impl fmt::Display for CommandError {
 
 impl std::error::Error for CommandError {}
 
-/// What answers a keyword.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeywordHolder<'a> {
     Command(&'a CommandId),
-    /// A web search, by its title.
     Web(&'a str),
-    /// An app, file or folder an alias shows, by its path.
     Path(&'a Path),
 }
 
-/// What a keyword reaches: a command's own search, or a web search the main search answers.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum KeywordTarget {
     Command(CommandId),
-    /// A web search, by its own alias.
     Web(String),
-    /// An app, file or folder, which the row for the keyword opens.
     Path(PathBuf),
 }
 
@@ -249,26 +231,19 @@ impl fmt::Display for KeywordTarget {
     }
 }
 
-/// One command, or web search, and the keywords that reach it, shortest first. The files
-/// search that Space on an empty query enters has none.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeywordEntry {
     pub target: KeywordTarget,
     pub title: String,
     pub subtitle: String,
-    /// What the row naming it shows: the command's own icon, a globe for a web search, or the
-    /// Finder icon of the app, file or folder.
     pub(crate) icon: Option<crate::Icon>,
     pub keywords: Vec<String>,
-    /// The global shortcut that opens the command, as macOS writes it.
     pub(crate) shortcut: Option<String>,
 }
 
-/// A web search's alias, or a shorthand for one.
 #[derive(Clone, Debug)]
 struct WebAlias {
     title: String,
-    /// The alias the search itself answers to.
     search: String,
 }
 
@@ -280,10 +255,8 @@ fn checked(keyword: String) -> Result<String, CommandError> {
     }
 }
 
-/// What a web search's rows show: its keyword's row and the row that searches for the query.
 pub const WEB_SEARCH_SYMBOL: &str = "globe";
 
-/// The path as the disk spells it, if the browser can list it as a folder.
 pub type Browsable = fn(&Path) -> Option<PathBuf>;
 
 #[derive(Clone, Debug)]
@@ -293,9 +266,7 @@ pub struct CommandRegistry {
     destination_search: Option<CommandId>,
     commands: HashMap<CommandId, CommandSpec>,
     keywords: HashMap<String, CommandId>,
-    /// Web search aliases, and shorthands for them, by alias.
     web: BTreeMap<String, WebAlias>,
-    /// Apps, files and folders aliases show, by alias, with their titles.
     paths: BTreeMap<String, (PathBuf, String)>,
     defaults: Vec<CommandId>,
     pinned: Option<CommandId>,
@@ -318,7 +289,6 @@ impl CommandRegistry {
         }
     }
 
-    /// Use this file-name search provider for the destination picker.
     pub fn set_destination_search(&mut self, command: CommandId) -> Result<(), CommandError> {
         if !self.contains(&command) {
             return Err(CommandError::UnknownCommand(command));
@@ -353,8 +323,6 @@ impl CommandRegistry {
         Ok(())
     }
 
-    /// Add `command` to the default search right after `after`, or last when `after` isn't
-    /// one of its providers.
     pub fn add_default_provider(
         &mut self,
         command: CommandId,
@@ -375,7 +343,6 @@ impl CommandRegistry {
         Ok(())
     }
 
-    /// The commands the default search runs, in order.
     pub fn default_providers(&self) -> &[CommandId] {
         &self.defaults
     }
@@ -392,8 +359,6 @@ impl CommandRegistry {
         self.pinned.as_ref()
     }
 
-    /// The command that lists a folder entered from a result, and which paths are folders it
-    /// can list, so a typed path enters only what a result would offer to browse.
     pub fn set_browser(&mut self, command: CommandId, browsable: Browsable) -> Result<(), CommandError> {
         if !self.contains(&command) {
             return Err(CommandError::UnknownCommand(command));
@@ -418,8 +383,6 @@ impl CommandRegistry {
         Ok(())
     }
 
-    /// Gives a registered command the icon its chip and the rows naming it show, as for a
-    /// built-in command a bundled extension answers, whose package names the icon.
     pub fn set_icon(&mut self, command: &CommandId, icon: crate::Icon) -> Result<(), CommandError> {
         let spec = self
             .commands
@@ -429,8 +392,6 @@ impl CommandRegistry {
         Ok(())
     }
 
-    /// Gives a registered command the global shortcut that opens it, written as macOS writes
-    /// it, for the rows naming it to show.
     pub fn set_shortcut(&mut self, command: &CommandId, keys: impl Into<String>) -> Result<(), CommandError> {
         let spec = self
             .commands
@@ -468,8 +429,6 @@ impl CommandRegistry {
         Ok(())
     }
 
-    /// Reserve `alias` for the web search called `title`, which a row of the main search
-    /// answers rather than a command.
     pub fn add_web_alias(
         &mut self,
         alias: impl Into<String>,
@@ -488,8 +447,6 @@ impl CommandRegistry {
         Ok(())
     }
 
-    /// Reserve `alias` for the web search `search` already answers to, so that typing it takes
-    /// a query as `search` does.
     pub fn add_web_shorthand(&mut self, alias: impl Into<String>, search: &str) -> Result<(), CommandError> {
         let alias = checked(alias.into())?;
         let Some(target) = self.web.get(search).filter(|target| target.search == search) else {
@@ -507,7 +464,6 @@ impl CommandRegistry {
         Ok(())
     }
 
-    /// Reserve `alias` for the app, file or folder at `path`, called `title`.
     pub fn add_path_alias(
         &mut self,
         alias: impl Into<String>,
@@ -527,7 +483,6 @@ impl CommandRegistry {
         Ok(())
     }
 
-    /// What answers `keyword`: a command, a web search, or an app, file or folder.
     pub fn holder(&self, keyword: &str) -> Option<KeywordHolder<'_>> {
         self.keywords
             .get(keyword)
@@ -536,12 +491,10 @@ impl CommandRegistry {
             .or_else(|| self.paths.get(keyword).map(|(path, _)| KeywordHolder::Path(path)))
     }
 
-    /// The web search `alias` reaches: its own alias, for a shorthand.
     pub fn web_search(&self, alias: &str) -> Option<&str> {
         self.web.get(alias).map(|web| web.search.as_str())
     }
 
-    /// Every web search shorthand, with the alias of the search it reaches.
     pub fn web_shorthands(&self) -> impl Iterator<Item = (&str, &str)> {
         self.web
             .iter()
@@ -549,8 +502,6 @@ impl CommandRegistry {
             .map(|(alias, web)| (alias.as_str(), web.search.as_str()))
     }
 
-    /// Every command a keyword reaches, the files search Space reaches and every web search,
-    /// by title.
     pub fn entries(&self) -> Vec<KeywordEntry> {
         let mut commands: BTreeMap<&CommandId, Vec<String>> = BTreeMap::new();
         for (keyword, command) in &self.keywords {
@@ -594,7 +545,6 @@ impl CommandRegistry {
                 KeywordTarget::Web(search) => search.clone(),
                 _ => unreachable!("grouped by web search"),
             };
-            // The search's own alias first, then its shorthands.
             entry
                 .keywords
                 .sort_by_key(|alias| (*alias != search, alias.len(), alias.clone()));
@@ -625,7 +575,6 @@ impl CommandRegistry {
         entries
     }
 
-    /// [`Self::entries`] without the commands that are [`CommandSpec::unhinted`].
     pub(crate) fn hinted_entries(&self) -> Vec<KeywordEntry> {
         let mut entries = self.entries();
         entries.retain(|entry| match &entry.target {
@@ -671,7 +620,6 @@ impl CommandRegistry {
         self.keywords.get(keyword)
     }
 
-    /// Whether `text` is the start of a keyword, web search alias or alias.
     pub(crate) fn starts_keyword(&self, text: &str) -> bool {
         self.keywords
             .keys()
@@ -680,7 +628,6 @@ impl CommandRegistry {
             .any(|keyword| keyword.starts_with(text))
     }
 
-    /// Every keyword some command answers, web search aliases aside.
     pub fn keywords(&self) -> impl Iterator<Item = &str> {
         self.keywords.keys().map(String::as_str)
     }

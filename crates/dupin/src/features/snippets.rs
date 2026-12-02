@@ -13,9 +13,7 @@ use crate::extensions::preferences;
 use crate::ui::Ui;
 
 pub(crate) const SNIPPETS: &str = "snippets.search";
-/// The bundled extension, in extensions/snippets, that lists the snippets.
 const PACKAGE: &str = "snippets";
-/// What the broker knows the shipped package by, which alone is handed config.toml's snippets.
 const BUNDLED_PACKAGE: &str = "bundled:snippets";
 pub(crate) const PASTE_NOTICE: &str = "Copied the snippet. To paste it into the front app as well, allow Dupin in System Settings › Privacy & Security › Accessibility, or turn off Paste snippets in Settings › Search.";
 
@@ -45,7 +43,6 @@ fn configure(config: &Config, commands: &mut Configure) -> Result<(), CommandErr
     let command = id(SNIPPETS);
     let spec = CommandSpec::new(
         command.clone(),
-        // Every snippet, and the row that adds one.
         dupin_core::snippets::MAX_SNIPPETS + 1,
         presentation(
             "Search snippets",
@@ -57,8 +54,6 @@ fn configure(config: &Config, commands: &mut Configure) -> Result<(), CommandErr
         ),
     )
     .with_query_eligibility(QueryEligibility::Any);
-    // With no snippet at all, the command isn't suggested as its keyword is typed, nor listed
-    // by `?`; its keyword still enters it, where the first one is added.
     let none = config.snippets.is_empty() && crate::snippets::library().stored().is_empty();
     commands
         .registry
@@ -91,13 +86,10 @@ fn reload(ui: &mut Ui, config: &Config, commands: &mut ConfiguredCommands) -> bo
     changed && ui.session.command_id().as_str() == SNIPPETS
 }
 
-/// Hands the snippets, config.toml's and the stored ones, to the bundled package, and says
-/// whether they changed.
 pub(crate) fn hand_over(snippets: Preferences) -> bool {
     preferences::set(BUNDLED_PACKAGE, snippets)
 }
 
-/// Snippet search: the bundled extension's catalogue, which Dupin matches as the user types.
 struct SnippetSearch {
     port: Arc<Port>,
 }
@@ -117,7 +109,6 @@ impl Provider for SnippetSearch {
         };
         let listing = request.query.trim().is_empty();
         extension.search_batches(request, &mut |mut batch| {
-            // A catalogue lists itself unranked; snippets used often have always come first.
             if listing {
                 for item in &mut batch.items {
                     item.score.get_or_insert(0);
@@ -228,7 +219,6 @@ mod tests {
         );
     }
 
-    // One test, so nothing else changes the package's preferences while it runs.
     #[test]
     fn the_bundled_extension_lists_config_snippets_under_their_command() {
         dupin_extension_host::skip_inside_a_sandbox!();
@@ -325,8 +315,6 @@ mod tests {
         assert_eq!(first.primary.as_deref(), Some("copy"));
         assert!(session.items().iter().any(|item| item.id == "add-snippet"));
 
-        // Stored snippets list beside config.toml's, which keeps a keyword both hold, and only
-        // a stored one offers to be edited and deleted.
         let stored = |keyword: &str, name: &str, text: &str| dupin_core::snippets::Snippet {
             keyword: keyword.into(),
             name: Some(name.into()),
@@ -369,11 +357,6 @@ mod tests {
         );
         assert_eq!(titles(&declared), ["Copy to Clipboard", "Add Snippet"]);
 
-        // What config.toml may hand over always fits the catalogue: as many snippets as it
-        // holds, or their whole text budget spent on the longest keywords and names, loaded
-        // within the search's deadline. That deadline is the guest's work on a core, so it is
-        // measured as the helper's processor time: the wall clock also counts every other test
-        // the machine runs, and only bounds the call here.
         let many = (0..=dupin_core::snippets::MAX_SNIPPETS).map(|i| (format!("s{i:05}"), snippet(None, "x")));
         let long = (0..4000).map(|i| (format!("{i:032}"), snippet(Some(&"😀".repeat(80)), "😀")));
         for snippets in [many.collect(), long.collect::<BTreeMap<_, _>>()] {

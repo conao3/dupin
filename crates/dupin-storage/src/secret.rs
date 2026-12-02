@@ -2,8 +2,6 @@ use std::io;
 
 use zeroize::Zeroizing;
 
-/// A growable plaintext buffer that zeroizes every allocation it outgrows, where `Vec`'s own
-/// growth would free the old one with the plaintext still in it.
 pub struct SecretBuf(Zeroizing<Vec<u8>>);
 
 impl SecretBuf {

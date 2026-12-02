@@ -4,13 +4,9 @@ use std::ops::Deref;
 
 use serde::{Deserialize, Serialize};
 
-/// Messages and hints can carry text a guest chose, such as what it threw. Dupin shows them as
-/// one subtitle line and writes them to its log on every failed query.
 const MAX_TEXT_BYTES: usize = 1024;
 const MAX_LABEL_BYTES: usize = 256;
 
-/// A problem with an extension package or one of its answers, precise enough for an author (or
-/// an agent) to fix without reading Dupin's source.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Diagnostic(#[serde(deserialize_with = "Details::bounded")] Box<Details>);
@@ -18,13 +14,10 @@ pub struct Diagnostic(#[serde(deserialize_with = "Details::bounded")] Box<Detail
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Details {
-    /// A stable, kebab-case name for the kind of problem.
     pub code: Cow<'static, str>,
     pub message: String,
-    /// The package file at fault, relative to the package folder.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file: Option<String>,
-    /// The manifest key or result path at fault, such as `keyword` or `items[2].url`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub field: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -33,8 +26,6 @@ pub struct Details {
     pub column: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hint: Option<String>,
-    /// The `code` of the `DupinError` the guest threw, such as `os-denied`, when a host
-    /// service's refusal is what it let through.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cause: Option<String>,
 }
@@ -89,8 +80,6 @@ impl Diagnostic {
 }
 
 impl Details {
-    /// A diagnostic read from elsewhere, such as the extension host process, is held to the
-    /// same bounds as one made here.
     fn bounded<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Box<Details>, D::Error> {
         let details = Details::deserialize(deserializer)?;
         let code = if is_code(&details.code) {
@@ -125,7 +114,6 @@ fn is_code(code: &str) -> bool {
             .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
 }
 
-/// `text` with control characters escaped, cut to at most `max` bytes with an ellipsis.
 fn one_line(text: String, max: usize) -> String {
     if text.len() <= max && !text.chars().any(char::is_control) {
         return text;
@@ -150,9 +138,6 @@ fn one_line(text: String, max: usize) -> String {
 }
 
 impl Diagnostic {
-    /// The diagnostic as a log file may keep it: the kind of problem and its line, never the
-    /// text. A guest chooses the message, the hint, a field's name and, through a thrown
-    /// error's stack, the file, and may fill any of them with the query, results or clipboard.
     pub fn for_log(&self) -> impl fmt::Display + '_ {
         fmt::from_fn(move |f| {
             f.write_str(&self.code)?;
@@ -166,7 +151,6 @@ impl Diagnostic {
 }
 
 impl fmt::Display for Diagnostic {
-    /// One line: where, then what. The hint is left to callers with room for it.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(file) = &self.file {
             f.write_str(file)?;

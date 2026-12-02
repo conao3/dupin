@@ -33,15 +33,11 @@ impl Service {
         Self::watching(paths, crate::watch_source::launcher(), callback)
     }
 
-    /// A service told of changes to the settings files only by its test, through
-    /// [`Service::reread`]: starting an FSEvents stream waits on fseventsd, which on a busy Mac can
-    /// take longer than a test waits for the save it makes.
     #[cfg(test)]
     pub(crate) fn told(paths: Paths, callback: impl Fn(Update) + Send + 'static) -> Self {
         Self::watching(paths, crate::watch_source::manual::Manual::default(), callback)
     }
 
-    /// A service told of changes to the settings files by `source`.
     fn watching(paths: Paths, source: impl Source, callback: impl Fn(Update) + Send + 'static) -> Self {
         let (sender, receiver) = mpsc::channel();
         let worker_sender = sender.clone();
@@ -68,7 +64,6 @@ impl Service {
         let _ = self.sender.send(Job::Activate);
     }
 
-    /// Reads the layers again, as a change on disk would make it.
     pub fn reread(&self) {
         let _ = self.sender.send(Job::Changed { rebuild: false });
     }
@@ -766,9 +761,6 @@ mod tests {
         }))
     }
 
-    /// The update the worker sends for `revision`. Every save gets one, so this waits for it
-    /// however long the worker's disk takes, and a worker that never answers hangs the test for
-    /// the harness to report.
     fn receive_revision(receiver: &Receiver<Update>, revision: u64) -> Update {
         loop {
             let update = receiver.recv().unwrap();

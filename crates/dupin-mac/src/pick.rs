@@ -1,5 +1,3 @@
-//! The standard Open panel, for the file, folder or program an extension scope is bound to.
-
 use std::path::{Path, PathBuf};
 
 use objc2::MainThreadMarker;
@@ -11,14 +9,10 @@ use objc2_uniform_type_identifiers::UTType;
 pub enum Kind {
     File,
     Folder,
-    /// An executable file.
     Program,
-    /// A macOS application bundle, without opening it.
     Application,
 }
 
-/// Asks the user to pick one item, with `message` saying what for. Returns `None` when they
-/// cancel, or off the main thread, where AppKit can't show the panel.
 pub fn choose(kind: Kind, message: &str) -> Option<PathBuf> {
     let mtm = MainThreadMarker::new()?;
     let panel = NSOpenPanel::openPanel(mtm);
@@ -43,7 +37,6 @@ pub fn choose(kind: Kind, message: &str) -> Option<PathBuf> {
     Some(PathBuf::from(path))
 }
 
-/// Read only the selected bundle's identifier, without launching it.
 pub fn application_id(path: &Path) -> Option<String> {
     if !path.extension()?.to_str()?.eq_ignore_ascii_case("app") {
         return None;

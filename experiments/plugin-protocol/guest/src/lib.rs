@@ -13,7 +13,6 @@ struct HostFuel;
 
 impl Interrupt for HostFuel {
     fn should_interrupt(&self) -> bool {
-        // Instruction fuel is enforced by the host without giving the guest a clock import.
         false
     }
 }

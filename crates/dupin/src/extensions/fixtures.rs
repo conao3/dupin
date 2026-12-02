@@ -1,11 +1,3 @@
-//! `dupin ext test` and `dupin ext render`: a package's fixtures replayed through the same
-//! extension host, bytecode and checks the launcher uses, with the fixture's clock, seed and time
-//! zone instead of the machine's. A query step answers as the launcher's keyword does: what
-//! `search` computes, then the `items()` catalogue matched natively, held across steps and
-//! updated as actions and events invalidate it. `render` draws a step's panel with the launcher
-//! itself, headless, in a scratch home that holds only the package, answering its host requests
-//! from the fixture's `replies` as `test` does.
-
 use dupin_spawn::{Command, Stdio};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -32,51 +24,36 @@ use replay::replay;
 
 pub(super) use services::headless;
 
-/// Passes a fixture's clock and seed to the headless launcher `render` starts.
 pub(super) const HEADLESS_ENVIRONMENT: &str = "DUPIN_HEADLESS_EXTENSION_ENVIRONMENT";
 const ZONEINFO: &str = "/usr/share/zoneinfo";
-/// Each headless run's own limit; a realtime run of the longest fixture takes about a minute.
 const RENDER_DEADLINE: Duration = Duration::from_secs(120);
-/// Realtime seconds before the first key, for the launcher to load the package.
 const FIRST_KEY: f64 = 1.0;
 
-/// How quickly a replay presses keys, in seconds.
 #[derive(Clone, Copy)]
 struct Pace {
-    /// Between the characters of typed text.
     typing: f64,
-    /// Between the keys of one step.
     press: f64,
-    /// After each step, for it to answer.
     step: f64,
 }
 
-/// A still only needs each step to have answered.
 const QUICK: Pace = Pace {
     typing: 0.035,
     press: 0.05,
     step: 0.75,
 };
 
-/// A recording is watched, so it presses keys at a pace a reader can follow.
 const READABLE: Pace = Pace {
     typing: 0.1,
     press: 0.45,
     step: 1.2,
 };
 
-/// What `dupin ext test` found: every fixture and step, as JSON and as text.
 pub struct Report {
     pub passed: bool,
     pub json: Value,
     pub text: String,
 }
 
-/// The package in `folder` as the launcher runs it: one in the folder this Dupin's bundled
-/// extensions are in as that bundled package, so its fixtures replay what it may do that a
-/// third-party package may not, and any other as itself. It goes by where the folder is
-/// rather than by the build's seal, which every edit to a fixture would break until the next
-/// build.
 fn load_as_launched(folder: &Path) -> Result<Arc<Extension>, Diagnostic> {
     let canonical = |path: &Path| path.canonicalize().ok();
     let shipped = bundled::directory().as_deref().and_then(canonical);
@@ -86,9 +63,6 @@ fn load_as_launched(folder: &Path) -> Result<Arc<Extension>, Diagnostic> {
     load_folder(folder)
 }
 
-/// Replays every fixture in `folder/fixtures`. With `update`, a fixture whose steps all ran is
-/// rewritten to expect what they answered. Once `cancelled` answers true, the running call is
-/// stopped and no further fixture starts.
 pub fn test(folder: &Path, update: bool, cancelled: &dyn Fn() -> bool) -> Result<Report, Diagnostic> {
     let extension = load_as_launched(folder)?;
     let found = fixture::discover(folder)?;
@@ -124,8 +98,6 @@ pub fn test(folder: &Path, update: bool, cancelled: &dyn Fn() -> bool) -> Result
     })
 }
 
-/// A host of the fixture's own, whose helper runs in its time zone, which must be one this Mac
-/// has, and whose guests see its clock and seed.
 fn fixture_host(name: &str, fixture: &Fixture) -> Result<Host, Diagnostic> {
     let zone = fixture.environment.time_zone.clone();
     if !Path::new(ZONEINFO).join(&zone).is_file() {
@@ -159,13 +131,10 @@ struct StepResult {
     action: String,
     outcome: Map<String, Value>,
     differences: Vec<Difference>,
-    /// Why the step couldn't run, such as selecting a row the answer doesn't have.
     problem: Option<String>,
-    /// What a person presses for the step, which `render` replays in the headless launcher.
     presses: Vec<Press>,
 }
 
-/// A key or text a person gives the panel.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Press {
     Type(String),
@@ -186,9 +155,6 @@ impl Press {
     }
 }
 
-/// The catalogue a fixture holds across its steps, as the launcher holds one per package, with
-/// each row as the package sent it, so a step reports and activates catalogue rows as it does
-/// `search`'s.
 struct Held<'a> {
     extension: &'a Extension,
     cached: Cached,
@@ -209,7 +175,6 @@ impl Convert for Held<'_> {
 }
 
 impl<'a> Held<'a> {
-    /// Rows' times are measured against `now`, the fixture's clock in Unix milliseconds.
     fn new(extension: &'a Extension, now: i64) -> Self {
         Self {
             extension,
@@ -218,9 +183,6 @@ impl<'a> Held<'a> {
         }
     }
 
-    /// The catalogue's matches for `query`, as the launcher ranks and groups them, then its web
-    /// searches filled with the query, asking the package through `host` with `preferences`
-    /// first when the catalogue is missing, invalidated, expired or asked for with others.
     fn search(
         &self,
         host: &Host,
@@ -261,7 +223,6 @@ impl<'a> Held<'a> {
                     .into_iter()
                     .filter_map(|item| held.get(&item.id).cloned())
                     .map(move |row| Row {
-                        // A ranked list drops the headings, as the launcher's does.
                         section: section.clone(),
                         ..row
                     })
@@ -279,9 +240,6 @@ impl<'a> Held<'a> {
     }
 }
 
-/// What the launcher's keyword answers `query` with: `search`'s rows for a query that isn't
-/// blank, or for any query when the manifest sets `emptyQuery`, then the catalogue's matches and
-/// web searches.
 fn query_rows(
     host: &Host,
     extension: &Extension,
@@ -311,8 +269,6 @@ fn query_rows(
     Ok(rows)
 }
 
-/// A web search's row as the launcher fills it, as fixtures state rows: the package's own ID
-/// and what each action does.
 fn item_row(extension: &Extension, item: &dupin_core::Item) -> Row {
     let prefix = format!("extension:{}/", extension.id);
     let subtitle = match &item.view {
@@ -348,7 +304,6 @@ fn item_row(extension: &Extension, item: &dupin_core::Item) -> Row {
     }
 }
 
-/// A failed call is the step's outcome; a cancelled one means the step never ran.
 fn record(error: RunError, outcome: &mut Map<String, Value>) -> Option<String> {
     match error {
         RunError::Failed(diagnostic) => {
@@ -459,22 +414,15 @@ impl FixtureResult {
     }
 }
 
-/// What `dupin ext render` rendered.
 pub struct Rendered {
     pub png: PathBuf,
     pub step: usize,
     pub width: u16,
     pub height: u32,
     pub scale: u8,
-    /// Every text the panel shows, in the order it lays them out.
     pub shown: Vec<String>,
 }
 
-/// Renders the panel after step `step` (counting from 1; the last by default) of the fixture at
-/// `fixture_path`, with the launcher's own view in a headless run of this executable, to
-/// `output`. Activations aren't replayed: their effects never show in the panel, and the panel
-/// stays as it was when the action was chosen. Once `cancelled` answers true, the headless run
-/// is stopped.
 pub fn render(
     folder: &Path,
     fixture_path: &Path,
@@ -504,7 +452,6 @@ pub fn render(
         .file(name)
         .field("environment.timeZone"));
     }
-    // The headless launcher runs in the scratch home, so a relative path would land there.
     let output = &std::path::absolute(output).map_err(|error| {
         Diagnostic::new(
             "render-failed",
@@ -534,8 +481,6 @@ pub fn render(
         .map_err(|error| render_failed(format!("couldn't prepare the scratch home: {error}")))?;
     copy_package(folder, &extensions.join(&extension.id))?;
     let script = root.join("script.json");
-    // The replay works out what to press for each step: which action sits where in its row's
-    // panel, and where each field of a form is.
     let replayed = replay(&extension, &name, &parsed, cancelled)?;
     let steps = &replayed.steps[..last.min(replayed.steps.len())];
     if let Some((index, problem)) = steps
@@ -653,14 +598,9 @@ pub fn render(
     })
 }
 
-/// How many frames a second `--record` records.
 const FRAMES_PER_SECOND: u8 = 10;
-/// How tall `--record` draws the panel at least, in points, so it has room to grow at a step
-/// before the last.
 const FRAMES_HEIGHT: u32 = 720;
 
-/// Records the whole replay into `frames` as `frame_0000.png` and on, with the input script
-/// beside them as `script.json`, so a recording can caption the keys it shows.
 fn record_frames(
     frames: &Path,
     script: &Path,
@@ -691,8 +631,6 @@ fn record_frames(
     ])
 }
 
-/// The scratch home's config.toml: Extensions on, the panel `width` points wide, and, for a
-/// package a built-in ships as, that built-in on, since only then does the package answer.
 fn scratch_config(extension: &Extension, width: u16) -> String {
     let mut config = dupin_core::Config::parse(
         "hotkey = \"\"\nauto_update = false\ninput_source = \"keep\"\nweb_searches = {}\nextensions = true\n",
@@ -703,8 +641,6 @@ fn scratch_config(extension: &Extension, width: u16) -> String {
     toml::to_string(&config).expect("a config serializes")
 }
 
-/// The package's manifest, modules and own icon, which are all the launcher reads, copied so
-/// the render never sees the author's other files.
 fn copy_package(folder: &Path, into: &Path) -> Result<(), Diagnostic> {
     let manifest = manifest::read(&manifest::Stamps::read(folder)?)?;
     let entry = manifest.entry;
@@ -736,9 +672,6 @@ fn copy_package(folder: &Path, into: &Path) -> Result<(), Diagnostic> {
     Ok(())
 }
 
-/// The keys a person would press for `steps`, as the replay worked them out, a step's keys
-/// close together and each step given time to answer, and when each step that
-/// `clipboard_events` marks, by index, copies, which the launcher is handed at that time.
 fn script_for(steps: &[StepResult], clipboard_events: &[bool], pace: Pace) -> (Value, Vec<(usize, f64)>) {
     let mut events = Vec::new();
     let mut copies = Vec::new();
@@ -756,7 +689,6 @@ fn script_for(steps: &[StepResult], clipboard_events: &[bool], pace: Pace) -> (V
             events.push(match press {
                 Press::Type(text) => {
                     let typed = json!({ "t": at, "type": "type", "text": text, "every": pace.typing });
-                    // The headless run types one character at a time.
                     at += pace.typing * text.chars().count() as f64;
                     typed
                 }
@@ -773,8 +705,6 @@ fn script_for(steps: &[StepResult], clipboard_events: &[bool], pace: Pace) -> (V
     (json!({ "events": events }), copies)
 }
 
-/// Runs `command` to completion within [`RENDER_DEADLINE`] unless `cancelled`, with the last
-/// line it wrote to stderr as the error when it fails.
 fn run_bounded(mut command: Command, cancelled: &dyn Fn() -> bool) -> Result<(), String> {
     let mut child = command
         .stdin(Stdio::null())
@@ -821,7 +751,6 @@ fn run_bounded(mut command: Command, cancelled: &dyn Fn() -> bool) -> Result<(),
     Err(format!("the headless run failed ({status}): {last}"))
 }
 
-/// Every text the panel shows, in the order it lays them out, from a `--tree` dump.
 fn shown_text(tree: &Path) -> Result<Vec<String>, String> {
     let bytes = std::fs::read(tree).map_err(|error| format!("couldn't read the element tree: {error}"))?;
     let tree: Value = serde_json::from_slice(&bytes).map_err(|_| "the element tree isn't JSON".to_owned())?;
@@ -834,7 +763,6 @@ fn shown_text(tree: &Path) -> Result<Vec<String>, String> {
         .collect())
 }
 
-/// The panel's laid-out height in points, rounded up, from a `--tree` dump.
 fn panel_height(tree: &Path) -> Result<u32, String> {
     let bytes = std::fs::read(tree).map_err(|error| format!("couldn't read the element tree: {error}"))?;
     let tree: Value = serde_json::from_slice(&bytes).map_err(|_| "the element tree isn't JSON".to_owned())?;

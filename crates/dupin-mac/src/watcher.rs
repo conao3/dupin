@@ -5,10 +5,6 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Duration;
 
-/// Watches filesystem roots and calls `changed` after their events settle.
-///
-/// The watched roots may not exist yet. In that case, the nearest existing parent is watched
-/// and events are filtered against the requested roots.
 pub struct PathWatcher {
     stream: FSEventStreamRef,
     queue: *mut std::ffi::c_void,
@@ -38,9 +34,6 @@ impl PathWatcher {
         Self::start_with_scope(roots, extra_paths, move |_| changed())
     }
 
-    /// Watches shallow directory entries and recursive trees in one stream. The callback
-    /// receives `true` when a watched root changes identity. `files` names the files within the
-    /// trees whose in-place writes count, which reconciling checks when FSEvents is silent.
     pub fn start_scoped(
         shallow: Vec<PathBuf>,
         recursive: Vec<PathBuf>,
@@ -55,7 +48,6 @@ impl PathWatcher {
         Self::start_with_scope(roots, move |_| files(), changed)
     }
 
-    /// Watches direct entries, including in-place edits to their files.
     pub fn start_entries(
         roots: Vec<PathBuf>,
         changed: impl Fn(bool) + Send + Sync + 'static,
@@ -106,7 +98,7 @@ unsafe extern "C" fn drained(_: *mut std::ffi::c_void) {}
 
 impl Drop for PathWatcher {
     fn drop(&mut self) {
-        // Stop delivery and drain already queued callbacks before freeing their context.
+        // SAFETY: Stop delivery and drain already queued callbacks before freeing their context.
         unsafe {
             if self.started {
                 FSEventStreamStop(self.stream);
@@ -178,7 +170,6 @@ fn debounce_events(
     loop {
         let mut root_changed = match events.recv_timeout(RECONCILE) {
             Ok(root_changed) => root_changed,
-            // A busy FSEvents daemon can miss a notification without delivering a drop flag.
             Err(mpsc::RecvTimeoutError::Timeout) if snapshot() == last => continue,
             Err(mpsc::RecvTimeoutError::Timeout) => false,
             Err(mpsc::RecvTimeoutError::Disconnected) => return,
@@ -311,8 +302,8 @@ fn watch_roots(
         release: None,
         copy_description: None,
     };
-    // FSEvents retains the roots while the stream is alive. The callback context stays allocated
-    // until the stream is invalidated below.
+    // SAFETY: FSEvents retains the roots while the stream is alive. The callback context stays
+    // allocated until the stream is invalidated.
     let stream = unsafe {
         FSEventStreamCreate(
             std::ptr::null(),

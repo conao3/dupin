@@ -1,13 +1,8 @@
-//! A query typed as a folder path: `~/` or `/` in the main search opens that folder, and a
-//! slash typed after a subfolder's name while browsing enters it.
-
 use std::path::{Path, PathBuf};
 
 use super::{Effect, SearchLocation, Session};
 use crate::command::Browsable;
 
-/// The folders a typed path walks into, each with the text it leaves behind in the view
-/// before it, and what follows the last folder.
 #[derive(Debug, PartialEq, Eq)]
 struct Walk<'a> {
     steps: Vec<(String, PathBuf)>,
@@ -15,7 +10,6 @@ struct Walk<'a> {
 }
 
 impl Session {
-    /// Walks the folders `text` names, if it names any, leaving the rest as the filter.
     pub(super) fn walk_path(&mut self, text: &str) -> Option<Vec<Effect>> {
         if self.page().is_some() || self.destination.is_some() {
             return None;
@@ -23,7 +17,6 @@ impl Session {
         let browsable = self.commands.browsable()?;
         let walk = match &self.search.location {
             SearchLocation::Folder(folder) => walk(Some(folder), text, browsable),
-            // A keyword or alias that starts like a path stays reachable while it is being typed.
             SearchLocation::Command
                 if self.search.command == *self.commands.default()
                     && (text.starts_with('/') || text.starts_with("~/"))
@@ -45,10 +38,6 @@ impl Session {
     }
 }
 
-/// From the main search (`from` is None) a path starts with `~/` or `/`; within a folder it is
-/// relative to it. Each name followed by a slash is entered while `browsable` takes it for a
-/// folder, as the disk spells it; the first that isn't, and everything after it, stays as the
-/// filter.
 fn walk<'a>(from: Option<&Path>, text: &'a str, browsable: Browsable) -> Option<Walk<'a>> {
     let mut steps = Vec::new();
     let (mut folder, mut rest) = match from {
@@ -95,8 +84,6 @@ mod tests {
         root
     }
 
-    /// A directory, except one named like an app bundle, as the app's predicate treats packages,
-    /// spelt as on disk: `dev` is found as `Dev`.
     fn browsable(path: &Path) -> Option<PathBuf> {
         let path = match path.file_name() {
             Some(name) if name == "dev" => path.with_file_name("Dev"),

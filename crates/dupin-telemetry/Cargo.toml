@@ -10,8 +10,6 @@ license.workspace = true
 
 [features]
 default = ["schema"]
-# The JSON Schema the collector validates against. The launcher leaves it out, so schemars
-# never links into the app.
 schema = ["dep:schemars"]
 
 [[bin]]

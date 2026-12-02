@@ -36,7 +36,6 @@ def "main generate" [output: path]: nothing -> nothing {
     | get crate
     | each {|entry| $entry.names | each {|name| {name: $name, copyright: $entry.copyright} } }
     | flatten
-    # cargo-about leaves source_path empty when it fell back to the licence's template.
     let templated = $about.licenses
     | where source_path == null
     | where {|licence| $licence.text | lines | any {|line| $line =~ $PLACEHOLDER } }

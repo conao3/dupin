@@ -1,6 +1,3 @@
-//! SF Symbols drawn to pixels for icons, in one colour. Call it off the panel's thread: AppKit
-//! loads the symbol's font the first time one is drawn.
-
 use std::ffi::c_void;
 
 use objc2::rc::autoreleasepool;
@@ -11,21 +8,12 @@ use objc2_core_graphics::{
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 
-/// The largest square drawn, as large as Rune's own icons.
 const MAX_PIXELS: u32 = 1024;
 
-/// The symbol `name` drawn in `ink` (straight-alpha sRGB), as large as fits `glyph` pixels square
-/// keeping its shape, centred on a transparent square of `canvas` pixels: `canvas * canvas`
-/// straight-alpha sRGB RGBA pixels, rows top first. `None` when the system has no symbol of
-/// that name or the sizes are out of range.
 pub fn rgba(name: &str, canvas: u32, glyph: u32, ink: [u8; 4]) -> Option<Vec<u8>> {
-    // The worker that calls this lives as long as Dupin, and no pool of AppKit's drains on it.
     autoreleasepool(|_| draw(name, canvas, glyph, ink))
 }
 
-/// Whether the system has a symbol named `name`, which tells a name it lacks apart from sizes
-/// [`rgba`] refuses. Like [`rgba`], call it off the panel's thread: the first lookup loads the
-/// symbol catalogue.
 pub fn exists(name: &str) -> bool {
     dupin_core::item::is_symbol_name(name)
         && autoreleasepool(|_| {
@@ -89,8 +77,6 @@ fn draw(name: &str, canvas: u32, glyph: u32, ink: [u8; 4]) -> Option<Vec<u8>> {
     Some(tint(&pixels, ink))
 }
 
-/// `drawn`'s coverage, its alpha, in `ink`: a symbol is drawn as a template, so its colour says
-/// nothing and its alpha says where it is.
 fn tint(drawn: &[u8], [r, g, b, a]: [u8; 4]) -> Vec<u8> {
     drawn
         .as_chunks::<4>()

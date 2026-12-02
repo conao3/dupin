@@ -16,8 +16,6 @@ let
   vendored = native.passthru.cargoVendorDir;
   craneLib = (crane.mkLib pkgs).overrideScope (
     _: prev: {
-      # Dependencies never see VERSION, so a release bump must not rebuild them. Crate versions
-      # stay 0.0.0 (see Cargo.toml). buildPackage calls this too when given no cargoArtifacts.
       buildDepsOnly = args: prev.buildDepsOnly (args // { version = "0.0.0"; });
       cargo = pkgs.buildPackages.cargo-auditable-cargo-wrapper.override {
         cargo = rustToolchain;
@@ -28,7 +26,6 @@ let
       rustfmt = rustToolchain;
     }
   );
-  # Match cargoSetupHook's target defaults so cached and baseline code generation agree.
   cargoVendorDir = pkgs.runCommand "dupin-cargo-vendor-config" { } ''
     mkdir -p "$out"
     # Per-crate links let Crane remove references to the original source store path.
@@ -64,7 +61,6 @@ let
   baseArgs = builtins.removeAttrs commonArgs [ "cargoDeps" ] // {
     src = cargoSrc;
     inherit cargoVendorDir;
-    # Crane compiles through the adapter rather than cargoSetupHook's copied tree.
     prePatch = ''
       export NIX_RUSTFLAGS="''${NIX_RUSTFLAGS-} --remap-path-prefix=${cargoVendorDir}=/vendor"
     '';
@@ -93,8 +89,6 @@ let
     // {
       pname = "dupin-lint-and-test";
       cargoArtifacts = debugArtifacts;
-      # The extension installer tests fetch from fixture Git repositories, and the extension
-      # SDK's tests bundle their fixtures with the Rolldown on PATH.
       nativeBuildInputs = debugArgs.nativeBuildInputs ++ [
         pkgs.git
         rolldown
@@ -108,14 +102,11 @@ let
       installPhaseCommand = "touch $out";
     }
   );
-  # Hawk compiles with its own toolchain, so it can't reuse the other dependency outputs.
   hawkArgs = baseArgs // {
     pname = "dupin-hawk";
     nativeBuildInputs = [ cargo-hawk ];
     doCheck = false;
   };
-  # Exclusions and entry points change what Hawk reports, not what it compiles, so the
-  # dependency run leaves out hawk.toml and scripts/hawk.nu, which change with every new crate.
   hawkDepsConfig = pkgs.writeText "hawk.toml" ''
     [[production]]
     package = "dupin"
@@ -149,9 +140,6 @@ let
       doRemapPathPrefix = false;
     }
   );
-  # The binary scripts/package-app.nu signs: the same build with the telemetry collector's address
-  # compiled in, which no other build carries, so only a release can send the usage ping
-  # (docs/features/telemetry.md). Only the dupin crate reads it, so the dependencies are shared.
   releaseBinary = craneLib.buildPackage (
     releaseArgs
     // {
@@ -163,13 +151,10 @@ let
       };
     }
   );
-  # Headless-capable, for scripts/latency.nu; never shipped.
   latencyBinary = craneLib.buildPackage (
     latencyArgs
     // {
       cargoArtifacts = craneLib.buildDepsOnly latencyArgs;
-      # A binary outside the source tree finds bundled extensions only in an app's Resources,
-      # so the ports are measured running, as the released app runs them.
       postInstall = ''
         contents="$out/Dupin.app/Contents"
         mkdir -p "$contents/MacOS" "$contents/Resources"
@@ -179,7 +164,6 @@ let
       '';
     }
   );
-  # scripts/search-quality.nu's benchmark, on the checks' dependency build; never shipped.
   searchQualityBinary = craneLib.buildPackage (
     debugArgs
     // {
@@ -189,7 +173,6 @@ let
       doCheck = false;
     }
   );
-  # Dupin.app around a release binary.
   app =
     binary: passthru:
     pkgs.stdenv.mkDerivation (

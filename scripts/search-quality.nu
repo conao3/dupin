@@ -1,24 +1,12 @@
 #!/usr/bin/env nu
 
-# Search quality: the distance from intent to result, measured in keystrokes.
-#
-# `run` types each case in scripts/search-quality/cases.toml into the main search, one character
-# at a time, over the fixture apps, keywords and history in scripts/search-quality/corpus.toml,
-# with the `dupin-search-quality` benchmark, and writes where the wanted row was after every
-# keystroke as JSON. `compare` holds one result set against another, and `report` renders a pull
-# request's against the main build it merged onto (scripts/main-build.nu) as the Markdown of the
-# Search quality comment workflow's comment. Neither fails on a regression. See
-# docs/development.md, "Search quality".
-
 use main-build.nu find-main-artifact
 
 def main []: nothing -> nothing {
     help main
 }
 
-# The rows the panel shows without scrolling: VISIBLE_ROWS in crates/dupin/src/view/results.rs.
 export const VISIBLE_ROWS = 8
-# The keystrokes the summary gives the share of cases first within.
 export const WITHIN = [1 2 3 5]
 const MARKER = "<!-- dupin-search-quality -->"
 const CASE = '^[a-z0-9][a-z0-9.-]{0,63}$'
@@ -102,15 +90,10 @@ def "main report" [
     }
 }
 
-# A fingerprint of the corpus and cases, so a report can tell a change to them from a change to
-# ranking.
 def fixtures [corpus: path, cases: path]: nothing -> string {
     [$corpus $cases] | each { open --raw | hash sha256 } | str join | hash sha256
 }
 
-# `run`'s JSON, holding only what `compare` and `report` read, each field checked. The report
-# reads a pull request's results with a token that can comment, so every text it prints must be
-# one a case could have and every rank a number.
 export def checked-results []: any -> record {
     let results = $in
     if not ($results | describe | str starts-with record) {
@@ -176,10 +159,6 @@ export def checked-results []: any -> record {
     }
 }
 
-# A case with what its ranks say: `typed`, the characters in its query; `keystrokes`, how many
-# of them put the wanted row first (none when it never is); `cost`, the same counting a case
-# never first as its whole query and one more; `final_rank`; and `dropped_out`, whether the row
-# left the visible rows after it was in them.
 export def metrics []: record -> record {
     let case = $in
     let ranks = $case.ranks
@@ -197,8 +176,6 @@ export def metrics []: record -> record {
     }
 }
 
-# The figures over `cases` (`metrics` rows): how many, the mean `cost`, how many are first within
-# each of WITHIN keystrokes, how many never are, and how many drop out of the visible rows.
 export def summary [cases: list<record>]: nothing -> record {
     let count = $cases | length
     let within = $WITHIN | each {|keys|
@@ -220,7 +197,6 @@ export def summary [cases: list<record>]: nothing -> record {
     }
 }
 
-# The cases that take the most keystrokes, those never first before the rest.
 export def hardest [cases: list<record>, count: int = 10]: nothing -> list<record> {
     $cases
     | sort-by --custom {|a, b|
@@ -235,10 +211,6 @@ def rank-value [rank]: nothing -> int {
     $rank | default ($MOST_RANK + 1)
 }
 
-# Each case of `ours` against the case of the same id in `theirs`: `regressed` when it needs
-# more keystrokes or its row is lower after any keystroke, `improved` when it needs fewer or is
-# higher after one and lower after none, `same` otherwise; `new`, `changed` when its intent,
-# query or history differ, and `removed` for a case only `theirs` has.
 export def against [ours: list<record>, theirs: list<record>]: nothing -> list<record> {
     let row = {|case, base, verdict|
         {
@@ -303,8 +275,6 @@ export def summary-line [figures: record]: nothing -> string {
     $"(fixed $figures.mean_keystrokes 2) keystrokes on average until the wanted row is first; first within ($within); never first in ($figures.never_first) of ($figures.cases) cases; ($figures.dropped_out) (if $figures.dropped_out == 1 { 'drops' } else { 'drop' }) out of the visible rows."
 }
 
-# The comment's Markdown. `main` is `find-main-artifact`'s record with main's results as `data`,
-# or nothing.
 export def render [measured: record, main, context: record]: nothing -> string {
     let short = {|commit|
         $commit | str substring 0..6

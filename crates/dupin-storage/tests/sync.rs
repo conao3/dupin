@@ -84,7 +84,6 @@ fn texts(store: &Store) -> Vec<String> {
         .collect()
 }
 
-/// Copies every version `from` holds into `to`, as the sync engine would through a folder.
 fn ship(from: &Store, to: &Store) -> Vec<Imported> {
     let mut outcomes = Vec::new();
     for version in from.versions() {
@@ -169,7 +168,6 @@ fn a_version_far_ahead_is_held_and_never_moves_the_clock() {
     assert_eq!(b.storage.clock_hlc().unwrap(), before);
     assert!(texts(&sb).is_empty());
 
-    // A's clock is corrected: it resets and re-stamps, and the version then applies.
     a.clock.set(START);
     assert!(a.storage.reset_clock_if_ahead(DRIFT).unwrap());
     assert_eq!(sa.restamp_ahead(DRIFT).unwrap(), [sa.key_id("k")]);
@@ -242,7 +240,6 @@ fn a_record_waits_for_its_blob_and_a_forged_blob_is_refused() {
     let wanted = sb.wanted_blobs();
     assert_eq!(wanted.len(), 1);
 
-    // Another blob of the same vault, renamed to the wanted handle, is refused.
     let other = sa
         .put(NewRecord {
             data: json!("other"),
@@ -306,7 +303,6 @@ fn tampered_truncated_and_misplaced_files_are_refused() {
     assert!(sb.import_record(&first.id, b"garbage", DRIFT).is_err());
     assert!(sb.versions().is_empty());
 
-    // A namespace of another vault, or the device key, never opens here.
     let other_vault = VaultKey::new([8; 16], 1, DataKey::from_slice(&[1; 32]).unwrap()).unwrap();
     let c = Device::new();
     let sc = c

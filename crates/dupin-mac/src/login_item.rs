@@ -8,7 +8,6 @@ pub use objc2_service_management::SMAppServiceStatus as Status;
 pub struct LoginItem(Retained<SMAppService>);
 
 impl LoginItem {
-    /// Resolve the current app's login item when running from an eligible bundle.
     pub fn for_current_app(_: MainThreadMarker) -> Option<Self> {
         let bundle = crate::bundle::path().canonicalize().ok()?;
         if !supports_login_item(&bundle) {

@@ -1,6 +1,3 @@
-//! Switch to the ASCII input source for a moment and back, printing the active source's
-//! identifier at each step: `cargo run -p dupin-mac --example input_source`.
-
 use dupin_mac::input_source::{Target, select};
 
 fn main() {

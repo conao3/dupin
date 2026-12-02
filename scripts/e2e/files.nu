@@ -127,7 +127,6 @@ export def file-actions-stage [out: path] {
 
 def open-trash-confirmation [out: path, name: string] {
     mut selected = ''
-    # Down reveals the next row, whose accessibility label includes the Return marker.
     for step in 0..<20 {
         let previous = $selected
         let row = (poll

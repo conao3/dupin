@@ -1,9 +1,5 @@
 #!/usr/bin/env nu
 
-# The repository's rulesets as code: each `.github/rulesets/*.json` is the body the rulesets
-# API takes, and the ruleset of the same name is the live copy. `apply` creates or updates
-# the live ones to match; `diff` shows how they differ. See docs/development.md, "Branch rules".
-
 const RULESETS = path self ../.github/rulesets
 
 def main []: nothing -> nothing {
@@ -51,7 +47,6 @@ def "main diff" [
     }
 }
 
-# Print how a live ruleset differs from its file, and whether it does.
 def show-diff [ruleset: record]: nothing -> bool {
     let live = mktemp --tmpdir
     let want = mktemp --tmpdir
@@ -68,8 +63,6 @@ def show-diff [ruleset: record]: nothing -> bool {
     $result.exit_code != 0
 }
 
-# Each file's ruleset beside the live one of its name (null when there is none), both reduced
-# to the fields a file holds.
 def rulesets [repo: string]: nothing -> table {
     let live = gh-get $"repos/($repo)/rulesets?includes_parents=false" | flatten
     ls ($RULESETS | path join '*.json' | into glob)
@@ -91,8 +84,6 @@ def rulesets [repo: string]: nothing -> table {
     }
 }
 
-# GitHub leaves `bypass_actors` out for a caller who can't edit the ruleset, and comparing
-# without it would report a match nobody checked.
 def live-ruleset [repo: string, id: int]: nothing -> record {
     let ruleset = gh-get $"repos/($repo)/rulesets/($id)" | first
     if 'bypass_actors' not-in ($ruleset | columns) {
@@ -103,8 +94,6 @@ def live-ruleset [repo: string, id: int]: nothing -> record {
     $ruleset | comparable
 }
 
-# The fields a ruleset file holds, with every record's keys sorted, so equal rulesets compare
-# and print equal whichever order the API returns them in.
 export def comparable []: record -> record {
     select name target enforcement conditions rules bypass_actors | sort-keys
 }
@@ -125,7 +114,6 @@ def sort-keys []: any -> any {
     }
 }
 
-# Every page of a GET, one item each.
 def gh-get [endpoint: string]: nothing -> list<any> {
     gh-api [--paginate --slurp $endpoint] | from json
 }

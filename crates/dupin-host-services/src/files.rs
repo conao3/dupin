@@ -1,13 +1,3 @@
-//! The `files` capability: named, user-picked file or directory scopes with read and list.
-//!
-//! Every operation opens the scope's anchor directory, checks it is still the one the user
-//! picked, then opens one path component at a time relative to the previous descriptor with
-//! `O_NOFOLLOW`. `..` is refused before any I/O and symbolic links are never followed, so a
-//! path cannot name anything outside the scope. Before data is read, each opened descriptor
-//! is checked to still be the entry of that name in its parent, which catches a directory moved
-//! out of the scope while the path was being opened. Results carry [`Handle`]s rather than raw
-//! paths, so actions that later act on a result name an entry this table already validated.
-
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::{CStr, CString, OsStr};
 use std::fmt;
@@ -141,7 +131,6 @@ fn owned(fd: libc::c_int) -> io::Result<OwnedFd> {
     Ok(unsafe { OwnedFd::from_raw_fd(fd) })
 }
 
-// O_NONBLOCK keeps a FIFO planted in the scope from blocking the open; the kind check then refuses it.
 const OPEN_FLAGS: libc::c_int = libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK;
 
 fn open_directory(path: &Path) -> Result<OwnedFd, FileError> {
@@ -185,7 +174,6 @@ fn components(path: &str) -> Result<Vec<CString>, FileError> {
     Ok(names)
 }
 
-/// A file or folder the user picked for one named scope of an installation.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Scope {
     name: String,
@@ -196,8 +184,6 @@ pub struct Scope {
 }
 
 impl Scope {
-    /// Binds `name` to what the user picked. The picked path's symbolic links are resolved now,
-    /// because the user chose their target; later operations follow none.
     pub fn pick(name: &str, kind: ScopeKind, picked: &Path) -> Result<Self, FileError> {
         let valid = (1..=MAX_SCOPE_NAME_BYTES).contains(&name.len())
             && name.bytes().all(|byte| {
@@ -236,7 +222,6 @@ impl Scope {
         &self.path
     }
 
-    /// What a grant allows, for the consent UI.
     pub fn describe(&self) -> String {
         let path = crate::display_path(&self.path);
         match self.kind {
@@ -304,8 +289,6 @@ impl Walk {
     }
 }
 
-/// An opaque, host-validated reference to an entry a previous result returned. It is valid only
-/// in the [`Files`] table that issued it and only while the entry keeps its identity.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Handle {
     table: u64,
@@ -367,7 +350,6 @@ pub struct Contents {
     pub truncated: bool,
 }
 
-/// A handle resolved for a host action: the verified descriptor and the path it had when opened.
 #[derive(Debug)]
 pub struct Opened {
     pub descriptor: OwnedFd,
@@ -375,7 +357,6 @@ pub struct Opened {
     pub path: PathBuf,
 }
 
-/// One installation's granted scopes and the handles its results have carried.
 pub struct Files {
     table: u64,
     next: u64,
@@ -402,7 +383,6 @@ impl Files {
         }
     }
 
-    /// Grants `scope`, replacing a scope of the same name and invalidating its handles.
     pub fn grant(&mut self, scope: Scope) {
         self.forget(&scope.name);
         self.scopes.insert(scope.name.clone(), scope);
@@ -417,8 +397,6 @@ impl Files {
         self.scopes.values()
     }
 
-    /// Lists at most `limit` entries (capped at [`MAX_LIST_ENTRIES`]) of a folder, sorted by name.
-    /// Entries are taken in the order the file system returns them before sorting.
     pub fn list(&mut self, target: Target<'_>, limit: usize) -> Result<Listing, FileError> {
         let limit = limit.min(MAX_LIST_ENTRIES);
         let (scope, names, expected) = self.locate(target)?;
@@ -459,7 +437,6 @@ impl Files {
         })
     }
 
-    /// Reads at most `limit` bytes (capped at [`MAX_READ_BYTES`]) from the start of a regular file.
     pub fn read(&mut self, target: Target<'_>, limit: usize) -> Result<Contents, FileError> {
         let limit = limit.min(MAX_READ_BYTES);
         let (scope, names, expected) = self.locate(target)?;
@@ -489,8 +466,6 @@ impl Files {
         })
     }
 
-    /// Re-opens a handle for a host action such as Open or Quick Look, verifying it still names
-    /// the same entry inside its scope. Host actions should use the descriptor where they can.
     pub fn open(&self, handle: Handle) -> Result<Opened, FileError> {
         let (scope, names, expected) = self.locate(Target::Handle(handle))?;
         let walk = scope.walk(&names, false)?;
@@ -574,7 +549,7 @@ fn read_directory(directory: &OwnedFd, limit: usize) -> io::Result<(Vec<CString>
     if stream.is_null() {
         return Err(io::Error::last_os_error());
     }
-    // The stream now owns the duplicate and closes it.
+    // SAFETY: The stream now owns the duplicate and closes it.
     std::mem::forget(copy);
     let mut names = Vec::new();
     let mut truncated = false;

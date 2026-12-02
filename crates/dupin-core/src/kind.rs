@@ -1,8 +1,3 @@
-//! Kinds: what a row stands for, and the actions Dupin offers for it. A source says what each
-//! of its rows is; the kind registered for that, not the source, decides which actions the row
-//! has, so every source of files offers the same file actions and a configured kind changes
-//! them everywhere at once.
-
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError, RwLock};
 
@@ -10,12 +5,8 @@ use crate::config::{KindAction, KindActions, KindConfig};
 use crate::item::Transfer;
 use crate::{Action, Condition, Item, ItemAction, Payload, ShareTarget};
 
-/// The ID of the action that shows a file in Quick Look, which ⌘Y runs.
 pub const QUICK_LOOK: &str = "quick-look";
 
-/// The IDs of the file kind's own actions, in the order its rows list them: `browse` only on
-/// a folder, and the actions from `rename` to `compress` only on a name that is UTF-8.
-/// `[advanced.kinds.file]` `hide` and `order` name them.
 pub(crate) const FILE_ACTIONS: [&str; 13] = [
     "open",
     "browse",
@@ -32,10 +23,8 @@ pub(crate) const FILE_ACTIONS: [&str; 13] = [
     "trash",
 ];
 
-/// The IDs of the app kind's own actions, in the order its rows list them.
 pub(crate) const APP_ACTIONS: [&str; 5] = ["open", "reveal", QUICK_LOOK, "pin", "unpin"];
 
-/// The kinds Dupin registers: `text`, `url`, `file` and `app`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KindName {
     Text,
@@ -57,49 +46,33 @@ impl KindName {
     }
 }
 
-/// What a row stands for, typed by its kind.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Subject {
     Text(String),
-    /// A URL its source has already validated as one it may open.
     Url(String),
-    /// A file or folder a native source found; `folder` is a directory Finder opens as a
-    /// folder, not a package such as an app bundle.
-    File {
-        path: PathBuf,
-        folder: bool,
-    },
-    /// An application bundle.
+    File { path: PathBuf, folder: bool },
     App(PathBuf),
 }
 
-/// Who produced a row: one of Dupin's own sources, or an extension.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Producer {
     Dupin,
-    /// An extension's rows never reach another extension's kind actions.
     Extension,
 }
 
-/// What must hold of a row before a package's kind action is offered on it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Availability {
-    /// The app the row stands for is running.
     Running,
 }
 
-/// A kind action a package that runs now provides, as its manifest declares it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Provided {
     pub kind: KindName,
     pub package: String,
     pub name: String,
-    /// What the action screen calls it when Dupin composes it by default.
     pub title: Option<String>,
-    /// Ask before running it, wherever it is composed.
     pub confirm: bool,
     pub availability: Option<Availability>,
-    /// Composed onto every row of its kind, unless config.toml adds it itself.
     pub default: bool,
 }
 
@@ -108,7 +81,6 @@ impl Provided {
         self.kind == kind && self.package == package && self.name == name
     }
 
-    /// `action` as this declaration asks for it on the row `subject`, titled `title`.
     fn shape(&self, action: ItemAction, subject: &Subject, title: &str) -> ItemAction {
         let mut action = action;
         if self.confirm {
@@ -142,42 +114,30 @@ impl Subject {
     }
 }
 
-/// A row's actions as its kind resolved them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Resolved {
-    /// In the order the action menu lists them.
     pub(crate) actions: Vec<ItemAction>,
-    /// The action ID Enter runs.
     pub(crate) primary: Option<String>,
-    /// The action ID ⌘Enter runs.
     pub(crate) alternate: Option<String>,
 }
 
-/// The actions Dupin offers for one kind of row.
 pub trait Kind: Send + Sync + 'static {
-    /// The actions for `subject`, a row of this kind titled `title`; nothing for a subject of
-    /// another kind.
     fn actions(&self, subject: &Subject, title: &str) -> Resolved;
 
-    /// What Send to… offers for the part of `payload` this kind carries.
     fn send_to(&self, payload: &Payload) -> Vec<ItemAction>;
 }
 
-/// The kind registered for each kind of row.
 #[derive(Clone)]
 pub struct Kinds {
     text: Arc<dyn Kind>,
     url: Arc<dyn Kind>,
     file: Arc<dyn Kind>,
     app: Arc<dyn Kind>,
-    /// What `[advanced.kinds]` adds, shared by every clone so a reload reaches each source.
     configured: Arc<RwLock<KindActions>>,
-    /// The kind actions the packages that run now provide, shared as `configured` is.
     provided: Arc<RwLock<Vec<Provided>>>,
 }
 
 impl Kinds {
-    /// Dupin's own kinds, with `share` as the services Send to… offers for files.
     pub fn native(share: Vec<ShareChoice>) -> Self {
         Self {
             text: Arc::new(TextKind),
@@ -189,8 +149,6 @@ impl Kinds {
         }
     }
 
-    /// Give each kind the actions `actions` lists for it after its own, arranged by its `hide`
-    /// and `order`, for rows resolved from now on. Whether they differ from the ones it had.
     pub fn configure(&self, actions: &KindActions) -> bool {
         let mut configured = self.configured.write().unwrap_or_else(PoisonError::into_inner);
         let changed = *configured != *actions;
@@ -198,8 +156,6 @@ impl Kinds {
         changed
     }
 
-    /// Hand over the kind actions the packages that run now provide, for rows resolved from now
-    /// on. Whether they differ from the ones before.
     pub fn provide(&self, provided: Vec<Provided>) -> bool {
         let mut current = self.provided.write().unwrap_or_else(PoisonError::into_inner);
         let changed = *current != provided;
@@ -216,9 +172,6 @@ impl Kinds {
         }
     }
 
-    /// The actions of a row Dupin produced for `subject`, titled `title`: its kind's own, then
-    /// the ones config.toml adds, then the ones packages compose by default, arranged by the
-    /// kind's `hide` and `order`.
     fn resolve(&self, subject: &Subject, title: &str) -> Resolved {
         let mut resolved = self.get(subject.kind()).actions(subject, title);
         let configured = self.configured.read().unwrap_or_else(PoisonError::into_inner);
@@ -233,17 +186,12 @@ impl Kinds {
         resolved
     }
 
-    /// The kind's own action Enter runs on a row of `subject`, as an extension's row that
-    /// copies or opens borrows it.
     pub fn primary(&self, subject: &Subject, title: &str) -> Option<ItemAction> {
         let resolved = self.get(subject.kind()).actions(subject, title);
         let primary = resolved.primary?;
         resolved.actions.into_iter().find(|action| action.id == primary)
     }
 
-    /// The actions config.toml adds for `subject`, titled `title`, which follow its kind's own,
-    /// then the ones packages compose by default. A row `producer` made takes a package's kind
-    /// action only when Dupin produced it.
     pub fn configured(&self, subject: &Subject, title: &str, producer: Producer) -> Vec<ItemAction> {
         let configured = self.configured.read().unwrap_or_else(PoisonError::into_inner);
         let provided = self.provided.read().unwrap_or_else(PoisonError::into_inner);
@@ -259,7 +207,6 @@ impl Kinds {
         .collect()
     }
 
-    /// A file or folder row, as every native file source shows one.
     pub fn file(&self, path: PathBuf, title: String, matched: Vec<usize>, folder: bool) -> Item {
         let resolved = self.resolve(
             &Subject::File {
@@ -271,14 +218,11 @@ impl Kinds {
         Item::path_with(path, title, matched, resolved)
     }
 
-    /// An application row.
     pub fn app(&self, path: PathBuf, title: String, matched: Vec<usize>) -> Item {
         let resolved = self.resolve(&Subject::App(path.clone()), &title);
         Item::path_with(path, title, matched, resolved)
     }
 
-    /// What Send to… offers for `payload`: each kind's choices for the part it carries, text
-    /// first.
     pub fn send_to(&self, payload: &Payload) -> Vec<ItemAction> {
         KindName::ALL
             .into_iter()
@@ -296,10 +240,6 @@ fn kind_config(configured: &KindActions, kind: KindName) -> &KindConfig {
     }
 }
 
-/// The actions `config` adds for `subject`, titled `title`, then the ones `provided` composes
-/// by default that `config` doesn't add itself, each with the name `hide` and `order` know it
-/// by: a package's kind action is `<package>/<action>`, and a script or URL action has none,
-/// since its place in `actions` already says where it goes.
 fn composed(
     config: &KindConfig,
     provided: &[Provided],
@@ -350,9 +290,6 @@ fn composed(
     actions
 }
 
-/// `actions` with the ones `config.order` names first, in its order, then the rest in theirs,
-/// and the ones `config.hide` names left out of the action screen. A hidden action keeps its
-/// route and shortcut: Enter, ⌘Enter and ⌘Y still find it.
 fn arrange(actions: Vec<(Option<String>, ItemAction)>, config: &KindConfig) -> Vec<ItemAction> {
     if config.hide.is_empty() && config.order.is_empty() {
         return actions.into_iter().map(|(_, action)| action).collect();
@@ -374,19 +311,14 @@ fn arrange(actions: Vec<(Option<String>, ItemAction)>, config: &KindConfig) -> V
     placed.into_iter().map(|(_, action)| action).collect()
 }
 
-/// The ID of the `index`th action config.toml adds to `kind`, which no source's own action
-/// takes, so a row with both text and a URL tells their configured actions apart.
 pub fn configured_id(kind: &str, index: usize) -> String {
     format!("configured-{kind}-{index}")
 }
 
-/// The ID of the kind action `package` provides as `name` and Dupin composes by default.
 fn provided_id(kind: &str, package: &str, name: &str) -> String {
     format!("provided-{kind}-{package}-{name}")
 }
 
-/// Whether config.toml's `actions` already add `package`'s `name` to this kind, under a title
-/// of its own, so its default isn't added twice.
 fn added(config: &KindConfig, package: &str, name: &str) -> bool {
     config
         .actions
@@ -395,7 +327,6 @@ fn added(config: &KindConfig, package: &str, name: &str) -> bool {
         .any(|reference| crate::config::contribution(reference) == Some((package, name)))
 }
 
-/// The kind action `package` provides as `name`, run on `subject`.
 fn package_action(id: &str, title: &str, package: &str, name: &str, subject: &Subject) -> ItemAction {
     ItemAction::new(
         id,
@@ -411,8 +342,6 @@ fn package_action(id: &str, title: &str, package: &str, name: &str, subject: &Su
     .keep_open()
 }
 
-/// `action` for `subject`, or none when the subject has no value the action can take: a path
-/// that isn't UTF-8 would reach a script or a URL as some other path.
 fn configured_action(action: &KindAction, id: &str, subject: &Subject) -> Option<ItemAction> {
     let (value, name) = match subject {
         Subject::Text(text) => (text.as_str(), None),
@@ -446,7 +375,6 @@ fn configured_action(action: &KindAction, id: &str, subject: &Subject) -> Option
         }
     };
     let configured = ItemAction::new(id, &action.title, run);
-    // The UI decides whether a script's run closes the panel, by the script's output mode.
     Some(if action.script.is_some() {
         configured.keep_open()
     } else {
@@ -454,10 +382,8 @@ fn configured_action(action: &KindAction, id: &str, subject: &Subject) -> Option
     })
 }
 
-/// A service Send to… offers for files: its action ID, title and target.
 pub type ShareChoice = (&'static str, &'static str, ShareTarget);
 
-/// Enter opens, ⌘Enter reveals: what every path row starts with.
 pub(crate) fn opening(path: &Path) -> Resolved {
     Resolved {
         actions: vec![
@@ -590,8 +516,6 @@ impl Kind for FileKind {
                 Action::Copy(name.to_string_lossy().into_owned()),
             ));
         }
-        // Renaming, transferring and the copies made beside the original all need a name
-        // they can write back.
         if name.and_then(|name| name.to_str()).is_some() {
             actions.extend([
                 ItemAction::new("rename", "Rename…", Action::Rename(path.clone())),

@@ -7,9 +7,6 @@ use super::{ICON_SIZE, Ui};
 
 pub const SEND_TO: &str = "Send to…";
 
-/// Leave out the actions whose condition doesn't hold now: an app's that need it running, by
-/// `running`, or pinned or not, by `pinned`, which is `None` while pins show nowhere. They are
-/// checked as the action screen opens, never as rows are built.
 fn offered(
     actions: &mut Vec<ItemAction>,
     running: impl Fn(&std::path::Path) -> bool,
@@ -30,7 +27,6 @@ pub struct ActionScreen {
     pub stage: ActionStage,
 }
 
-/// What is typed to narrow one stage's list, and the selected row among those it finds.
 #[derive(Clone, Debug)]
 pub struct Filter {
     pub query: TextEdit,
@@ -46,8 +42,6 @@ impl Default for Filter {
     }
 }
 
-/// A row the filter finds: its place in the unfiltered list, and the characters of its title
-/// that matched.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Found {
     pub index: usize,
@@ -55,8 +49,6 @@ pub struct Found {
 }
 
 impl Filter {
-    /// The rows found among `titles`, the best match first; every one in order while nothing
-    /// is typed.
     fn find<'a>(&self, titles: impl IntoIterator<Item = &'a str>) -> Vec<Found> {
         let titles = titles.into_iter().enumerate();
         if self.query.text.trim().is_empty() {
@@ -111,7 +103,6 @@ pub enum ActionStage {
 #[derive(Debug, PartialEq, Eq)]
 enum ActionKey {
     Stay,
-    /// Left to the filter field.
     Edit,
     Back,
     Run(String, String),
@@ -122,9 +113,6 @@ enum ActionKey {
 }
 
 impl ActionScreen {
-    /// The screen for the row `item`, whose result key is `key`, listing what its kind doesn't
-    /// hide; asking to confirm `confirmation` opens on that action's prompt, as Enter does on
-    /// an action that needs one, hidden or not.
     fn new(key: String, mut item: dupin_core::Item, confirmation: Option<String>) -> Option<Self> {
         item.actions
             .retain(|action| action.is_listed() || confirmation.as_ref() == Some(&action.id));
@@ -174,7 +162,6 @@ impl ActionScreen {
         true
     }
 
-    /// What narrows the stage's list; a confirmation has none.
     pub fn filter(&self) -> Option<&Filter> {
         match &self.stage {
             ActionStage::List => Some(&self.filter),
@@ -191,7 +178,6 @@ impl ActionScreen {
         }
     }
 
-    /// The titles of the rows the stage lists before its filter.
     fn titles(&self) -> Vec<&str> {
         match &self.stage {
             ActionStage::List => self
@@ -212,14 +198,12 @@ impl ActionScreen {
         }
     }
 
-    /// The rows the stage shows, in order.
     pub fn found(&self) -> Vec<Found> {
         self.filter()
             .map(|filter| filter.find(self.titles()))
             .unwrap_or_default()
     }
 
-    /// Select the row at `index` of the unfiltered list, if the filter finds it.
     fn select(&mut self, index: usize) {
         if let Some(selected) = self.found().iter().position(|found| found.index == index)
             && let Some(filter) = self.filter_mut()
@@ -228,8 +212,6 @@ impl ActionScreen {
         }
     }
 
-    /// Replace the Send to… rows, which web searches join while they are shown, without moving
-    /// the selection off its row.
     fn replace_receivers(&mut self, next: Vec<ItemAction>) {
         let found = self.found();
         let ActionStage::Receivers { actions, filter } = &mut self.stage else {
@@ -294,8 +276,6 @@ impl ActionScreen {
         }
         let mods = ev.mods;
         match key {
-            // A held key that reaches the start stops there rather than leave the screen and
-            // go on to edit the search.
             Key::Left if !(mods.cmd || mods.ctrl || mods.alt || mods.shift) => {
                 let query = &filter.query;
                 if query.anchor != 0 || query.focus != 0 {
@@ -401,7 +381,6 @@ impl Ui {
         }
     }
 
-    /// What was typed narrows the action screen's list to its best match.
     pub(super) fn filter_edited(&mut self, tx: &mut Tx) -> bool {
         let Some(filter) = self.action_screen.as_mut().and_then(ActionScreen::filter_mut) else {
             return false;
@@ -597,8 +576,6 @@ impl Ui {
         if held.is_some() || screen.item.payload.nonblank_text().is_none() {
             return;
         }
-        // The catalogues aren't loaded, are being filled, or were loaded for other settings, so
-        // their web searches join the list once a package has answered, as typing waits for them.
         let key = screen.key.clone();
         let me = self.me.clone();
         let running = self.running.clone();
@@ -645,8 +622,6 @@ impl Ui {
         self.apply(effects, tx);
     }
 
-    /// Whether the open action screen takes the key or leaves it to the field; `None` without
-    /// one.
     pub(super) fn action_screen_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> Option<bool> {
         let screen = self.action_screen.as_mut()?;
         match screen.key(ev, tx.key_repeat()) {

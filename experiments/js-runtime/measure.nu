@@ -80,7 +80,6 @@ def size [work: path, root: path]: nothing -> record {
     let lock = open --raw ($snapshots | path join baseline flake.lock) | from json
     let root_node = $lock.nodes | get $lock.root
     let nixpkgs = $lock.nodes | get $root_node.inputs.nixpkgs | get locked
-    # A later build may trigger GC, so every package output keeps a root in the run directory.
     let outputs = $labels | each {|label|
         {label: $label, out: (build $label ($snapshots | path join $label) $work)}
     }

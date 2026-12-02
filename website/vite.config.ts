@@ -9,11 +9,9 @@ import { japaneseFont } from './src/fonts/index.ts';
 import { repo, siteName, siteUrl } from './src/site.ts';
 
 const oxContentOptions = {
-	// The documentation is the Markdown in the repository's docs/, rendered as it is on GitHub.
 	srcDir: '../docs',
 	transformers: [docsLinks(path.resolve(import.meta.dirname, '..'))],
 	search: { limit: 40 },
-	// Where `cf build` puts the site's static assets, which the search index is one of.
 	outDir: '.cloudflare/output/v1/workers/default/assets',
 	docs: false,
 	icons: { include: ['src/**/*.{css,ts,svelte}'] },
@@ -47,6 +45,5 @@ export default defineConfig({
 		}),
 	],
 	build: { rollupOptions: { input: 'index.html' } },
-	// The site reads the logo and VERSION from the repository root, one level up.
 	server: { fs: { allow: ['..'] } },
 });

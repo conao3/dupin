@@ -1,7 +1,3 @@
-//! `up_key` and `down_key`: chords the panel's lists take as ↑ and ↓, for keyboards without
-//! arrow keys. They act before the panel's own keys, so they may only name chords nothing in
-//! the panel, its search field or a global shortcut uses.
-
 use dupin_core::Config;
 use rune::{Key, KeyEvent, PhysicalKeyCode, Shortcut};
 
@@ -55,15 +51,12 @@ impl ListKey {
     }
 }
 
-/// The list key `shortcut` is in `config`, if it is one.
 pub fn holding(config: &Config, shortcut: &Shortcut) -> Option<ListKey> {
     ListKey::ALL
         .into_iter()
         .find(|key| key.shortcut(config).as_ref() == Some(shortcut))
 }
 
-/// Why `shortcut` can't be `key`, in words: the panel or its field already uses it, or a
-/// global shortcut or the other list key does.
 pub fn problem(config: &Config, key: ListKey, shortcut: &Shortcut) -> Option<String> {
     let keys = shortcut.keycaps().join("");
     if shortcut.require_modifier().is_err() {
@@ -77,7 +70,6 @@ pub fn problem(config: &Config, key: ListKey, shortcut: &Shortcut) -> Option<Str
     crate::hotkey::holder(&others, shortcut, None).map(|holder| format!("{keys} is assigned to {holder}."))
 }
 
-/// What the panel or its search field does with `shortcut`, if it does anything.
 fn reserved(shortcut: &Shortcut) -> Option<&'static str> {
     use PhysicalKeyCode::*;
     let m = shortcut.modifiers();
@@ -93,8 +85,6 @@ fn reserved(shortcut: &Shortcut) -> Option<&'static str> {
     }
 }
 
-/// Whether `config`'s list keys are usable: each a chord, neither one the panel, its field, a
-/// global shortcut or the other already uses.
 pub fn check(config: &Config) -> Result<(), String> {
     for key in ListKey::ALL {
         let accelerator = key.accelerator(config);
@@ -110,9 +100,6 @@ pub fn check(config: &Config) -> Result<(), String> {
     Ok(())
 }
 
-/// ↑ or ↓ for `ev` when it is one of `config`'s list keys. They are recorded as the key's
-/// position, as global shortcuts are, so they match by the physical key, not the character it
-/// types on the current layout.
 pub fn arrow(config: &Config, ev: &KeyEvent, physical: Option<PhysicalKeyCode>) -> Option<Key> {
     let physical = physical?;
     ListKey::ALL.into_iter().find_map(|key| {

@@ -1,10 +1,5 @@
 name: Website Preview Cleanup
 
-# Deletes a closed pull request's dupin.app Preview. It has no path filter, unlike Website,
-# because a pull request can drop the changes that gave it a Preview before it closes, and it
-# runs on pull_request_target because pull_request skips a pull request that conflicts with its
-# base. It checks out the base branch, never the pull request's code.
-
 on:
   pull_request_target: # zizmor: ignore[dangerous-triggers]
     types: [closed]
@@ -12,20 +7,16 @@ on:
 permissions: {}
 
 concurrency:
-  # Website's group for the same pull request, so a Preview upload still running is cancelled
-  # before its deletion.
   group: website-pr-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
   delete-preview:
-    # A pull request from a fork gets no secrets, so it never had a Preview.
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 10
     permissions:
       contents: read
-      # setup-nix's Hestia cache checks for evicted packs up front.
       actions: read
     steps:
       - name: Check for Cloudflare credentials
@@ -47,7 +38,6 @@ jobs:
         uses: ./.github/actions/setup-nix-cache
       - if: steps.credentials.outputs.ready == 'true'
         run: nix profile install --inputs-from . nixpkgs#nodejs nixpkgs#pnpm_12 nixpkgs#just
-      # Most pull requests never changed the site, so a Preview that isn't there is not an error.
       - name: Delete the pull request's Preview
         if: steps.credentials.outputs.ready == 'true'
         shell: bash

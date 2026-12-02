@@ -1,9 +1,3 @@
-//! The host side of the extension `http` capability.
-//!
-//! The broker calls [`HttpService::fetch`] with a guest's [`Request`] and the [`HttpScope`] the
-//! user granted that installation. The service never prompts, stores grants or knows which
-//! extension is asking: consent, revocation and delivery belong to the broker.
-
 use std::fmt;
 use std::net::{IpAddr, ToSocketAddrs};
 use std::path::PathBuf;
@@ -25,7 +19,6 @@ pub use url::Origin;
 
 use url::{Host, Url};
 
-/// An HTTP method an extension may use.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Method {
     Get,
@@ -38,7 +31,6 @@ pub enum Method {
 }
 
 impl Method {
-    /// Parses a method name, ignoring ASCII case as `fetch` does.
     pub fn parse(name: &str) -> Result<Self, HttpError> {
         Ok(match name.to_ascii_uppercase().as_str() {
             "GET" => Self::Get,
@@ -69,14 +61,12 @@ impl Method {
     }
 }
 
-/// One granted origin and the methods allowed against it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HttpRule {
     pub origin: Origin,
     pub methods: Vec<Method>,
 }
 
-/// What an installation may reach: the manifest's `capabilities.http` entries the user granted.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HttpScope {
     rules: Vec<HttpRule>,
@@ -94,7 +84,6 @@ impl HttpScope {
         Self { rules }
     }
 
-    /// Reads the manifest shape, `[{ "origin": "https://…", "methods": ["GET"] }]`.
     pub fn from_manifest(value: &serde_json::Value) -> Result<Self, String> {
         let raw: Vec<RawRule> = serde_json::from_value(value.clone()).map_err(|e| format!("`http`: {e}"))?;
         let mut rules = Vec::with_capacity(raw.len());
@@ -125,7 +114,6 @@ impl HttpScope {
     }
 }
 
-/// A guest's request, as the broker decoded it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Request {
     pub method: Method,
@@ -145,11 +133,9 @@ impl Request {
     }
 }
 
-/// A completed response. `headers` have lowercase names, without cookies or hop-by-hop fields.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Response {
     pub status: u16,
-    /// The final URL, after redirects.
     pub url: String,
     pub redirected: bool,
     pub headers: Vec<(String, String)>,
@@ -161,7 +147,6 @@ impl Response {
         (200..300).contains(&self.status)
     }
 
-    /// The first value of a header, by case-insensitive name.
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers
             .iter()
@@ -169,20 +154,17 @@ impl Response {
             .map(|(_, value)| value.as_str())
     }
 
-    /// The body as UTF-8 text, without a byte-order mark.
     pub fn text(&self) -> Result<&str, HttpError> {
         let body = self.body.trim_prefix(b"\xef\xbb\xbf");
         std::str::from_utf8(body).map_err(|e| HttpError::InvalidBody(format!("the body is not UTF-8: {e}")))
     }
 
-    /// The body parsed as JSON. Nesting is capped by `serde_json`'s recursion limit.
     pub fn json(&self) -> Result<serde_json::Value, HttpError> {
         serde_json::from_str(self.text()?)
             .map_err(|e| HttpError::InvalidBody(format!("the body is not JSON: {e}")))
     }
 }
 
-/// Bounds on one fetch, redirects included. The broker may lower them per call.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Limits {
     pub total_time: Duration,
@@ -213,8 +195,6 @@ pub struct HttpConfig {
     pub user_agent: String,
     pub limits: Limits,
     pub private_networks: PrivateNetworks,
-    /// The curl executable. Dupin already fetches currency rates and updates through the system
-    /// curl, so the capability adds no TLS stack to the binary.
     pub curl: PathBuf,
 }
 
@@ -229,7 +209,6 @@ impl Default for HttpConfig {
     }
 }
 
-/// Cancels a fetch from another thread. Cloning shares the token.
 #[derive(Clone, Debug, Default)]
 pub struct CancelToken(Arc<AtomicBool>);
 
@@ -268,7 +247,6 @@ pub enum HttpError {
 }
 
 impl HttpError {
-    /// A stable code for the guest's error object.
     pub fn code(&self) -> &'static str {
         match self {
             Self::InvalidRequest(_) => "invalid-request",
@@ -336,8 +314,6 @@ pub struct HttpService {
     loopback: bool,
 }
 
-/// Request headers a guest can't set: the transport owns framing, the connection and the host,
-/// and servers attribute extension traffic to Dupin by its user agent.
 const FORBIDDEN_REQUEST_HEADERS: &[&str] = &[
     "connection",
     "content-length",
@@ -351,7 +327,6 @@ const FORBIDDEN_REQUEST_HEADERS: &[&str] = &[
     "user-agent",
 ];
 
-/// Response headers a guest never sees: cookies would be ambient state, the rest is transport.
 const HIDDEN_RESPONSE_HEADERS: &[&str] = &[
     "connection",
     "keep-alive",
@@ -373,7 +348,6 @@ impl HttpService {
         }
     }
 
-    /// Lets tests reach a local server through a fixed resolver. Never compiled into Dupin.
     #[cfg(test)]
     fn for_tests(config: HttpConfig, resolve: Arc<Resolve>) -> Self {
         Self {
@@ -383,11 +357,6 @@ impl HttpService {
         }
     }
 
-    /// Fetches `request` within `scope`, following redirects that stay inside it.
-    ///
-    /// Every hop is checked against the scope and its resolved addresses against the address
-    /// policy, and curl connects only to the addresses that were checked. Blocks the calling
-    /// thread until the response is complete, a limit is hit or `cancel` fires.
     pub fn fetch(
         &self,
         request: Request,
@@ -471,7 +440,6 @@ impl HttpService {
             }
             redirects += 1;
             let next = url.join(location).map_err(HttpError::InvalidRedirect)?;
-            // Fetch's rules: 303 becomes GET, and so does a POST answered with 301 or 302.
             if (raw.status == 303 && method != Method::Head)
                 || (matches!(raw.status, 301 | 302) && method == Method::Post)
             {
@@ -542,7 +510,6 @@ impl HttpService {
         if addresses.is_empty() {
             return Err(HttpError::Dns(format!("{host} has no addresses")));
         }
-        // Every record must pass: curl may use any of them, and a mixed answer is a rebinding tell.
         for ip in &addresses {
             let class = address::classify(*ip);
             if !address::allowed(class, self.config.private_networks, self.loopback) {
@@ -565,7 +532,6 @@ impl HttpService {
         let (sender, receiver) = mpsc::channel();
         let resolve = Arc::clone(&self.resolve);
         let owned = name.to_owned();
-        // getaddrinfo can't be interrupted; a timed-out lookup finishes on its own thread.
         thread::spawn(move || {
             let _ = sender.send(resolve(&owned, port));
         });

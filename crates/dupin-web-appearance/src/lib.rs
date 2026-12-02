@@ -1,7 +1,3 @@
-//! The website's Appearance demo: Settings → Appearance as the app draws it (`dupin-settings`),
-//! over a theme and backdrop kept in memory instead of config.toml. Picking a backdrop runs the
-//! app's own shader (`dupin-shader`, `dupin-backdrop`) in the preview.
-
 mod preview;
 
 use std::sync::Arc;
@@ -17,16 +13,11 @@ use rune::{AppSpec, Color, Cx, El, Key, KeyEvent, PopupItem, PopupMenu, Tx, row}
 
 const FLOW: &str = "flow";
 const OFF: &str = "off";
-/// Where a Mac keeps the shaders folder, which a browser has none of.
 const SHADERS_FOLDER: &str = "~/.config/dupin/shaders";
-/// The families Rune's web build embeds, as the Font menu's installed ones.
 const FAMILIES: [&str; 2] = ["Inter", "IBM Plex Mono"];
-/// The first and last controls Tab reaches, past which it goes on to the page around the demo:
-/// the preview's appearance, whose selected segment takes Tab, and the Backdrop menu.
 const FIRST_STOP: &str = "preview-appearance";
 const LAST_STOP: &str = "backdrop-trigger";
 
-/// An example shader: the `backdrop` config.toml would name it by, its title and its module.
 struct Example {
     pick: String,
     title: &'static str,
@@ -39,10 +30,7 @@ struct Demo {
     preview_dark: Option<bool>,
     flow: Arc<str>,
     examples: Vec<Example>,
-    /// When the backdrop was picked, which its shader's entrance plays from.
     shown_at: f64,
-    /// Whether the page shows the demo. The backdrop animates only while it does, as the app's
-    /// does only while its panel shows.
     on_screen: bool,
 }
 
@@ -53,7 +41,6 @@ impl Default for Demo {
             .filter_map(|(name, title, source)| {
                 let module = dupin_shader::compile(source, dupin_shader::naga_only).ok()?;
                 Some(Example {
-                    // As the app's Settings names its copy of an example beside config.toml.
                     pick: format!("shaders/{name}.wgsl"),
                     title,
                     module,
@@ -62,7 +49,6 @@ impl Default for Demo {
             .collect();
         Demo {
             theme: Theme::default(),
-            // The app starts with no backdrop; the page starts with one so there is one to see.
             backdrop: Backdrop::Flow,
             preview_dark: None,
             flow: dupin_shader::builtin(),
@@ -78,7 +64,6 @@ impl Demo {
         self.examples.iter().find(|e| e.pick == pick)
     }
 
-    /// The module the preview's backdrop draws, `None` for no backdrop.
     fn module(&self) -> Option<&Arc<str>> {
         match &self.backdrop {
             Backdrop::Flow => Some(&self.flow),
@@ -87,7 +72,6 @@ impl Demo {
         }
     }
 
-    /// The Backdrop menu's answer: the id of the item picked, as `pick_backdrop` listed it.
     fn set_backdrop(&mut self, id: &str, tx: &mut Tx) {
         self.backdrop = match id {
             FLOW => Backdrop::Flow,
@@ -116,7 +100,6 @@ impl Host for Demo {
         None
     }
 
-    /// The preview takes a new radius at once, so nothing waits for a relaunch.
     fn active_radius(&self) -> u16 {
         self.theme.corner_radius
     }
@@ -151,7 +134,6 @@ impl Host for Demo {
         .to_owned()
     }
 
-    /// The app's menu without what only a Mac has: files in the shaders folder and packages.
     fn pick_backdrop(&mut self, tx: &mut Tx) {
         let selected = match &self.backdrop {
             Backdrop::Flow => FLOW,
@@ -186,7 +168,6 @@ fn view(s: &Demo, cx: &mut Cx<Demo>) -> El {
 }
 
 fn page(s: &Demo, cx: &mut Cx<Demo>) -> El {
-    // dupin.app is always dark, so Settings is too, whatever the visitor's system shows.
     let dark = true;
     let k = rune_theme_opencode::kit(dark);
     let hair = 1.0 / cx.env().scale;
@@ -198,9 +179,6 @@ fn page(s: &Demo, cx: &mut Cx<Demo>) -> El {
         .child(page_panel(k, hair, "Appearance", None, None, body).ml(8.0))
 }
 
-/// Rune keeps Tab inside its app, wrapping from the last control to the first, so a keyboard
-/// user who tabbed into the demo couldn't tab on down the page. Past either end, Tab is the
-/// page's instead.
 fn leave_on_tab(_: &mut Demo, ev: &KeyEvent, tx: &mut Tx) -> bool {
     let mods = ev.mods;
     if ev.key != Key::Tab || mods.alt || mods.ctrl || mods.cmd || mods.logo {
@@ -214,9 +192,6 @@ fn leave_on_tab(_: &mut Demo, ev: &KeyEvent, tx: &mut Tx) -> bool {
     true
 }
 
-/// The control Tab lands on as it comes into the demo: from above, the preview appearance's
-/// selected segment, as Tab picks within a group; with `back` (Shift+Tab from below), the last
-/// stop. rune-kit keys a control's segments `segment<n>`, and the preview's is the page's first.
 #[cfg(any(test, target_arch = "wasm32"))]
 fn entry_stop(s: &Demo, back: bool) -> String {
     if back {
@@ -252,7 +227,6 @@ fn scene(rt: &Runtime<Demo>, still: bool) -> Option<Scene> {
     })
 }
 
-/// The effect slot the backdrop shader draws into, behind the preview panel's content.
 fn backdrop_slot(accent: Color, dark: bool) -> El {
     rune::effect(MARK)
         .key("backdrop")
@@ -269,7 +243,6 @@ mod page {
 
     use super::{Demo, entry_stop};
 
-    /// The canvas the page mounts the demo on.
     pub(super) const CANVAS: &str = "dupin-appearance";
 
     thread_local! {
@@ -288,13 +261,10 @@ mod page {
         fn leave_canvas(canvas: &str, back: bool);
     }
 
-    /// Tell the page Tab went past the demo's last control, or with `back` before its first.
     pub(super) fn leave(back: bool) {
         leave_canvas(CANVAS, back);
     }
 
-    /// The page calls this when Tab brings focus onto the canvas, with `back` for Shift+Tab from
-    /// below: Rune's own focus is still wherever it was left.
     #[wasm_bindgen]
     pub fn enter(back: bool) {
         APP.with(|slot| {
@@ -304,8 +274,6 @@ mod page {
         });
     }
 
-    /// Tells the demo whether the page shows it, so its backdrop stops drawing frames while it is
-    /// scrolled away.
     #[wasm_bindgen]
     pub fn set_on_screen(on_screen: bool) {
         APP.with(|slot| {

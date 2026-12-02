@@ -7,7 +7,6 @@ use crate::Error;
 
 pub(crate) const KEY_LEN: usize = 32;
 
-/// The 256-bit key every namespace's keys are derived from. It is zeroized when dropped.
 #[derive(Clone)]
 pub struct DataKey(Zeroizing<[u8; KEY_LEN]>);
 
@@ -18,7 +17,6 @@ impl DataKey {
         Ok(Self(bytes))
     }
 
-    /// Takes a key that was stored earlier; the slice must be exactly 32 bytes.
     pub fn from_slice(bytes: &[u8]) -> Result<Self, Error> {
         let bytes: [u8; KEY_LEN] = bytes
             .try_into()
@@ -26,7 +24,6 @@ impl DataKey {
         Ok(Self(Zeroizing::new(bytes)))
     }
 
-    /// For a [`KeyProvider`] that has to hand the key to its own store.
     pub fn as_bytes(&self) -> &[u8; KEY_LEN] {
         &self.0
     }
@@ -38,14 +35,10 @@ impl fmt::Debug for DataKey {
     }
 }
 
-/// Where the data key lives. It is asked once per [`crate::Storage`], and must create the key
-/// only when none exists: a provider that answers a locked or refused key store with a fresh
-/// key would make everything already stored unreadable.
 pub trait KeyProvider: Send + Sync {
     fn data_key(&self) -> Result<DataKey, Error>;
 }
 
-/// A key that lives only in memory, for tests and fixtures.
 #[derive(Debug, Clone)]
 pub struct MemoryKey(DataKey);
 
@@ -65,10 +58,6 @@ impl KeyProvider for MemoryKey {
     }
 }
 
-/// A key kept in a file only the user can read, for systems without a usable OS key store.
-/// Anyone who can read the file, or a backup that includes it alongside the data, can decrypt
-/// everything, so this is weaker than an OS key store. Keep it outside the [`crate::Storage`]
-/// root, where every name is a namespace's directory.
 #[derive(Debug, Clone)]
 pub struct FileKey {
     path: PathBuf,
@@ -93,7 +82,6 @@ impl KeyProvider for FileKey {
         }
         match crate::fs::create_new_private(&self.path, key.as_bytes()) {
             Ok(()) => Ok(key),
-            // Another process created it first; theirs is the key.
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => read_key_file(&self.path),
             Err(error) => Err(error.into()),
         }

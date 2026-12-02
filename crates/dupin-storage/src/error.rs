@@ -4,33 +4,15 @@ use std::io;
 #[derive(Debug)]
 pub enum Error {
     Io(io::Error),
-    /// The key provider couldn't supply the data key.
     Key(String),
-    /// The namespace was written with another data key. Nothing was read or removed.
     WrongKey,
-    /// The stored data was written by a newer Dupin in a format this build can't read.
-    /// Nothing was read or removed.
     NewerFormat,
-    /// Another `Store` for this namespace is open, in this process or another.
     Busy,
     InvalidNamespace(String),
     InvalidLimits(&'static str),
-    /// A record, or one of its blobs, is larger than the namespace allows.
-    TooLarge {
-        bytes: u64,
-        limit: u64,
-    },
-    TooManyBlobs {
-        count: usize,
-        limit: usize,
-    },
-    /// [`crate::Store::put_within_limits`] found no room: storing the record would leave the
-    /// namespace holding `entries` records and `bytes` bytes, past its limits.
-    QuotaExceeded {
-        entries: usize,
-        bytes: u64,
-    },
-    /// The item failed authentication or couldn't be parsed; it has been dropped.
+    TooLarge { bytes: u64, limit: u64 },
+    TooManyBlobs { count: usize, limit: usize },
+    QuotaExceeded { entries: usize, bytes: u64 },
     Corrupt(String),
     NotFound,
     Json(serde_json::Error),

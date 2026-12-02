@@ -8,7 +8,6 @@ use objc2_core_graphics::{
 
 use super::*;
 
-/// A pasteboard that holds what a test put on it and logs every content read.
 #[derive(Default)]
 struct Fixture {
     types: Vec<String>,

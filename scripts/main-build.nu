@@ -1,11 +1,3 @@
-# The main build a pull request's measurements are compared with, shared by scripts/size.nu,
-# scripts/latency.nu and scripts/search-quality.nu: CI uploads each measurement as an artifact from every build, on main and
-# on pull requests, and a pull request is compared with the main build it merged onto.
-
-# The artifact `artifact` of the main build to compare `commit` with: the CI run of the main
-# commit a pull request's merge commit sits on (or, for any other commit, its merge base with
-# `branch`), or else the latest main run that uploaded one. `read` gets the path of `file` in it
-# and returns what to keep, before the download is removed. Nothing when no run has one.
 export def find-main-artifact [
     repo: string
     commit: string

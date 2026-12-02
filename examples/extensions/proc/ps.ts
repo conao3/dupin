@@ -1,24 +1,19 @@
 import { exec } from 'dupin';
 
-/** One process as `ps -o pid=,ppid=,uid=,user=,%cpu=,rss=,etime=,comm=` reports it. */
 export interface Process {
 	pid: number;
 	ppid: number;
 	uid: number;
 	user: string;
 	cpu: number;
-	/** Resident memory in KiB. */
 	rss: number;
-	/** Milliseconds since it started. */
 	elapsed: number;
-	/** The program it runs, by the path it was started with. */
 	path: string;
 	name: string;
 }
 
 const PROCESS = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+([\d.,]+)\s+(\d+)\s+(\S+)\s+(.+)$/u;
 
-/** `ps`'s `etime`, `[[dd-]hh:]mm:ss`, in milliseconds. */
 export function elapsed(text: string): number {
 	const [days, clock] = text.includes('-') ? text.split('-') : ['0', text];
 	const parts = clock.split(':').map(Number);
@@ -53,7 +48,6 @@ export function parseProcesses(stdout: string): Process[] {
 	return processes.sort((a, b) => a.pid - b.pid);
 }
 
-/** Each process's command line by PID, from `ps -o pid=,args=`. */
 export function parseCommands(stdout: string): Map<number, string> {
 	const commands = new Map<number, string>();
 	for (const line of stdout.split('\n')) {
@@ -63,7 +57,6 @@ export function parseCommands(stdout: string): Map<number, string> {
 	return commands;
 }
 
-/** Each process's working folder by PID, from `lsof -a -d cwd -F n`. */
 export function parseFolders(stdout: string): Map<number, string> {
 	const folders = new Map<number, string>();
 	let pid = 0;
@@ -74,15 +67,10 @@ export function parseFolders(stdout: string): Map<number, string> {
 	return folders;
 }
 
-/** Dupin itself, and the extension hosts it starts, which are its own executable. */
 export function isDupin(process: Pick<Process, 'name' | 'path'>): boolean {
 	return process.name.toLowerCase() === 'dupin' || process.path.includes('/Dupin.app/');
 }
 
-/**
- * The user Dupin runs as: the owner of the `ps` this listing ran, which Dupin started, or of
- * Dupin itself.
- */
 export function ownUid(processes: readonly Process[]): number | null {
 	const dupin = new Set(processes.filter(isDupin).map((process) => process.pid));
 	const listing = processes.find(
@@ -91,7 +79,6 @@ export function ownUid(processes: readonly Process[]): number | null {
 	return listing?.uid ?? processes.find(isDupin)?.uid ?? null;
 }
 
-/** Whether Dupin offers to signal it: the user's own, never launchd and never Dupin. */
 export function stoppable(process: Process, uid: number | null): boolean {
 	return process.pid > 1 && uid !== null && process.uid === uid && !isDupin(process);
 }
@@ -112,7 +99,6 @@ export function memory(kib: number): string {
 	return `${kib} KB`;
 }
 
-/** Signals `pid` through `profile`, once `identify` shows it still runs `path`. */
 export async function signal(
 	profile: 'terminate' | 'force-quit',
 	target: { pid: number; name: string; path: string },

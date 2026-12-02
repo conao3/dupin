@@ -16,7 +16,6 @@
 	let player = $state<RecordingDialog>();
 	const recording = (id: string) => recordings.find((feature) => feature.id === id);
 
-	// In the order the bento reads at every width; the grid areas below place each tile by its id.
 	const features: {
 		id: string;
 		title: string;
@@ -24,7 +23,6 @@
 		href: string;
 		icon?: string;
 		still?: Still;
-		// The home page recording a tile's Watch button opens.
 		watch?: string;
 	}[] = [
 		{
@@ -89,7 +87,6 @@
 		},
 	];
 
-	// The keys docs/philosophy.md lists as working everywhere.
 	const keys = ['↩', '⌘↩', '⌘K', '⌫', '?'];
 </script>
 
@@ -459,7 +456,6 @@
 		text-wrap: balance;
 	}
 
-	/* Each tile takes the grid area named after its id. */
 	.bento {
 		display: grid;
 		width: 100%;
@@ -476,11 +472,6 @@
 			'doorway doorway keys extensions';
 	}
 
-	/*
-	 * Twelve columns so a row's spans can follow its stills' aspect ratios: Answers (2.7:1) takes seven
-	 * and Extensions (1.9:1) five, which brings both stills to about the same height. Equal halves
-	 * would leave Answers some 80px short, stretched by the row into a gap.
-	 */
 	.feature-grid {
 		grid-template-columns: repeat(12, minmax(0, 1fr));
 		grid-template-areas:
@@ -496,7 +487,6 @@
 		display: flex;
 	}
 
-	/* Beside the tile's link rather than in it, since a link can't hold a button. */
 	.watch {
 		position: absolute;
 		top: 18px;
@@ -586,7 +576,6 @@
 		transform: translateY(-4px);
 	}
 
-	/* A tile wide enough sets its short still beside the text rather than under it. */
 	.feature-snapshots .tile {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
@@ -597,7 +586,6 @@
 		mask-image: none;
 	}
 
-	/* The doorway tile spans two rows that the tiles beside it size, so its steps spread to fill them. */
 	.loop {
 		display: flex;
 		flex-grow: 1;
@@ -745,7 +733,6 @@
 				'keys extensions';
 		}
 
-		/* Two columns are too narrow to balance Answers against Extensions, so each takes a row. */
 		.feature-grid {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 			grid-template-areas:

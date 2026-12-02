@@ -1,10 +1,3 @@
-//! The `dictionary` capability: looking a term up in the dictionaries this Mac has.
-//!
-//! Entries come as the dictionary wrote them, laid out as Markdown, and as structure
-//! (headword, pronunciation, senses grouped by part of speech with their examples, and labeled
-//! sections such as Origin), so a guest shows or renders them without parsing dictionary text.
-//! Lookups need no OS permission.
-
 use serde::Serialize;
 
 use crate::service::{ServiceError, bounded};
@@ -17,38 +10,27 @@ pub const MAX_GROUPS: usize = 32;
 pub const MAX_SENSES: usize = 64;
 pub const MAX_EXAMPLES: usize = 16;
 pub const MAX_SECTIONS: usize = 16;
-/// Each headword, definition, example and section text.
 pub const MAX_TEXT_BYTES: usize = 4096;
-/// The entry's own text, as much as an item copies.
 pub const MAX_DEFINITION_BYTES: usize = 16 * 1024;
-/// The laid-out entry, as much as a detail shows.
 pub const MAX_MARKDOWN_BYTES: usize = 32 * 1024;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Entry {
     pub headword: String,
-    /// The dictionary the entry came from, when the backend can tell.
     pub dictionary: Option<String>,
     pub pronunciation: Option<String>,
-    /// The definition as the dictionary wrote it.
     pub text: String,
-    /// The entry laid out as the bundled Dictionary shows it, without the headword and
-    /// pronunciation: each part of speech under a `###` heading with its numbered senses,
-    /// examples in italics and each labeled part under a `##` heading.
     pub markdown: String,
     pub groups: Vec<Group>,
     pub sections: Vec<Section>,
-    /// Whether the entry was cut to fit the bounds.
     pub truncated: bool,
 }
 
-/// The senses under one part of speech, or under none before the first.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Group {
     pub part_of_speech: Option<String>,
-    /// What comes before the numbered senses, such as inflections.
     pub note: Option<String>,
     pub senses: Vec<Sense>,
 }
@@ -58,11 +40,9 @@ pub struct Group {
 pub struct Sense {
     pub definition: String,
     pub examples: Vec<String>,
-    /// Sub-senses, one level deep.
     pub senses: Vec<Sense>,
 }
 
-/// A labeled part such as Phrases or Origin, as plain text.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Section {
@@ -70,7 +50,6 @@ pub struct Section {
     pub text: String,
 }
 
-/// A validated lookup.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Lookup {
     term: String,
@@ -118,9 +97,7 @@ impl Lookup {
     }
 }
 
-/// Where definitions come from: Dictionary Services on macOS, [`Fixture`] in tests.
 pub trait Dictionaries: Send + Sync {
-    /// Entries for `term` from the named dictionaries, or from the user's active ones.
     fn lookup(&self, term: &str, dictionaries: Option<&[String]>) -> Result<Vec<Entry>, ServiceError>;
 }
 
@@ -133,7 +110,6 @@ impl<D: Dictionaries> Dictionary<D> {
         Self { backend }
     }
 
-    /// The entries for the lookup, cut to the bounds. No entry is not an error.
     pub fn lookup(&self, lookup: &Lookup) -> Result<Vec<Entry>, ServiceError> {
         let mut entries = self.backend.lookup(lookup.term(), lookup.dictionaries())?;
         entries.truncate(MAX_ENTRIES);
@@ -179,7 +155,6 @@ impl Entry {
     }
 }
 
-/// Bounds an entry, remembering whether anything was cut.
 struct Cut(bool);
 
 impl Cut {
@@ -222,7 +197,6 @@ impl Cut {
     }
 }
 
-/// Fixed entries, each answering its headword (ignoring case) from the dictionary it names.
 #[derive(Clone, Debug, Default)]
 pub struct Fixture {
     pub entries: Vec<Entry>,

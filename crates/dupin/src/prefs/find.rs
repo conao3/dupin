@@ -1,4 +1,3 @@
-//! Search across settings pages, without invoking the matched controls.
 use std::{ops::Range, sync::OnceLock};
 
 use rune::{El, Key, KeyEvent, TextEdit, TextHighlight, Tx, col, icon, row, text, text_input};
@@ -156,7 +155,6 @@ const SETTINGS: &[(Page, &str, &str)] = &[
     ),
 ];
 
-// These controls are built only while the General page's disclosure is expanded.
 const GENERAL_ADVANCED: &[(Page, &str, &str)] = &[
     (
         Page::General,
@@ -176,8 +174,6 @@ const GENERAL_ADVANCED: &[(Page, &str, &str)] = &[
     (Page::General, "Relaunch Dupin", "restart reload config 再起動"),
 ];
 
-// Normalize width, case, and separators; a query such as "ＣＯＲＮＥＲ-radius"
-// behaves like "corner radius". Search is local and does not touch the filesystem.
 fn folded_chars(value: &str) -> impl Iterator<Item = char> + '_ {
     value
         .nfkc()
@@ -203,8 +199,6 @@ fn page_words(page: Page) -> &'static str {
         Page::Appearance => "look style 外観 見た目",
         Page::Extensions => "plugin 拡張機能",
         Page::Permissions => "privacy 権限",
-        // Status loads when Sync opens. These terms can always reach the pane, even
-        // before the current controls can be indexed.
         Page::Sync => "devices vault synchronize turn on off join another Mac folder 同期",
         Page::Updates => "version 更新 アップデート",
     }
@@ -694,8 +688,6 @@ mod tests {
         runtime.frame(0.0);
         assert!(runtime.find("page-extensions-matches").is_some());
         assert!(runtime.find("page-search-matches").is_none());
-        // Checking the destination here avoids opening macOS permissions / pasteboard
-        // from the headless test process; the control itself is exercised in the page tests.
         runtime.update(|state, _| {
             let hit = results(state)
                 .into_iter()

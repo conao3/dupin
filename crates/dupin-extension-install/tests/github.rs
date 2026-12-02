@@ -1,7 +1,3 @@
-//! Installs `github:` sources from a loopback server that answers as GitHub's REST API and
-//! archive host do, with tarballs `git archive` makes from fixture repositories or that the tests
-//! write by hand; nothing here touches the network or needs Git to install.
-
 use dupin_spawn::Command;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
@@ -12,7 +8,6 @@ use std::time::Duration;
 
 use dupin_extension_install::{Error, Git, GitHub, Installer, Lock, LockStore, content_hash, guard_path};
 
-/// The list in a JSON file, so each installer a test makes for one name shares it.
 struct FileLock(PathBuf);
 
 impl LockStore for FileLock {
@@ -99,7 +94,6 @@ struct Seen {
 
 type Routes = Arc<Mutex<HashMap<String, Response>>>;
 
-/// A loopback HTTP server answering from `routes` by path and query, 404 otherwise.
 struct Server {
     port: u16,
     routes: Routes,
@@ -184,13 +178,10 @@ fn serve(stream: TcpStream, routes: &Routes, log: &Mutex<Vec<Seen>>) {
     let _ = stream.write_all(&response.body);
 }
 
-/// A fixture repository, published to the server as GitHub would show it.
 struct Fixture {
     root: tempfile::TempDir,
     repo: PathBuf,
     server: Server,
-    /// Where the API sends tarball downloads: another host name for the same server, so the
-    /// token's scope can be checked.
     archive_origin: String,
 }
 
@@ -233,7 +224,6 @@ impl Fixture {
         }
     }
 
-    /// An installer that can't run Git at all.
     fn without_git(&self, name: &str) -> Installer {
         let mut installer = self.installer(name, None);
         installer.git.program = self.root.path().join("no-git-here");
@@ -273,8 +263,6 @@ impl Fixture {
         format!("/repos/{OWNER}/{REPO}")
     }
 
-    /// Answers for every ref and commit of the repository as it is now, with `padding` more
-    /// lightweight tags on its first commit.
     fn publish_with_tags(&self, padding: usize) {
         self.publish();
         let first = git(&self.repo, &["rev-list", "--max-parents=0", "HEAD"]);
@@ -307,7 +295,6 @@ impl Fixture {
             .collect()
     }
 
-    /// Answers for every ref and commit of the repository as it is now.
     fn publish(&self) {
         let base = self.repo_path();
         self.server
@@ -392,7 +379,6 @@ impl Fixture {
         }
     }
 
-    /// Answers GitHub's comparison of the branch or tag `base` with `commit`.
     fn compare(&self, base: &str, commit: &str, status: &str) {
         self.server.set(
             format!("{}/compare/{base}...{commit}", self.repo_path()),
@@ -438,7 +424,6 @@ impl Fixture {
         self.serve_archive(commit, archive);
     }
 
-    /// Serves `archive` as GitHub's tarball of `commit`, through the API's redirect.
     fn serve_archive(&self, commit: &str, archive: Vec<u8>) {
         let codeload = format!("/codeload/{OWNER}/{REPO}/legacy.tar.gz/{commit}");
         self.server.set(
@@ -459,7 +444,6 @@ impl Fixture {
         );
     }
 
-    /// Replaces what GitHub lists for `commit`'s tree.
     fn serve_tree(&self, commit: &str, tree: Value) {
         self.server.set(
             format!("{}/git/trees/{commit}?recursive=1", self.repo_path()),
@@ -507,7 +491,6 @@ fn a_pinned_commit_must_be_one_the_repository_publishes() {
     git(&fixture.repo, &["switch", "--quiet", "main"]);
     git(&fixture.repo, &["branch", "--quiet", "-D", "fork", "released"]);
     fixture.publish();
-    // GitHub serves a fork's commits through the repository it was forked from.
     fixture.publish_commit(&forked);
     fixture.compare("main", &forked, "ahead");
 
@@ -735,7 +718,6 @@ fn files_the_archive_drops_or_rewrites_are_refused() {
     assert!(leftovers(&installer).is_empty());
 }
 
-/// One tar entry, written as `git archive` would but with whatever the test needs.
 struct Entry<'a> {
     path: &'a str,
     kind: u8,
@@ -1092,8 +1074,6 @@ fn a_connection_timeout_is_told_apart_from_a_slow_download() {
 
 const SEARCH_ALL: &str = "/search/repositories?q=topic%3Adupin-extension&sort=stars&order=desc&per_page=20";
 
-/// A [`GitHub`] whose API and raw hosts are one loopback server under two host names, so the
-/// token's scope can be checked.
 fn searcher(server: &Server, token: Option<&str>) -> GitHub {
     GitHub {
         api: server.origin(),

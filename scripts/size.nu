@@ -1,20 +1,11 @@
 #!/usr/bin/env nu
 
-# How big Dupin.app is, and how a pull request changes that.
-#
-# `measure` writes the sizes of a built bundle as JSON; CI uploads it from every build as the
-# `size` artifact. `report` renders a pull request's sizes against those of the main build it
-# merged onto, as the Markdown of the Size comment workflow's comment. It reports growth and
-# never fails on it. See docs/development.md, "App size".
-
 use main-build.nu find-main-artifact
 
 def main []: nothing -> nothing {
     help main
 }
 
-# Each figure, in the order the report lists them. The labels live here rather than in the
-# measured JSON, which a pull request's own code writes.
 export const METRICS = [
     [key, label];
     [zip, "Dupin.zip, as distributed"]
@@ -27,7 +18,6 @@ export const METRICS = [
     [other, "Everything else"]
 ]
 
-# Growth the report marks: more than either of these.
 export const NOTABLE_PERCENT = 1
 export const NOTABLE_BYTES = 102400
 const MARKER = "<!-- dupin-size -->"
@@ -68,7 +58,6 @@ def "main report" [
     }
 }
 
-# The size of every file in the bundle, by the part of it the report lists.
 export def parts [app: path]: nothing -> record {
     let files = do {
         cd $app
@@ -114,7 +103,6 @@ def part-of [path: string]: nothing -> string {
     }
 }
 
-# The zip the release ships, made the way scripts/package-app.nu makes it.
 def zip-size [app: path]: nothing -> int {
     let directory = mktemp --directory
     let zip = $directory | path join Dupin.zip
@@ -124,9 +112,6 @@ def zip-size [app: path]: nothing -> int {
     $bytes
 }
 
-# `measure`'s JSON, holding only what the report reads, each figure a whole number of bytes.
-# The report reads a pull request's JSON with a token that can comment, so a name it prints
-# must be one a bundled extension could have.
 export def checked []: any -> record {
     let measured = $in
     let commit = $measured | get --optional commit | default ""
@@ -157,14 +142,11 @@ export def checked []: any -> record {
     {commit: $commit, sizes: $sizes, extensions: $extensions}
 }
 
-# The main build to compare `commit`'s sizes with (scripts/main-build.nu), with its sizes as
-# `measured`. Nothing when there is none.
 export def find-baseline [repo: string, commit: string, branch: string]: nothing -> any {
     find-main-artifact $repo $commit $branch size size.json {|file| open $file | checked }
     | if $in == null { null } else { rename --column {data: measured} }
 }
 
-# The comment's Markdown. `baseline` is `find-baseline`'s record, or nothing.
 export def render [measured: record, baseline, context: record]: nothing -> string {
     let short = {|commit|
         $commit | str substring 0..6
@@ -220,7 +202,6 @@ def row [label: string, was, now]: nothing -> string {
     $"| ($label) | (do $cell $was) | (do $cell $now) | ($change.text)($mark) |"
 }
 
-# How `now` differs from `was`, in bytes and percent, and whether it is growth to mark.
 export def change [was, now]: nothing -> record {
     if $was == null or $now == null {
         return {text: "–", notable: false}

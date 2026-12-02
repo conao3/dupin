@@ -6,9 +6,6 @@ use super::{Busy, Ui, query::mark_session_query};
 
 impl Ui {
     pub(super) fn apply(&mut self, effects: Vec<Effect>, tx: &mut Tx) {
-        // Rune animates a key's commit but lands typing and what no key in the panel caused (a
-        // hotkey, an extension's answer, a search's results) at once; entering or leaving a
-        // command moves the same way whatever caused it, up to its first results.
         if entered(&mut self.entered, &self.session) {
             self.entering = self.on_screen();
             if self.entering {
@@ -135,7 +132,6 @@ impl Ui {
             }
         }
         self.sync_forms(tx);
-        // The selected row may have changed, and with it the preview its detail shows.
         self.fetch_icons();
         mark_session_query(&mut self.query, &self.session);
     }
@@ -181,7 +177,6 @@ impl Ui {
     }
 }
 
-/// Whether the session shows another command than `shown`, which it then becomes.
 fn entered(shown: &mut CommandId, session: &Session) -> bool {
     if session.command_id() == shown {
         return false;
@@ -206,7 +201,6 @@ mod tests {
         .unwrap()
     }
 
-    /// The main search for `query`, answered by one app.
     fn typed(session: &mut Session, query: &str) {
         let generation = session
             .set_query(query)
@@ -234,8 +228,6 @@ mod tests {
         session.deliver_from(apps, Delivery::Done { generation });
     }
 
-    /// What the panel moves between as `enter` takes it into a command: whether it animates the
-    /// change, and the commands whose results lists, keyed by command, it swaps.
     fn transition(enter: impl FnOnce(&mut Session)) -> (bool, CommandId, CommandId) {
         let mut session = session();
         let mut shown = session.command_id().clone();

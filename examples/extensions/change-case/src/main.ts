@@ -9,8 +9,6 @@ const CASES = [
 	['CONSTANT_CASE', constantCase],
 ] as const;
 
-// Dupin refuses the whole answer when one row breaks a limit, so a long conversion keeps its
-// full text for Copy and shows a shortened title.
 const MAX_TITLE_BYTES = 512;
 const MAX_TEXT_BYTES = 16 * 1024;
 
@@ -35,7 +33,6 @@ function charBytes(char: string): number {
 	return point < 0x80 ? 1 : point < 0x800 ? 2 : point < 0x10000 ? 3 : 4;
 }
 
-/** `text`, or as much of it as fits in `limit` bytes with an ellipsis. */
 function clip(text: string, limit: number): string {
 	if (utf8Length(text) <= limit) return text;
 	const ellipsis = '…';

@@ -24,7 +24,6 @@ pub struct Icons {
     pub icon: fn(&Icon, SymbolSize, Color) -> Option<Pixels>,
 }
 
-/// The search icon on a system without the default symbol.
 const FALLBACK_SEARCH_GLYPH: &str = "⌕";
 
 pub struct ResolvedTheme {
@@ -73,10 +72,6 @@ impl ResolvedTheme {
             search_icon: theme.search_icon.clone(),
         }
     }
-    /// What stands before the query field while no command's chip does, in a slot as wide as a
-    /// symbol's square so the field starts at the same place whatever the icon. Text is centred
-    /// in it and may widen it rather than be cut. A symbol the system lacks falls back to the
-    /// default symbol, and text stands in only when the system lacks that too.
     pub fn search_icon(&self, icons: Icons) -> El {
         let size = SymbolSize {
             square: FIELD.square * self.scale,
@@ -117,7 +112,6 @@ impl ResolvedTheme {
     }
 }
 
-/// `tok::Family::Named` holds a `&'static str`: leak each distinct configured name once.
 fn intern(name: &str) -> &'static str {
     static NAMES: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
     let mut names = NAMES.lock().unwrap_or_else(|e| e.into_inner());

@@ -1,8 +1,3 @@
-//! TypeScript that runs once its types are erased. Every type-only span is replaced by spaces of
-//! the same length, keeping line breaks, so a line and column QuickJS reports in the result is
-//! the same in the author's file and no source map is needed. Syntax that only a compiler can
-//! turn into JavaScript, such as `enum`, is rejected instead. Nothing is type-checked.
-
 use oxc_allocator::Allocator;
 use oxc_ast::ast::*;
 use oxc_ast_visit::{Visit, walk};
@@ -15,8 +10,6 @@ mod nesting;
 
 const NEEDS_BUILD: &str = "typescript-needs-build";
 
-/// Whether the package file `name` is TypeScript that Dupin erases, rather than a declaration
-/// file, which only describes types.
 pub(crate) fn is_typescript(name: &str) -> bool {
     let module = [".ts", ".mts", ".tsx"]
         .iter()
@@ -27,14 +20,9 @@ pub(crate) fn is_typescript(name: &str) -> bool {
     module && !declaration
 }
 
-/// The stack an erasure needs besides its nesting.
 const STACK_BASE_BYTES: usize = 256 * 1024;
-/// Twice the most stack that oxc's parser and the eraser's walk took for a byte of source,
-/// measured over every kind of nesting, so no file can overflow it. A level of nesting takes
-/// at least a byte.
 const STACK_BYTES_PER_SOURCE_BYTE: usize = if cfg!(debug_assertions) { 4096 } else { 2048 };
 
-/// `source`, the package file `name`, as JavaScript with every TypeScript-only span blanked.
 pub(crate) fn erase(name: &str, source: &str) -> Result<String, Diagnostic> {
     if let Some(offset) = nesting::too_deep(source.as_bytes()) {
         let (line, column) = position(source, offset as u32);
@@ -49,9 +37,6 @@ pub(crate) fn erase(name: &str, source: &str) -> Result<String, Diagnostic> {
         .at(line, column)
         .hint("Flatten deeply nested expressions, arrays, objects or types."));
     }
-    // oxc's parser recurses once per level of nesting and sets no limit of its own. Brackets
-    // are limited above, but a chain such as `!!!…1` or `a = a = …` nests without them, so the
-    // stack is sized to the source, which no nesting can overflow.
     let stack = source
         .len()
         .saturating_mul(STACK_BYTES_PER_SOURCE_BYTE)
@@ -110,7 +95,6 @@ fn erase_on_this_stack(name: &str, source: &str) -> Result<String, Diagnostic> {
     Ok(eraser.render())
 }
 
-/// The 1-based line and byte column of `offset`, counted as QuickJS counts them.
 fn position(source: &str, offset: u32) -> (u32, u32) {
     let before = &source.as_bytes()[..(offset as usize).min(source.len())];
     let line = before.iter().filter(|&&byte| byte == b'\n').count() + 1;
@@ -121,7 +105,6 @@ fn position(source: &str, offset: u32) -> (u32, u32) {
     (line as u32, (before.len() - line_start + 1) as u32)
 }
 
-/// TypeScript that has no JavaScript without a compiler's transform.
 #[derive(Clone, Copy, Debug)]
 enum Construct {
     Enum,
@@ -173,9 +156,7 @@ impl Construct {
 }
 
 enum Outcome {
-    /// JavaScript, possibly with type-only parts inside it.
     Keep,
-    /// Types alone, erased whole.
     Erase,
     Reject(Span, Construct),
 }
@@ -206,7 +187,6 @@ fn statement(statement: &Statement<'_>) -> Outcome {
 fn declaration(declaration: &Declaration<'_>) -> Outcome {
     match declaration {
         Declaration::VariableDeclaration(variables) if variables.declare => Outcome::Erase,
-        // A function without a body is an overload signature or a `declare`.
         Declaration::FunctionDeclaration(function) if function.declare || function.body.is_none() => {
             Outcome::Erase
         }
@@ -239,7 +219,6 @@ fn declaration(declaration: &Declaration<'_>) -> Outcome {
     }
 }
 
-/// TypeScript compiles a namespace to an object only when something in it has a value.
 fn namespace_is_types(namespace: &TSNamespaceDeclaration<'_>) -> bool {
     match &namespace.body {
         TSNamespaceDeclarationBody::TSNamespaceDeclaration(inner) => {
@@ -255,7 +234,6 @@ fn block_is_types(statements: &[Statement<'_>]) -> bool {
         .all(|found| matches!(statement(found), Outcome::Erase))
 }
 
-/// Class member modifiers that only TypeScript reads.
 const MODIFIERS: &[&[u8]] = &[
     b"public",
     b"private",
@@ -269,7 +247,6 @@ const MODIFIERS: &[&[u8]] = &[
 struct Eraser<'s> {
     text: &'s [u8],
     blank: Vec<(u32, u32)>,
-    /// Bytes written over a blanked range, such as the `;` that ends an erased statement.
     put: Vec<(u32, u8)>,
     problem: Option<(Span, Construct)>,
 }
@@ -285,8 +262,6 @@ impl Eraser<'_> {
         self.blank(span.start, span.end);
     }
 
-    /// Erases a whole statement or class member. The `;` left in its place keeps the next one
-    /// from joining the one before, as `a\n(b)` would.
     fn erase(&mut self, span: Span) {
         self.blank_span(span);
         self.put.push((span.start, b';'));
@@ -296,8 +271,6 @@ impl Eraser<'_> {
         self.problem.get_or_insert((span, construct));
     }
 
-    /// The first byte at or after `from` that is neither whitespace nor in a comment, and whether
-    /// a line break comes before it.
     fn next_token(&self, mut from: usize) -> (usize, bool) {
         let text = self.text;
         let mut newline = false;
@@ -337,7 +310,6 @@ impl Eraser<'_> {
         (from, newline)
     }
 
-    /// Where the `byte` token is in `start..end`, outside comments.
     fn find(&self, start: u32, end: u32, byte: u8) -> Option<u32> {
         let mut at = start as usize;
         while at < end as usize {
@@ -353,7 +325,6 @@ impl Eraser<'_> {
         None
     }
 
-    /// Blanks the `,` after an erased list item, if one follows it.
     fn blank_comma_after(&mut self, end: u32) {
         let (next, _) = self.next_token(end as usize);
         if self.text.get(next) == Some(&b',') {
@@ -361,8 +332,6 @@ impl Eraser<'_> {
         }
     }
 
-    /// The words in `start..end` outside comments, as spans. Only for a stretch of keywords
-    /// and names, which holds no string to look inside.
     fn words(&self, start: u32, end: u32) -> impl Iterator<Item = (u32, u32)> + '_ {
         let end = end as usize;
         let mut at = start as usize;
@@ -384,15 +353,12 @@ impl Eraser<'_> {
         })
     }
 
-    /// Where the keyword `word` starts in `start..end`.
     fn find_word(&self, start: u32, end: u32, word: &[u8]) -> Option<u32> {
         self.words(start, end)
             .find(|&(from, to)| &self.text[from as usize..to as usize] == word)
             .map(|(from, _)| from)
     }
 
-    /// Blanks TypeScript's modifiers among the words in `start..end`, the part of a class
-    /// member before its name.
     fn blank_modifiers(&mut self, start: u32, end: u32) {
         let modifiers: Vec<_> = self
             .words(start, end)
@@ -411,18 +377,14 @@ impl Eraser<'_> {
                 .any(|character| character == "\u{2028}".as_bytes() || character == "\u{2029}".as_bytes())
     }
 
-    /// Blanks the `?` or `!` TypeScript writes after a name, in `start..end`.
     fn blank_marker(&mut self, start: u32, end: u32, marker: u8) {
         if let Some(at) = self.find(start, end, marker) {
             self.blank(at, at + 1);
         }
     }
 
-    /// Erases `as T` or `satisfies T` after `expression`, ending at `end`.
     fn erase_suffix(&mut self, expression: &Expression<'_>, end: u32) {
         self.blank(expression.span().end, end);
-        // In TypeScript, `x as T` ends its statement when the next line starts with one of
-        // these; once the type is gone, JavaScript would carry on into a call, index or tag.
         let (next, newline) = self.next_token(end as usize);
         if newline && matches!(self.text.get(next), Some(b'(' | b'[' | b'`')) {
             self.put.push((end - 1, b';'));
@@ -473,8 +435,6 @@ impl<'a> Visit<'a> for Eraser<'_> {
         match statement(it) {
             Outcome::Keep => walk::walk_statement(self, it),
             Outcome::Erase => {
-                // A build inlines a `declare const enum`'s members where they are used, which
-                // erasing it would leave naming nothing.
                 let mut found = ConstEnum(None);
                 found.visit_statement(it);
                 match found.0 {
@@ -622,8 +582,6 @@ impl<'a> Visit<'a> for Eraser<'_> {
     }
 
     fn visit_arrow_function_expression(&mut self, it: &ArrowFunctionExpression<'a>) {
-        // A line break left where multi-line type parameters were would end `return <\n T,\n>(a)
-        // => a` at `return`, or part `async` from its parameters, so the `(` moves to the `<`.
         if let Some(parameters) = &it.type_parameters {
             let open = it.params.span.start;
             if self.text[open as usize] == b'(' && self.has_line_break(parameters.span.start, open) {
@@ -631,8 +589,6 @@ impl<'a> Visit<'a> for Eraser<'_> {
                 self.put.push((parameters.span.start, b'('));
             }
         }
-        // JavaScript allows no line break between an arrow's parameters and `=>`, which a
-        // multi-line return type leaves once blanked, so the `)` moves to the type's last byte.
         if let Some(annotation) = &it.return_type {
             let close = it.params.span.end - 1;
             if self.text[close as usize] == b')' && self.has_line_break(close, annotation.span.end) {
@@ -763,8 +719,6 @@ mod tests {
         ),
         ("const y = z satisfies Z;", "const y = z            ;"),
         ("const y = z!.a!;", "const y = z .a ;"),
-        // Each `(` moves to its `<`: a line break after `return`, `yield` or `async` would
-        // end the statement there or make `async(a)` a call.
         (
             "function f() {\n  return <\n    T,\n  >(a: T) => a;\n}",
             "function f() {\n  return (\n      \n    a   ) => a;\n}",
@@ -785,7 +739,6 @@ mod tests {
             "abstract /* class */ class C {}",
             "         /* class */ class C {}",
         ),
-        // TypeScript ends the statement after the type, as the `;` does once it is gone.
         ("const y = z as T\n(a);", "const y = z    ;\n(a);"),
         (
             "f<string>(1);\nnew G<number>();\nconst h = f<string>;\ntag<T>`x`;",
@@ -977,7 +930,6 @@ mod tests {
         }
     }
 
-    /// `cargo test --release -p dupin-js-runtime -- --ignored --nocapture typescript::tests::time`
     #[test]
     #[ignore = "a measurement, not a check"]
     fn time_erasing_2000_lines() {

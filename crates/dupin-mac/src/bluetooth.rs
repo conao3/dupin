@@ -1,13 +1,3 @@
-//! The Mac's paired Bluetooth devices, as IOBluetooth knows them, and macOS's Bluetooth access.
-//!
-//! Touching IOBluetooth while macOS hasn't been asked raises its prompt, so the backend is only
-//! reached through the bluetooth service, which reads [`access`] first, and the prompt is only
-//! raised by [`request_access`].
-//!
-//! IOBluetooth isn't thread-safe and needs a run loop, so every call into it runs on one
-//! Bluetooth thread, one job at a time, while the host serves each request on a thread of its
-//! own. The main thread can wait on an extension call, so it is never that thread.
-
 use std::cell::{Cell, OnceCell};
 use std::ffi::c_int;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
@@ -31,25 +21,17 @@ use crate::privacy::{Access, PermissionStatus};
 pub(crate) const SETTINGS_URL: &str =
     "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth";
 
-/// IOKit's `kIOReturnSuccess`, which objc2-io-bluetooth doesn't export.
 const K_IO_RETURN_SUCCESS: c_int = 0;
-/// How long the Bluetooth thread waits for a request's go-ahead before leaving the device as it
-/// is, so a slow check never holds up the requests queued behind it.
 const PROCEED_TIMEOUT: Duration = Duration::from_secs(1);
-/// How long a connection may take to open, within the time a chosen action has.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
-/// How long a connection may take to show as closed once IOBluetooth returns.
 const SETTLE_TIMEOUT: Duration = Duration::from_secs(5);
 const POLL_INTERVAL: Duration = Duration::from_millis(50);
 
-/// macOS's answer for Bluetooth access, read without prompting.
 pub(crate) fn access() -> Access {
     // SAFETY: The class property only reads the app's authorization; it never prompts.
     authorization(unsafe { CBManager::authorization_class() })
 }
 
-/// macOS's answer for Bluetooth access, or unavailable while macOS hasn't been asked and this
-/// build can't ask.
 pub(crate) fn status() -> PermissionStatus {
     match access() {
         Access::NotDetermined if !askable() => PermissionStatus::Unavailable,
@@ -57,7 +39,6 @@ pub(crate) fn status() -> PermissionStatus {
     }
 }
 
-/// Without a usage description macOS ends the app rather than prompting.
 fn askable() -> bool {
     crate::bundle::info_string("NSBluetoothAlwaysUsageDescription").is_some()
 }
@@ -72,9 +53,6 @@ fn authorization(raw: CBManagerAuthorization) -> Access {
     }
 }
 
-/// Asks macOS for Bluetooth access, on a deliberate press, while it hasn't been asked. macOS
-/// shows its prompt when the app first makes a Bluetooth manager; the answer is read again
-/// when Settings or the panel regains focus.
 pub fn request_access() {
     if status() != PermissionStatus::Access(Access::NotDetermined) {
         return;
@@ -97,7 +75,6 @@ pub fn request_access() {
     unsafe { NSOperationQueue::mainQueue().addOperationWithBlock(&request) };
 }
 
-/// The bluetooth service's backend: IOBluetooth's paired devices.
 pub struct PairedDevices;
 
 type Job = Box<dyn FnOnce() + Send>;
@@ -119,11 +96,8 @@ thread_local! {
     static RUNNING: Cell<bool> = const { Cell::new(false) };
 }
 
-/// Each connection being opened, kept alive until IOBluetooth reports how it ended. IOBluetooth
-/// reports on the main thread's run loop, not on the thread that opened it.
 static OPENING: Mutex<Vec<Held>> = Mutex::new(Vec::new());
 
-/// Whether one attempt to open a connection failed, as its opener heard from IOBluetooth.
 #[derive(Default)]
 struct Attempt(AtomicBool);
 
@@ -138,7 +112,6 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 define_class!(
-    /// The target IOBluetooth tells when the connection it opens for a device is made or failed.
     #[unsafe(super(NSObject))]
     #[name = "DupinBluetoothOpener"]
     #[ivars = Arc<Attempt>]
@@ -163,7 +136,6 @@ impl Opener {
         unsafe { msg_send![super(Self::alloc().set_ivars(attempt)), init] }
     }
 
-    /// Takes this opener out of [`OPENING`], once IOBluetooth will no longer call it.
     fn forget(&self) -> Option<Held> {
         let mut opening = locked(&OPENING);
         let index = opening.iter().position(|held| std::ptr::eq(&*held.0, self))?;
@@ -171,7 +143,6 @@ impl Opener {
     }
 }
 
-/// Runs `job` on the Bluetooth thread, started on first use, and waits for its answer.
 fn on_bluetooth_thread<T: Send + 'static>(job: impl FnOnce() -> T + Send + 'static) -> T {
     answered(submit(job))
 }
@@ -183,8 +154,6 @@ fn answered<T>(answer: mpsc::Receiver<std::thread::Result<T>>) -> T {
     }
 }
 
-/// Queues `job` on the Bluetooth thread, started on first use, and hands back where its answer
-/// arrives.
 fn submit<T: Send + 'static>(
     job: impl FnOnce() -> T + Send + 'static,
 ) -> mpsc::Receiver<std::thread::Result<T>> {
@@ -237,8 +206,6 @@ fn submit<T: Send + 'static>(
     answer
 }
 
-/// Runs the queued jobs in turn. A job that runs the run loop to wait lets this run again
-/// inside it, which waits for that job to finish instead of starting another.
 fn drain() {
     if RUNNING.replace(true) {
         return;
@@ -254,7 +221,6 @@ fn drain() {
 
 unsafe extern "C-unwind" fn never(_: *mut CFRunLoopTimer, _: *mut std::ffi::c_void) {}
 
-/// The paired devices IOBluetooth holds, each with its address in canonical form.
 fn paired() -> Vec<(Retained<IOBluetoothDevice>, Address)> {
     // SAFETY: Listing the paired devices reads IOBluetooth's own records.
     let Some(paired) = (unsafe { IOBluetoothDevice::pairedDevices() }) else {
@@ -281,8 +247,6 @@ impl Bluetooth for PairedDevices {
     }
 
     fn set_connected(&self, address: &Address, connect: bool, proceed: &mut dyn FnMut() -> bool) {
-        // The Bluetooth thread waits for `proceed`, which runs here, between its last look at
-        // the device and the change, so nothing else reaches the device in between.
         let (asking, asked) = mpsc::sync_channel(1);
         let (answering, answer) = mpsc::sync_channel(1);
         let target = address.clone();
@@ -321,8 +285,6 @@ fn find(address: &Address) -> Option<(Retained<IOBluetoothDevice>, Address)> {
     paired().into_iter().find(|(_, listed)| listed == address)
 }
 
-/// Starts connecting or disconnecting the paired device at `address` once `proceed` agrees:
-/// none when it didn't start, or for a connection, how this attempt ends as IOBluetooth hears.
 fn start(address: &Address, connect: bool, proceed: impl FnOnce() -> bool) -> Option<Option<Arc<Attempt>>> {
     let (device, _) = find(address)?;
     // SAFETY: Reading whether a paired device is connected.
@@ -330,15 +292,12 @@ fn start(address: &Address, connect: bool, proceed: impl FnOnce() -> bool) -> Op
         return None;
     }
     if !connect {
-        // Its answer can be success while the link stays up, so the link is watched whatever
-        // it answers.
         // SAFETY: Closing returns once the connection is closed or the attempt failed.
         unsafe { device.closeConnection() };
         return Some(None);
     }
     let attempt = Arc::new(Attempt::default());
     let opener = Opener::new(attempt.clone());
-    // Kept before the request, since IOBluetooth may report on the main thread before it returns.
     locked(&OPENING).push(Held(opener.clone()));
     // SAFETY: Opening with a target only issues the request and returns; the opener is kept
     // until IOBluetooth reports how it ended.
@@ -349,9 +308,6 @@ fn start(address: &Address, connect: bool, proceed: impl FnOnce() -> bool) -> Op
     Some(Some(attempt))
 }
 
-/// Asks `check` on the Bluetooth thread every [`POLL_INTERVAL`] until it answers or `bound`
-/// passes, waiting on the caller's thread in between so the Bluetooth thread serves the jobs of
-/// other requests meanwhile.
 fn poll<T: Send + 'static>(
     bound: Duration,
     check: impl Fn() -> Option<T> + Send + Sync + 'static,
@@ -370,7 +326,6 @@ fn poll<T: Send + 'static>(
     }
 }
 
-/// A paired device as the service lists it.
 fn listed((device, address): (Retained<IOBluetoothDevice>, Address)) -> Device {
     // SAFETY: Each reads what IOBluetooth holds of a paired device; none connects.
     let (name, connected, major, minor) = unsafe {
@@ -381,7 +336,6 @@ fn listed((device, address): (Retained<IOBluetoothDevice>, Address)) -> Device {
             device.deviceClassMinor(),
         )
     };
-    // A device with no name reports its address in its own form instead.
     let name = name
         .filter(|name| Address::parse(name).ok().as_ref() != Some(&address))
         .unwrap_or_default();
@@ -393,7 +347,6 @@ fn listed((device, address): (Retained<IOBluetoothDevice>, Address)) -> Device {
     }
 }
 
-/// What a device is, from its class of device's major and minor numbers.
 fn kind(major: u32, minor: u32, name: &str) -> Kind {
     match major {
         io::kBluetoothDeviceClassMajorComputer => Kind::Computer,

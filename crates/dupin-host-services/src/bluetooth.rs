@@ -1,11 +1,3 @@
-//! The `bluetooth` capability: the Mac's paired Bluetooth devices, and connecting or
-//! disconnecting one of them.
-//!
-//! Both need macOS Bluetooth access. The service only reads its status, which never prompts:
-//! while macOS hasn't been asked, a call fails with [`ServiceError::NeedsPermission`], and only
-//! the app asks, from a deliberate action such as Request Access. A request reaches only a
-//! device the paired list holds, so a package can't pair or reach anything else.
-
 use std::fmt;
 use std::sync::{Mutex, PoisonError};
 
@@ -19,13 +11,11 @@ const MAX_DEVICES: usize = 256;
 
 pub const PERMISSION: OsPermission = OsPermission::Bluetooth;
 
-/// A device address in its canonical form, `AA:BB:CC:DD:EE:FF`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct Address(String);
 
 impl Address {
-    /// Six hex octets separated by `:` or `-`, in either case.
     pub fn parse(text: &str) -> Result<Self, ServiceError> {
         let invalid = || {
             ServiceError::Invalid(
@@ -72,7 +62,6 @@ impl fmt::Display for Address {
     }
 }
 
-/// What a device is, from its Bluetooth class.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
@@ -80,14 +69,12 @@ pub enum Kind {
     Phone,
     Headphones,
     Speaker,
-    /// Audio or video of another sort, such as a hands-free kit or a car's stereo.
     Audio,
     Keyboard,
     Mouse,
     Trackpad,
     Gamepad,
     Wearable,
-    /// An input device of another sort, such as a remote or a pen.
     Peripheral,
     #[default]
     Other,
@@ -96,7 +83,6 @@ pub enum Kind {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Device {
-    /// The device's name, or its address when it has none.
     pub name: String,
     pub address: Address,
     pub connected: bool,
@@ -104,31 +90,20 @@ pub struct Device {
     pub kind: Kind,
 }
 
-/// What connecting or disconnecting did.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Outcome {
-    /// The device as it is after the attempt.
     pub device: Device,
-    /// Whether it ended connected, or disconnected, as asked.
     pub done: bool,
 }
 
-/// Where the devices come from: IOBluetooth in `dupin-mac`, [`Fixture`] in tests.
 pub trait Bluetooth: Send + Sync {
-    /// macOS's answer for Bluetooth access, read without prompting.
     fn access(&self) -> OsAccess;
-    /// The paired devices.
     fn paired(&self) -> Vec<Device>;
-    /// Connects the paired device at `address`, or with `connect` false disconnects it. `proceed`
-    /// is asked immediately before the device is changed, and only when it would change; `false`
-    /// leaves it as it was. The backend waits for `proceed`, so it must not call back into it.
     fn set_connected(&self, address: &Address, connect: bool, proceed: &mut dyn FnMut() -> bool);
 }
 
 pub struct Service<B> {
     backend: B,
-    /// Held by one connect or disconnect at a time, from its last check until its outcome is
-    /// read, so a request waiting behind another is checked only once its turn comes.
     turn: Mutex<()>,
 }
 
@@ -145,10 +120,6 @@ impl<B: Bluetooth> Service<B> {
         Ok(self.listed())
     }
 
-    /// Connects the paired device at `address`, or with `connect` false disconnects it; none
-    /// when no paired device has that address, before or after the attempt. `proceed` is asked
-    /// just before the device is changed, and its error leaves the device as it was; it must not
-    /// call back into this service, which waits for it.
     pub fn set_connected<E: From<ServiceError>>(
         &self,
         address: &Address,
@@ -228,9 +199,6 @@ impl<B: Bluetooth> Service<B> {
     }
 }
 
-/// A fixed list of paired devices: connecting one marks it connected and disconnecting marks
-/// it disconnected, unless its address is among `refuse`, which stay as they were, or among
-/// `unpair`, which are unpaired by the attempt.
 #[derive(Debug)]
 pub struct Fixture {
     pub access: OsAccess,

@@ -1,13 +1,3 @@
-//! The grants the user chose in Dupin: the `extension-grants` namespace of encrypted storage, one
-//! record per package upserted under its package ID, as the broker encodes it. They hold the
-//! paths the user bound, so they are never written in the clear, and they never sync
-//! ([sync design](../../../../docs/design/sync.md#what-syncs)).
-//!
-//! The running launcher owns the namespace for its lifetime, through [`shared`]. `dupin ext`
-//! opens it only while the launcher isn't running; while it is, the namespace is busy and the
-//! command asks the launcher over the control socket instead. Every call blocks on the disk, and
-//! on the Keychain the first time, so it runs on a worker or guest thread.
-
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use dupin_extension_bridge::{Bridge, ConsentState, Local, LocalStore, PackageId};
@@ -15,11 +5,8 @@ use dupin_storage::{Error, Limits, NewRecord, Storage, Store};
 use serde_json::Value;
 
 pub const NAMESPACE: &str = "extension-grants";
-/// What Settings calls the store when it can't be opened.
 const NAME: &str = "Extension grants";
 
-/// Room for far more packages than anyone installs. Writes refuse rather than evict, since a
-/// decision evicted would hand a bundled package back a pre-grant the user revoked.
 const LIMITS: Limits = Limits {
     max_age: None,
     max_entries: 10_000,
@@ -30,11 +17,9 @@ const LIMITS: Limits = Limits {
 pub struct Grants {
     storage: Option<Arc<Storage>>,
     store: Option<Store>,
-    /// Whether Settings hears whether it opened: only the launcher's own grants are shown.
     reports: bool,
 }
 
-/// The launcher's grants, over the data directory's storage. Only the launcher's bridge uses it.
 pub fn shared() -> &'static Mutex<Grants> {
     static GRANTS: OnceLock<Mutex<Grants>> = OnceLock::new();
     GRANTS.get_or_init(|| {
@@ -50,7 +35,6 @@ pub fn shared() -> &'static Mutex<Grants> {
     })
 }
 
-/// The [`LocalStore`] the launcher's bridge saves to: [`shared`].
 pub struct Shared;
 
 impl LocalStore for Shared {
@@ -75,9 +59,6 @@ impl Grants {
         }
     }
 
-    /// The open namespace, opening it on first use and again after it failed, as a Keychain that
-    /// was locked may have been unlocked since. With nothing ever saved and `create` false, it
-    /// opens nothing, so no key is read.
     fn namespace(&mut self, create: bool) -> Result<Option<&Store>, Error> {
         if self.store.is_none() {
             let storage = self
@@ -98,7 +79,6 @@ impl Grants {
         Ok(self.store.as_ref())
     }
 
-    /// Forgets `package`'s decisions, if any were saved.
     pub fn forget(&mut self, package: &PackageId) -> Result<(), Error> {
         if let Some(store) = self.namespace(false)? {
             store.delete(&store.key_id(package.as_str()))?;
@@ -106,7 +86,6 @@ impl Grants {
         Ok(())
     }
 
-    /// Every package's decisions, read for a broker of `dupin ext`'s own.
     pub fn local(&mut self) -> Result<Local, Error> {
         let records = match self.namespace(false)? {
             Some(store) => records(store).map_err(Error::Corrupt)?,
@@ -148,8 +127,6 @@ impl LocalStore for Grants {
     }
 }
 
-/// What the launcher answers a `dupin ext` command that found its grants busy: it forgets a
-/// package's decisions through its own bridge, or lists each named package's granted scopes.
 pub fn answer(bridge: &Bridge, command: &crate::control::Command) -> Result<Value, String> {
     bridge.open_grants();
     match command {
@@ -178,9 +155,6 @@ pub fn answer(bridge: &Bridge, command: &crate::control::Command) -> Result<Valu
     }
 }
 
-/// Every record that names the package it is stored under. One that names another was moved or
-/// forged and is left out. Records sealed under a key this Mac doesn't hold make the whole
-/// store unreadable: what they would deny is unknown.
 fn records(store: &Store) -> Result<Vec<Value>, String> {
     let report = store.open_report();
     if report.skipped_records > 0 {
@@ -238,8 +212,6 @@ mod tests {
 
     const SECRET: &str = "/Users/x/Secret Folder";
 
-    /// A bridge over `grants` with `notes` declaring a folder, which the user allowed at
-    /// [`SECRET`] when `allow` is set.
     fn open_bridge(grants: Grants, allow: bool) -> (Bridge, PackageId) {
         let base = tempfile::tempdir().unwrap();
         let bridge = Bridge::open(

@@ -1,7 +1,3 @@
-//! What identifies this Mac to sync: its hardware UUID, which tells a data directory moved to
-//! other hardware, and the name the user gave it. Also asks iCloud Drive to download a file
-//! that is only a placeholder.
-
 use std::ffi::{c_char, c_void};
 use std::ptr::{self, NonNull};
 
@@ -26,7 +22,6 @@ unsafe extern "C" {
     fn SCDynamicStoreCopyComputerName(store: *const c_void, encoding: *mut u32) -> *const CFString;
 }
 
-/// `IOPlatformUUID`, the hardware UUID System Information shows.
 pub fn platform_uuid() -> Option<String> {
     // SAFETY: A NUL-terminated class name; the matching dictionary is consumed by the lookup.
     let service =
@@ -45,7 +40,6 @@ pub fn platform_uuid() -> Option<String> {
     Some(value.downcast_ref::<CFString>()?.to_string())
 }
 
-/// The Mac's name from Sharing settings, such as "Work MacBook Pro".
 pub fn computer_name() -> Option<String> {
     // SAFETY: A null store asks for the current one; the name follows the Copy rule.
     let name = unsafe { SCDynamicStoreCopyComputerName(ptr::null(), ptr::null_mut()) };
@@ -55,8 +49,6 @@ pub fn computer_name() -> Option<String> {
     Some(name.to_string())
 }
 
-/// Asks iCloud Drive to download a file that is only a placeholder. It never blocks on the
-/// download, and a path outside iCloud Drive is refused by the system and ignored.
 pub fn request_download(path: &std::path::Path) {
     let Some(path) = path.to_str() else {
         return;

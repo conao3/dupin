@@ -22,7 +22,6 @@ pub(super) fn header(s: &Ui, t: &ResolvedTheme) -> El {
     )
 }
 
-/// The panel's input: the search, or the open action screen's filter.
 pub(super) fn query_field(s: &Ui, placeholder: &str, t: &ResolvedTheme, accent: Color) -> El {
     dupin_panel::query_field(&s.query_display(), placeholder, t, accent)
         .on_edit(Ui::query_edit)

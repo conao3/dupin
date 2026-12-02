@@ -1,21 +1,3 @@
-# What a person wants and what they type for it, for scripts/search-quality.nu: each case's
-# `query` is typed one character at a time into the main search over corpus.toml, and the
-# benchmark records where the `intent` row is after every keystroke.
-#
-# - `id`: names the case; keep it when editing the case, so a pull request is compared with
-#   main's figures for it. Lowercase letters, digits, `.` and `-`.
-# - `intent`: the row wanted. `app:<name>` (as corpus.toml lists it), `command:<id>` (the row
-#   naming a command a keyword enters), `web:<alias>` (a web search) or `system:<title>`.
-# - `query`: what a person would type until it is first, the whole of it; the benchmark finds
-#   how much of it is needed. A case records how Dupin ranks today, good or poor: a case that
-#   never reaches first is a known weakness to improve, not an error.
-# - `history`: the corpus histories it runs with; `base` (a heavy user's) by default, `[]` for
-#   a fresh install.
-# - `tags`: what the case covers, for reading the results.
-#
-# See docs/development.md, "Search quality".
-
-# Typing the start of an app's name, with a heavy user's history and on a fresh install.
 [[cases]]
 id = "prefix.safari"
 intent = "app:Safari"
@@ -712,7 +694,6 @@ intent = "app:Dictionary"
 query = "dictionary"
 tags = ["prefix", "keyword"]
 
-# The same, on a fresh install with no history.
 [[cases]]
 id = "fresh.safari"
 intent = "app:Safari"
@@ -888,7 +869,6 @@ query = "visual studio code"
 history = []
 tags = ["prefix", "fresh"]
 
-# A later word of the name, typed from its start.
 [[cases]]
 id = "word.facetime-time"
 intent = "app:FaceTime"
@@ -1094,7 +1074,6 @@ query = "gpt"
 history = []
 tags = ["word-start", "camel-case", "fresh"]
 
-# Initials and other abbreviations. Recorded as Dupin ranks them today.
 [[cases]]
 id = "initials.vsc"
 intent = "app:Visual Studio Code"
@@ -1221,7 +1200,6 @@ query = "mt"
 history = []
 tags = ["initials", "fresh"]
 
-# Initials against usage of an app holding the same letters scattered.
 [[cases]]
 id = "initials.mc-history"
 intent = "app:Mission Control"
@@ -1234,7 +1212,6 @@ intent = "app:Time Machine"
 query = "tm"
 tags = ["initials", "history"]
 
-# Names Spotlight knows an app by besides its own.
 [[cases]]
 id = "alternate.system-preferences"
 intent = "app:System Settings"
@@ -1339,7 +1316,6 @@ query = "zoom"
 history = []
 tags = ["alternate-name", "fresh"]
 
-# Rows that name a command a keyword enters, a web search, or an aliased app.
 [[cases]]
 id = "keyword.cal"
 intent = "command:calendar.events"
@@ -1497,7 +1473,6 @@ intent = "web:az"
 query = "az"
 tags = ["web"]
 
-# System commands, which follow the apps.
 [[cases]]
 id = "system.lock-screen"
 intent = "system:Lock Screen"
@@ -1522,7 +1497,6 @@ intent = "system:Toggle Dark Mode"
 query = "dark mode"
 tags = ["system", "word-start"]
 
-# What the history learns: the apps a heavy user opens with a few letters.
 [[cases]]
 id = "history.sl"
 intent = "app:Slack"
@@ -1718,7 +1692,6 @@ query = "tele"
 history = ["base", "same-query"]
 tags = ["history", "prefix"]
 
-# A name typed in full, against usage of a longer name it starts.
 [[cases]]
 id = "exact.pages"
 intent = "app:Pages"
@@ -1733,7 +1706,6 @@ query = "notion"
 history = ["base", "notion-calendar"]
 tags = ["exact", "history"]
 
-# Habits that fade: an old pick or a dropped app gives way to the new one.
 [[cases]]
 id = "decay.new-habit"
 intent = "app:Spotify"
@@ -1769,7 +1741,6 @@ query = "teams"
 history = ["old-same-query"]
 tags = ["decay", "word-start"]
 
-# #300: Ardia missing for `ar` because usage outranked the prefix match.
 [[cases]]
 id = "issue-300.ardia"
 intent = "app:Ardia"

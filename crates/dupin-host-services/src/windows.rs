@@ -1,13 +1,3 @@
-//! The `windows` capability: the displays, the focused window of the app that was in front of
-//! Dupin, and moving and resizing that window.
-//!
-//! Frames are in points, in one space for every display: the origin is the top-left corner of
-//! the primary display, which comes first, and `y` grows downwards, as the Accessibility API
-//! places windows. Reading the focused window and moving it need macOS Accessibility access.
-//! The service only reads its status, which never prompts: while macOS hasn't been asked, a
-//! call fails with [`ServiceError::NeedsPermission`], and only the app asks, from a deliberate
-//! action such as Request Access.
-
 use std::sync::Mutex;
 
 use dupin_broker::{OsAccess, OsPermission};
@@ -17,9 +7,7 @@ use crate::service::{Authority, ServiceError, bounded};
 
 pub const PERMISSION: OsPermission = OsPermission::Accessibility;
 pub const MAX_DISPLAYS: usize = 32;
-/// How far from the primary display's origin a frame may start, in points.
 pub const MAX_COORDINATE: f64 = 1_000_000.0;
-/// The widest or tallest a frame may be, in points.
 pub const MAX_LENGTH: f64 = 100_000.0;
 pub const MAX_NAME_BYTES: usize = 256;
 
@@ -37,8 +25,6 @@ impl Frame {
         Self { x, y, width, height }
     }
 
-    /// Finite, within [`MAX_COORDINATE`] of the origin and with a size from just above 0 to
-    /// [`MAX_LENGTH`].
     pub fn is_valid(self) -> bool {
         [self.x, self.y, self.width, self.height]
             .into_iter()
@@ -62,9 +48,7 @@ impl Frame {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Display {
     pub frame: Frame,
-    /// The part windows may use, outside the menu bar and the Dock.
     pub visible_frame: Frame,
-    /// Pixels per point.
     pub scale: f64,
 }
 
@@ -83,17 +67,10 @@ pub struct Window {
     pub app: App,
 }
 
-/// Where windows are read and moved: the Accessibility API on macOS, [`Fixture`] in tests.
 pub trait Windows: Send + Sync {
-    /// macOS's answer for Accessibility access, read without prompting.
     fn access(&self) -> OsAccess;
-    /// Every display, the primary one first.
     fn displays(&self) -> Result<Vec<Display>, ServiceError>;
-    /// The focused window of the app in front of Dupin, if it has one.
     fn focused(&self) -> Result<Option<Window>, ServiceError>;
-    /// Moves and resizes that window to `frame`, and returns the frame it took, which an app
-    /// may round or constrain. `authority` is checked once the window is found, just before it
-    /// moves.
     fn set_frame(&self, frame: Frame, authority: Authority<'_>) -> Result<Frame, ServiceError>;
 }
 
@@ -110,7 +87,6 @@ impl<W: Windows> Service<W> {
         &self.backend
     }
 
-    /// The displays, which reading needs no access to.
     pub fn displays(&self) -> Result<Vec<Display>, ServiceError> {
         let mut displays: Vec<Display> = self
             .backend
@@ -142,7 +118,6 @@ impl<W: Windows> Service<W> {
             }))
     }
 
-    /// Moves the focused window to `frame`, which must lie at least partly on a display.
     pub fn set_frame(&self, frame: Frame, authority: Authority<'_>) -> Result<Frame, ServiceError> {
         if !frame.is_valid() {
             return Err(ServiceError::Invalid(format!(
@@ -168,7 +143,6 @@ impl<W: Windows> Service<W> {
     }
 }
 
-/// Fixed displays and a focused window that [`Windows::set_frame`] moves, recording each move.
 #[derive(Debug)]
 pub struct Fixture {
     pub access: OsAccess,

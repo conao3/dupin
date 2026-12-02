@@ -1,6 +1,3 @@
-//! `dupin sync`: reads a passphrase without putting it in the command line, and prints what the
-//! running launcher's sync service answers.
-
 use std::io::{self, BufRead, IsTerminal, Write};
 
 use serde_json::Value;
@@ -9,9 +6,6 @@ use crate::control::SyncAction;
 
 const MAX_PASSPHRASE: usize = 1024;
 
-/// Fills in the passphrase: from stdin with `--passphrase-stdin`, or, to join from a terminal,
-/// typed at a prompt that doesn't echo. Left out, `on` generates one and `join` relies on
-/// iCloud Keychain.
 pub fn with_passphrase(action: SyncAction, from_stdin: bool) -> Result<SyncAction, String> {
     let read = |action: &SyncAction| -> Result<Option<String>, String> {
         if from_stdin {
@@ -42,7 +36,6 @@ pub fn with_passphrase(action: SyncAction, from_stdin: bool) -> Result<SyncActio
     })
 }
 
-/// The service runs in the launcher, whose working directory isn't this shell's.
 fn absolute(folder: Option<String>) -> Result<Option<String>, String> {
     let Some(folder) = folder else {
         return Ok(None);
@@ -68,7 +61,6 @@ fn read_line(input: impl BufRead) -> Result<String, String> {
     Ok(trimmed)
 }
 
-/// Reads a line from the terminal with echo off, restoring it afterwards.
 fn prompt(text: &str) -> Result<String, String> {
     eprint!("{text}");
     let _ = io::stderr().flush();

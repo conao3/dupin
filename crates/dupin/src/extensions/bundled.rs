@@ -1,7 +1,3 @@
-//! First-party extensions that ship with Dupin: `Contents/Resources/extensions` inside
-//! Dupin.app, or the repository's `extensions/` for a build run from the source tree. Only a
-//! folder whose files match what this build sealed is loaded as bundled.
-
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
@@ -9,12 +5,8 @@ use dupin_js_runtime::Diagnostic;
 
 include!(concat!(env!("OUT_DIR"), "/bundled_seals.rs"));
 
-/// Bundled packages, by `name`, that stay off until the user turns them on in Settings →
-/// Extensions, since not everyone wants what they do: hiding and quitting other apps, or
-/// reading the people in Contacts.
 pub const OFF_UNTIL_TURNED_ON: &[&str] = &["running-apps", "contacts"];
 
-/// The content hash of each bundled package folder, by folder name, as the build found them.
 #[derive(Clone, Debug)]
 pub struct Seals(Vec<(String, String)>);
 
@@ -41,8 +33,6 @@ impl Seals {
         )
     }
 
-    /// Why the folder must not load as bundled, or `None` when it is one this build shipped,
-    /// byte for byte.
     pub fn check(&self, folder: &Path) -> Option<String> {
         let name = folder.file_name()?.to_string_lossy();
         let Some((_, expected)) = self.0.iter().find(|(shipped, _)| *shipped == name) else {
@@ -58,7 +48,6 @@ impl Seals {
     }
 }
 
-/// Where the running Dupin's bundled extensions are, if it has any.
 pub fn directory() -> Option<PathBuf> {
     let executable = std::env::current_exe().ok()?.canonicalize().ok()?;
     in_app(&executable).or_else(|| {
@@ -67,20 +56,16 @@ pub fn directory() -> Option<PathBuf> {
     })
 }
 
-/// `Dupin.app/Contents/Resources/extensions` for `Dupin.app/Contents/MacOS/<executable>`. An
-/// app bundle never falls back to the source tree, even one without bundled extensions.
 fn in_app(executable: &Path) -> Option<PathBuf> {
     resources(executable).map(|resources| resources.join("extensions"))
 }
 
-/// `Dupin.app/Contents/Resources` for `Dupin.app/Contents/MacOS/<executable>`.
 pub fn resources(executable: &Path) -> Option<PathBuf> {
     let macos = executable.parent()?;
     let contents = macos.parent()?;
     (macos.file_name()? == "MacOS" && contents.file_name()? == "Contents").then(|| contents.join("Resources"))
 }
 
-/// Each bundled package's folder, with the `name` and keyword in its package.json.
 pub fn packages(bundled: &Path) -> Vec<(PathBuf, String, Option<String>)> {
     let Ok(entries) = std::fs::read_dir(bundled) else {
         return Vec::new();
@@ -98,7 +83,6 @@ pub fn packages(bundled: &Path) -> Vec<(PathBuf, String, Option<String>)> {
         .collect()
 }
 
-/// The bundled package called `name`, by the `name` in its package.json.
 pub fn find(bundled: &Path, name: &str) -> Option<PathBuf> {
     packages(bundled)
         .into_iter()
@@ -106,8 +90,6 @@ pub fn find(bundled: &Path, name: &str) -> Option<PathBuf> {
         .map(|(folder, ..)| folder)
 }
 
-/// Copies the bundled package `name` into `user`, the extensions folder, for the user to edit.
-/// The copy appears in one rename, so a running Dupin never loads half of it.
 pub fn eject(bundled: &Path, user: &Path, name: &str) -> Result<PathBuf, Diagnostic> {
     let source = find(bundled, name).ok_or_else(|| {
         Diagnostic::new(
@@ -135,7 +117,6 @@ pub fn eject(bundled: &Path, user: &Path, name: &str) -> Result<PathBuf, Diagnos
     Ok(target)
 }
 
-/// Bundled files are read-only, so the copy gets the modes of a file the user wrote.
 fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::create_dir(to)?;
     std::fs::set_permissions(to, std::fs::Permissions::from_mode(0o755))?;
@@ -190,8 +171,6 @@ mod tests {
         assert_eq!(seals.0.len(), folders);
     }
 
-    /// Dupin reads `name`, `version` and `dupin` from package.json and ignores the rest, so a
-    /// bundled package says anything else in its README, where someone reads it.
     #[test]
     fn a_bundled_package_json_holds_only_what_dupin_or_npm_reads() {
         let packages = packages(&directory().unwrap());
@@ -210,8 +189,6 @@ mod tests {
         }
     }
 
-    /// docs/design/extension-platform.md's bundling rule: a package whose value rests on
-    /// running programs or reading folders the user picks belongs among the examples.
     #[test]
     fn no_bundled_package_declares_exec_or_files() {
         for (folder, name, _) in packages(&directory().unwrap()) {

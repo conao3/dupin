@@ -10,10 +10,8 @@ use crate::{HOST_MODULE, host};
 
 const DECLARATIONS: &str = include_str!("../../../../sdk/dupin.d.ts");
 
-/// Each export's name, with the methods of an object export.
 type Exports = BTreeMap<String, BTreeSet<String>>;
 
-/// The value exports `declare module 'dupin'` declares, leaving out types.
 fn declared() -> Exports {
     let allocator = Allocator::default();
     let parsed = Parser::new(&allocator, DECLARATIONS, SourceType::d_ts()).parse();
@@ -71,7 +69,6 @@ fn declared() -> Exports {
     exports
 }
 
-/// What the host's `dupin` module exports, with the methods of each frozen object it exports.
 fn provided() -> Exports {
     let runtime = Runtime::new().unwrap();
     let context = Context::full(&runtime).unwrap();

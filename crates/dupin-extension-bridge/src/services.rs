@@ -1,7 +1,3 @@
-//! The host services the bridge calls once the broker allows an operation. Each is a narrow
-//! trait, so the app supplies the macOS-backed ones and tests supply fixtures; none of them
-//! checks authority, prompts or knows which package asked.
-
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -11,18 +7,14 @@ use dupin_host_services::{Authority, apps, audio, bluetooth, calendar, exec, win
 use serde::Serialize;
 use serde_json::Value;
 
-/// Why a host request failed, as the guest's `DupinError` receives it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Failure {
     pub(crate) code: String,
     pub(crate) message: String,
-    /// The scope at stake, as grant files name it, such as `clipboard:read`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) scope: Option<String>,
-    /// What granting the scope allows, as consent shows it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) description: Option<String>,
-    /// The macOS access the scope also needs, as Settings → Permissions names it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) permission: Option<String>,
 }
@@ -38,7 +30,6 @@ impl Failure {
         }
     }
 
-    /// What went wrong, as `DupinError.code` names it, such as `needs-consent`.
     pub fn code(&self) -> &str {
         &self.code
     }
@@ -60,8 +51,6 @@ impl std::fmt::Display for Failure {
 }
 
 pub trait Http: Send + Sync {
-    /// Fetches `request` within `scope` until `cancel` fires. The app's implementation is
-    /// [`http::HttpService::fetch`].
     fn fetch(
         &self,
         request: http::Request,
@@ -82,8 +71,6 @@ impl Http for http::HttpService {
 }
 
 pub trait Exec: Send + Sync {
-    /// Runs `profile` with `values`, as [`exec::run`] does with the app's script catalogue
-    /// and runner.
     fn run(
         &self,
         profile: &exec::Profile,
@@ -92,25 +79,17 @@ pub trait Exec: Send + Sync {
     ) -> Result<exec::Outcome, exec::ExecError>;
 }
 
-/// Packages' encrypted namespaces. The app's and the tests' implementation is
-/// [`crate::PackageStorage`]; the bridge picks the namespace and the limits from the permit.
 pub trait Storage: Send + Sync {
-    /// `namespace`, open with `limits`, which apply at once if they changed since it opened.
-    /// With `synced`, the package holds `storage:sync` and its namespace syncs under that name
-    /// while sync is on; without, it stays on this Mac.
     fn open(
         &self,
         namespace: &str,
         limits: dupin_storage::Limits,
         synced: Option<&str>,
     ) -> Result<Arc<crate::storage::Namespace>, Failure>;
-    /// The name `package`'s namespace syncs under on every Mac, when it has one: only a
-    /// package installed from Git, whose source names it the same everywhere.
     fn synced_name(&self, package: &crate::PackageId) -> Option<String> {
         let _ = package;
         None
     }
-    /// Deletes `namespace` and everything in it.
     fn discard(&self, namespace: &str) -> Result<(), Failure>;
 }
 
@@ -133,39 +112,28 @@ impl<T: Storage> Storage for Arc<T> {
     }
 }
 
-/// Keeps a watch going while it is held.
 pub type Subscription = Box<dyn Send + Sync>;
 
 pub trait Clipboard: Send + Sync {
-    /// The current clipboard as `{ "type": "text", "text": … }` or another content type, or
-    /// none when it is empty or withheld.
     fn read(&self) -> Result<Option<Value>, Failure>;
     fn write_text(&self, text: &str) -> Result<(), Failure>;
-    /// Puts a validated image on the clipboard.
     fn write_image(&self, _image: dupin_host_services::clipboard::Image) -> Result<(), Failure> {
         Err(Failure::new("unavailable", "images can't be copied here"))
     }
-    /// Puts files on the clipboard as Finder's Copy does. The bridge has checked that a watch
-    /// delivered them to the package.
     fn write_files(&self, _paths: &[std::path::PathBuf]) -> Result<(), Failure> {
         Err(Failure::new("unavailable", "files can't be copied here"))
     }
-    /// Calls `changed` with each copy, shaped as [`Clipboard::read`] returns it.
     fn watch(&self, changed: Box<dyn Fn(Value) + Send + Sync>) -> Result<Subscription, Failure>;
 }
 
 pub trait Dictionary: Send + Sync {
-    /// The entries for `word`, as a JSON array.
     fn lookup(&self, word: &str) -> Result<Value, Failure>;
 }
 
 pub trait Calculator: Send + Sync {
-    /// `expression` worked out, as a JSON object, or `null` when it isn't a calculation the
-    /// calculator answers in time. `cancelled` turns true once nobody waits for the answer.
     fn evaluate(&self, expression: &str, cancelled: &AtomicBool) -> Result<Value, Failure>;
 }
 
-/// A snippet a package asks Dupin to store, as the guest sent it, before Dupin checks it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SnippetDraft {
     pub keyword: String,
@@ -173,95 +141,62 @@ pub struct SnippetDraft {
     pub text: String,
 }
 
-/// The snippets the user stores in Dupin, which only the user's own actions change.
 pub trait Snippets: Send + Sync {
-    /// Stores `draft` in place of the stored snippet with the keyword `replaces`, or as a new
-    /// one without it. Returns what is wrong with each field, by field name, as a JSON object
-    /// that is empty when the snippet was stored.
     fn save(&self, draft: SnippetDraft, replaces: Option<&str>) -> Result<Value, Failure>;
-    /// Deletes the stored snippet `keyword`, and says whether there was one. config.toml's
-    /// snippets are not stored and stay.
     fn delete(&self, keyword: &str) -> Result<bool, Failure>;
 }
 
 pub trait Calendar: Send + Sync {
-    /// The whole local days before and after today that `[from, to)` (milliseconds since the
-    /// epoch) reaches, which the broker checks against the declared window.
     fn window(&self, from: i64, to: i64) -> Result<(u32, u32), Failure>;
-    /// The events `read` asks for, inside `scope`'s window, as a JSON array whose `start` and
-    /// `end` are milliseconds since the epoch. An event's `meeting`, when it has one, carries
-    /// the link that joins its call as `url`, which the bridge holds rather than hand over.
     fn events(&self, read: &EventsRead<'_>, scope: &dupin_broker::Scope) -> Result<Value, Failure>;
 }
 
-/// A read of calendar events.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EventsRead<'a> {
-    /// Milliseconds since the epoch; the events overlap `[from, to)`.
     pub from: i64,
     pub to: i64,
-    /// Words that each event's title or location holds.
     pub query: Option<&'a str>,
-    /// The most events, from the end `order` names.
     pub limit: usize,
     pub order: calendar::Order,
-    /// Only events with a call to join, picked before `limit` applies.
     pub joinable: bool,
 }
 
 pub trait Windows: Send + Sync {
-    /// Every display, the primary one first, as a JSON array.
     fn displays(&self) -> Result<Value, Failure>;
-    /// The focused window of the app in front of Dupin and that app, or `null`.
     fn focused(&self) -> Result<Value, Failure>;
-    /// Moves and resizes that window to `frame`, returning the frame it took. Each change here
-    /// and in the services below checks `authority` once its target is found, just before the
-    /// OS call that makes it.
     fn set_frame(&self, frame: windows::Frame, authority: Authority<'_>) -> Result<Value, Failure>;
 }
 
 pub trait Context: Send + Sync {
-    /// The app in front when the panel opened, or `null`.
     fn frontmost(&self) -> Result<Value, Failure>;
-    /// The file the front app's focused window showed then, or `null`.
     fn document(&self) -> Result<Value, Failure>;
 }
 
 pub trait Contacts: Send + Sync {
-    /// Up to `limit` contacts from `start`, in the contacts service's shape, as
-    /// `{ contacts, next }`, reading no further once `stop` says so.
     fn list(
         &self,
         start: &dupin_host_services::contacts::Start,
         limit: Option<usize>,
         stop: &dyn Fn() -> bool,
     ) -> Result<Value, Failure>;
-    /// The contact with `id`, or `null` when no contact has it.
     fn get(&self, id: &str) -> Result<Value, Failure>;
 }
 
 pub trait Apps: Send + Sync {
-    /// The regular apps that run now, as a JSON array.
     fn running(&self) -> Result<Value, Failure>;
-    /// Hides the app `target` names: what it did, or `null` when no such app runs.
     fn hide(&self, target: &apps::Target, authority: Authority<'_>) -> Result<Value, Failure>;
-    /// Asks the app to quit, or with `force` stops it: what it did, or `null`.
     fn quit(&self, target: &apps::Target, force: bool, authority: Authority<'_>) -> Result<Value, Failure>;
 }
 
 pub trait Audio: Send + Sync {
-    /// The sound devices, as `{ outputs, inputs }`.
     fn devices(&self) -> Result<Value, Failure>;
-    /// Makes a listed device the default for `direction`: the device as it is now.
     fn set_default(
         &self,
         direction: audio::Direction,
         id: &str,
         authority: Authority<'_>,
     ) -> Result<Value, Failure>;
-    /// Sets a listed output's volume, from 0 to 1: the device as it is now.
     fn set_volume(&self, id: &str, volume: f64, authority: Authority<'_>) -> Result<Value, Failure>;
-    /// Mutes or unmutes a listed output: the device as it is now.
     fn set_muted(&self, id: &str, muted: bool, authority: Authority<'_>) -> Result<Value, Failure>;
 }
 
@@ -290,11 +225,7 @@ fn json(value: impl Serialize) -> Result<Value, Failure> {
 }
 
 pub trait Bluetooth: Send + Sync {
-    /// The paired devices, as a JSON array.
     fn devices(&self) -> Result<Value, Failure>;
-    /// Connects the paired device at `address`, or with `connect` false disconnects it: what it
-    /// did, or `null` when no paired device has that address. `proceed` is asked just before the
-    /// device is changed, and its error leaves the device as it was.
     fn set_connected(
         &self,
         address: &bluetooth::Address,
@@ -303,7 +234,6 @@ pub trait Bluetooth: Send + Sync {
     ) -> Result<Value, Failure>;
 }
 
-/// What a host service is missing, such as one a headless run has no use for.
 pub struct Unavailable(pub &'static str);
 
 impl Unavailable {
@@ -485,7 +415,6 @@ impl From<dupin_host_services::ServiceError> for Failure {
     }
 }
 
-/// Every service the bridge can reach.
 pub struct Services {
     pub http: Box<dyn Http>,
     pub exec: Box<dyn Exec>,
@@ -504,7 +433,6 @@ pub struct Services {
 }
 
 impl Services {
-    /// No service at all: every allowed operation then fails as unavailable.
     pub fn none() -> Self {
         Self {
             http: Box::new(Unavailable("network access isn't available")),
@@ -527,8 +455,6 @@ impl Services {
 
 #[cfg(test)]
 pub(crate) mod fixture {
-    //! In-memory services for tests: nothing here touches the network, the clipboard, calendars,
-    //! windows or the file system.
 
     use std::collections::BTreeMap;
     use std::mem::DropGuard;
@@ -538,7 +464,6 @@ pub(crate) mod fixture {
 
     use super::*;
 
-    /// Snippets by keyword, refusing a keyword with a space as Dupin does.
     #[derive(Clone, Default)]
     pub(crate) struct Snippets(pub(crate) Arc<Mutex<BTreeMap<String, SnippetDraft>>>);
 
@@ -559,8 +484,6 @@ pub(crate) mod fixture {
         }
     }
 
-    /// Answers every fetch with `body`, recording each request. While `hold` is set, a fetch
-    /// waits until it receives a message or is cancelled.
     #[derive(Default)]
     pub(crate) struct Http {
         pub(crate) body: String,
@@ -595,12 +518,10 @@ pub(crate) mod fixture {
         }
     }
 
-    /// Records each profile it is asked to run and exits 0 with `stdout`.
     #[derive(Default)]
     pub(crate) struct Exec {
         pub(crate) stdout: String,
         pub(crate) runs: Mutex<Vec<(String, BTreeMap<String, exec::Value>)>>,
-        /// The program and the timeout of each run, in the same order.
         pub(crate) launches: Mutex<Vec<(exec::Target, std::time::Duration)>>,
     }
 
@@ -631,7 +552,6 @@ pub(crate) mod fixture {
         }
     }
 
-    /// A clipboard holding `text`, whose watchers [`Clipboard::copy`] notifies.
     #[derive(Default)]
     pub(crate) struct Clipboard {
         pub(crate) text: Mutex<Option<String>>,
@@ -640,7 +560,6 @@ pub(crate) mod fixture {
     }
 
     impl Clipboard {
-        /// Copies `text`, as another app would.
         pub(crate) fn copy(&self, text: &str) {
             *self.text.lock().unwrap() = Some(text.into());
             let watchers: Vec<_> = self
@@ -706,7 +625,6 @@ pub(crate) mod fixture {
         }
     }
 
-    /// Answers `1+1`, and nothing else.
     pub(crate) struct Calculator;
 
     impl super::Calculator for Calculator {
@@ -719,7 +637,6 @@ pub(crate) mod fixture {
         }
     }
 
-    /// One display, and a focused window that each move records.
     #[derive(Default)]
     pub(crate) struct Windows {
         pub(crate) moves: Mutex<Vec<super::windows::Frame>>,
@@ -750,7 +667,6 @@ pub(crate) mod fixture {
         }
     }
 
-    /// Ada, with an address and a number, and Grace, with neither.
     pub(crate) struct Contacts(
         dupin_host_services::contacts::Service<dupin_host_services::contacts::Fixture>,
     );
@@ -797,7 +713,6 @@ pub(crate) mod fixture {
         }
     }
 
-    /// Notes and an editor running; the editor refuses a plain quit.
     pub(crate) struct Apps(super::apps::Service<super::apps::Fixture>);
 
     impl Default for Apps {
@@ -834,8 +749,6 @@ pub(crate) mod fixture {
         }
     }
 
-    /// The devices of [`audio`], with a change that can be held while it looks its device up, as
-    /// a slow CoreAudio read would hold it, until the test lets it go on.
     pub(crate) struct Audio {
         pub(crate) service: super::audio::Service<super::audio::Fixture>,
         pub(crate) hold: Mutex<Option<mpsc::Receiver<()>>>,
@@ -884,7 +797,6 @@ pub(crate) mod fixture {
         }
     }
 
-    /// Speakers and a microphone as the defaults, and Bluetooth headphones beside them.
     fn audio() -> super::audio::Service<super::audio::Fixture> {
         use super::audio::{Device, Devices, Fixture, Service, Transport};
         let device = |id: &str, name: &str, transport, default| Device {
@@ -909,15 +821,10 @@ pub(crate) mod fixture {
         }))
     }
 
-    /// Headphones that are paired but not connected, and a keyboard that is connected and
-    /// refuses to disconnect. While `hold` is set, connecting or disconnecting returns only
-    /// once it is sent to or dropped, after the device has changed.
     pub(crate) struct Bluetooth {
         service: super::bluetooth::Service<HeldDevices>,
         pub(crate) hold: Arc<Mutex<Option<mpsc::Receiver<()>>>>,
-        /// Whether each attempt that reached a device connects it.
         pub(crate) attempts: Arc<Mutex<Vec<bool>>>,
-        /// The requests that reached the service, past the bridge's checks.
         pub(crate) requests: AtomicUsize,
     }
 
@@ -1012,7 +919,6 @@ pub(crate) mod fixture {
         }
     }
 
-    /// An editor in front, showing a note.
     pub(crate) struct Context;
 
     impl super::Context for Context {
@@ -1024,7 +930,6 @@ pub(crate) mod fixture {
         }
     }
 
-    /// Today starts at `today`; one event a day at noon.
     pub(crate) struct Calendar {
         pub(crate) today: i64,
     }

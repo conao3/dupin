@@ -1,8 +1,5 @@
 name: Package
 
-# Build, sign, notarize and publish Dupin.app for one channel. tagpr calls it for a stable
-# release; nightly.yml calls it for the nightly prerelease.
-
 on:
   workflow_call:
     inputs:
@@ -43,7 +40,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
-          # The build number is the commit count.
           fetch-depth: 0
           persist-credentials: false
 
@@ -82,16 +78,12 @@ jobs:
       - name: Publish the stable release
         if: inputs.channel == 'stable'
         env:
-          # changelogithub reads GITHUB_TOKEN, and gh falls back to it.
           GITHUB_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.ref }}
         run: |
           nix run .#changelogithub -- --to "$TAG"
           gh release upload "$TAG" dist/Dupin.zip dist/Dupin.dmg dist/update.json --clobber --repo "$GITHUB_REPOSITORY"
 
-      # A scheduled nightly skips the commit update.json names, so the feed goes up after the
-      # zip: a failed upload leaves the old feed and the next run retries, and the feed never
-      # names a zip that isn't there yet.
       - name: Publish the nightly prerelease
         if: inputs.channel == 'nightly'
         env:

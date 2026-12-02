@@ -2,7 +2,6 @@ use crate::control::{self, Command, Request, exchange};
 use serde_json::Value;
 use std::io::{self, Read};
 const HELP: &str = "dupin open [--query QUERY] [--json]\ndupin pick [--input-json] [--json]\ndupin snapshots list|close [--json]\ndupin snapshots open [--id ID] [--json]\ndupin config get [--json]\ndupin config set BASE.json DESIRED.json [--json]\ndupin render VIEW.json OUTPUT.png [--json]\ndupin ext check DIR [--json]\ndupin ext run DIR --query QUERY [--json]\ndupin ext test DIR [--update] [--json]\ndupin ext render DIR FIXTURE.json OUTPUT.png [--step N] [--record DIR] [--json]\ndupin ext revision DIR [--json]\ndupin ext new DIR [--ts | --bundle] [--json]\ndupin ext build DIR [--sourcemap] [--json]\ndupin ext dev DIR [--sourcemap] [--json]\ndupin ext types DIR [--check] [--json]\ndupin ext search [QUERY] [--json]\ndupin ext install github:OWNER/REPO[@REF]|URL[@REF]|DIR [--json]\ndupin ext list|sync [--json]\ndupin ext update [NAME] [--json]\ndupin ext remove NAME [--json]\ndupin ext eject NAME [--json]\ndupin sync status|now|off [--json]\ndupin sync on|join [--folder DIR] [--passphrase-stdin] [--json]\ndupin sync remove-device ID [--json]\ndupin telemetry [status|enable|disable] [--json]\ndupin mcp [--workspace DIR]\ndupin --licenses [--json]\n\nNo subcommand starts the resident launcher. Existing Rune tooling flags remain available.";
-/// The usage lines of `dupin ext`, taken from [`HELP`] so the two can't disagree.
 fn ext_help() -> String {
     HELP.lines()
         .filter(|line| line.starts_with("dupin ext "))
@@ -14,7 +13,6 @@ enum Action {
     Help,
     ExtHelp,
     Version,
-    /// Print the third-party notices Dupin.app carries.
     Licenses,
     Open(Option<String>),
     Pick(bool),
@@ -24,41 +22,27 @@ enum Action {
     SnapshotsClose,
     Set(String, String),
     Render(String, String),
-    /// Check an extension folder.
     ExtCheck(String),
-    /// Ask an extension folder for a query.
     ExtRun(String, String),
-    /// Replay an extension folder's fixtures, rewriting their expectations with `true`.
     ExtTest(String, bool),
-    /// Render a fixture's step: the folder, the fixture, the PNG and the step.
     ExtRender(String, String, String, Option<usize>, Option<String>),
-    /// Print the revision declared grants name for an extension folder.
     ExtRevision(String),
-    /// Install, list, update, remove or restore packages in the extensions folder.
     ExtPackages(crate::extension_install::Command),
     ExtNew(String, dupin_ext_sdk::Template),
     ExtBuild(String, dupin_ext_sdk::BuildOptions),
     ExtDev(String, dupin_ext_sdk::BuildOptions),
-    /// Bring a package's `dupin.d.ts` up to this Dupin's, or with `true` only report whether it is.
     ExtTypes(String, bool),
-    /// Copy a bundled extension into the extensions folder.
     ExtEject(String),
-    /// List the GitHub repositories tagged `dupin-extension` that match the words.
     ExtSearch(Option<String>),
     Mcp(Option<String>),
-    /// Ask the running launcher's sync service, reading the passphrase from stdin first when
-    /// asked to.
     Sync(crate::control::SyncAction, bool),
-    /// Report the running launcher's usage ping, after turning it on or off when given.
     Telemetry(Option<bool>),
 }
 
-/// Why a command failed: a plain message, or a diagnostic about an extension package.
 #[derive(Debug, PartialEq)]
 enum Failure {
     Message(String),
     Diagnostic(dupin_js_runtime::Diagnostic),
-    /// Fixtures that didn't pass: the report as JSON and as text.
     Report(Value, String),
 }
 
@@ -98,8 +82,6 @@ fn parse(args: &[String]) -> Result<Action, String> {
         sourcemap: parser.contains("--sourcemap"),
     };
     let update = parser.contains("--update");
-    // Only `ext types` takes `--check`, so it stays an ordinary argument elsewhere, such as
-    // the value of `ext run --query`.
     let check = args
         .iter()
         .filter(|arg| !arg.starts_with('-'))
@@ -377,8 +359,6 @@ fn owns_arguments(args: &[String]) -> bool {
 fn isolated_render(args: &[String], output: &str) -> Result<Value, String> {
     use dupin_spawn::{Command, Stdio};
     use std::time::{Duration, Instant};
-    // Rune's headless API exits the process on renderer errors. Contain it so JSON callers
-    // receive a structured error, including when GPU initialization or PNG output fails.
     let mut child = Command::new(std::env::current_exe().map_err(|_| "could not locate renderer")?)
         .args(args.iter().filter(|arg| arg.as_str() != "--json"))
         .stdin(Stdio::null())
@@ -513,7 +493,6 @@ fn execute(action: Action, json: bool) -> Result<Value, Failure> {
                 );
                 return Ok(Value::Null);
             };
-            // Kept from the check above, so this asks the package nothing.
             let exports =
                 extension.check(crate::extensions::deadline_in(crate::extensions::QUERY_DEADLINE))?;
             let mut exported: Vec<&str> = Vec::new();
@@ -789,8 +768,6 @@ fn execute(action: Action, json: bool) -> Result<Value, Failure> {
     }
 }
 
-/// Saves `telemetry` through the running launcher, as Settings' switch does, so a key Nix manages
-/// stays locked and the launcher applies the change as it saves it.
 fn set_telemetry(on: bool) -> Result<(), String> {
     let base: dupin_core::Config =
         serde_json::from_value(exchange(Command::ConfigGet {})?).map_err(|_| "invalid configuration")?;
@@ -830,7 +807,6 @@ pub(crate) fn rendered_json(rendered: &crate::extensions::Rendered) -> Value {
     })
 }
 
-/// How a package's `dupin.d.ts` differs from this Dupin's, as the rest of a sentence about it.
 fn describe_types(types: dupin_ext_sdk::Types) -> String {
     let current = dupin_ext_sdk::api_version();
     match types {
@@ -852,8 +828,6 @@ fn check_package(folder: &std::path::Path) -> Result<(), dupin_js_runtime::Diagn
     crate::extensions::check_package(folder).map(drop)
 }
 
-/// `dupin ext dev` keeps running, so each revision is reported as it happens: a JSON line with
-/// `--json`, otherwise a line on stdout or a diagnostic on stderr.
 fn report_dev(outcome: Result<dupin_ext_sdk::dev::Published, dupin_js_runtime::Diagnostic>, json: bool) {
     match (outcome, json) {
         (Ok(published), true) => crate::out::outln!(
@@ -884,8 +858,6 @@ fn report_dev(outcome: Result<dupin_ext_sdk::dev::Published, dupin_js_runtime::D
     }
 }
 
-/// An action's effect as `dupin ext run --json` shows it: the protocol's effects, and `run` for
-/// a package's own handler.
 fn effect_json(action: &dupin_core::Action) -> Value {
     use dupin_core::Action;
     match action {
@@ -910,8 +882,6 @@ fn effect_json(action: &dupin_core::Action) -> Value {
     }
 }
 
-/// The rows an extension answered with, in the protocol's `results` shape, with each row's
-/// section and detail beside it.
 pub(crate) fn answer_json(batches: &[dupin_core::Batch]) -> Value {
     let items: Vec<Value> = batches
         .iter()
@@ -959,7 +929,6 @@ pub(crate) fn answer_json(batches: &[dupin_core::Batch]) -> Value {
     serde_json::json!({"kind": "results", "items": items})
 }
 
-/// An image a row names, as its package gave it.
 fn host_image_json(image: &dupin_core::HostImage) -> Value {
     match &image.source {
         dupin_core::HostImageSource::Blob(handle) => handle.as_str().into(),
@@ -969,8 +938,6 @@ fn host_image_json(image: &dupin_core::HostImage) -> Value {
     }
 }
 
-/// An answer as plain text: each section's heading, each row's text, then its actions,
-/// indented.
 fn describe_answer(batches: &[dupin_core::Batch]) -> String {
     use dupin_core::View;
     let mut out = String::new();
@@ -1239,8 +1206,6 @@ mod tests {
             version
         );
 
-        // `apiVersion` stays put while the API grows, so a different copy of the same version is
-        // outdated too.
         std::fs::write(&declarations, format!("// edited\n{current}")).unwrap();
         assert_eq!(
             execute(Action::ExtCheck(folder.clone()), true).unwrap()["typesOutdated"],
@@ -1278,7 +1243,6 @@ mod tests {
             false
         );
 
-        // A copy from a newer Dupin means Dupin is behind, not the package.
         std::fs::write(
             &declarations,
             current.replace(
