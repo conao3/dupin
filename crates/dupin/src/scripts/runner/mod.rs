@@ -1152,7 +1152,10 @@ mod tests {
 
     #[test]
     fn extension_commands_stop_on_cancellation_and_refuse_after_shutdown() {
-        let fixture = Fixture::new("printf '%s\\n' $$ > leader\nexec sleep 60\n");
+        let fixture = Fixture::new(&format!(
+            "printf '%s\\n' $$ > leader\nexec '{}' 60\n",
+            test_program("sleep").display()
+        ));
         let runner = Runner::new(fixture.0.clone(), Arc::new(|_, _| {}));
         let cancel = AtomicBool::new(false);
         let run = launch(fixture.0.join("run"), &[]);
@@ -1172,7 +1175,10 @@ mod tests {
 
     #[test]
     fn extension_commands_killed_by_shutdown_report_the_shutdown() {
-        let fixture = Fixture::new("printf '%s\\n' $$ > leader\nexec sleep 60\n");
+        let fixture = Fixture::new(&format!(
+            "printf '%s\\n' $$ > leader\nexec '{}' 60\n",
+            test_program("sleep").display()
+        ));
         let runner = Runner::new(fixture.0.clone(), Arc::new(|_, _| {}));
         let run = launch(fixture.0.join("run"), &[]);
         let result = thread::scope(|scope| {
