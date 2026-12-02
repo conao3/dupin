@@ -31,6 +31,7 @@ On [dupin.app](https://dupin.app/docs/features/appearance/) this page runs in th
 | **Font**                      | Picks **System**, **Monospace** or an installed family                                      |
 | **Width**                     | Picks **Narrow**, **Regular** or **Wide**                                                   |
 | **Rows**                      | Picks **Compact**, **Comfy** or **Spacious**                                                |
+| **Background opacity**        | Sets how much of the theme background covers Liquid Glass, from **0%** to **100%**          |
 | **Corners**                   | Picks **Square**, **14** or **28**; shows **Relaunch to apply** until a relaunch            |
 | **Reset**                     | Returns the theme to the default panel                                                      |
 | **Backdrop**                  | Picks **Off**, **Flow** or a shader; see [Backdrop](#backdrop)                              |
@@ -38,8 +39,8 @@ On [dupin.app](https://dupin.app/docs/features/appearance/) this page runs in th
 
 ## Notes
 
-- Width, rows, palette and typography apply live without clearing the search; corner radius needs a relaunch.
-- The menus offer presets; edit TOML for precise values.
+- Width, rows, palette, typography and background opacity apply live without clearing the search; corner radius needs a relaunch.
+- The menus offer presets; use the slider or edit TOML for precise background opacity.
 - The menus are locked only when a read-only `config.toml` sets `[theme]`; otherwise edits are saved in Dupin's [encrypted storage](./storage.md).
 - An invalid reload keeps the last good configuration and shows an error.
 
@@ -52,6 +53,7 @@ backdrop = "off" # "off", "flow", "ext:<package>/<shader>", or the path to a WGS
 panel_width = 680
 row_height = 72
 corner_radius = 14
+background_opacity = 45 # 0–100%; defaults to the current appearance
 font_family = "monospace" # "system", "monospace", or an installed family's name
 font_size = 18
 search_icon = "sf:sparkle" # "sf:" and an SF Symbol's name, or a few characters of text
@@ -71,6 +73,7 @@ accent = "#176EA6"
 | `panel_width`                                                                                                       | 400–1200 points                                                                                                                        |
 | `row_height`                                                                                                        | 52–100 points, and at least `3 * font_size + 7`                                                                                        |
 | `corner_radius`                                                                                                     | 0–32 points; applies after a relaunch                                                                                                  |
+| `background_opacity`                                                                                                | 0–100%; defaults to 45% and affects only the theme background over Liquid Glass                                                        |
 | `font_family`                                                                                                       | `"system"` (San Francisco), `"monospace"` (SF Mono), or an installed family                                                            |
 | `font_size`                                                                                                         | 12–20 points                                                                                                                           |
 | `search_icon`                                                                                                       | `"sf:magnifyingglass"` (default), `"sf:"` and another SF Symbol's name, or up to 8 characters of text                                  |

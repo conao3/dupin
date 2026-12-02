@@ -16,10 +16,8 @@ fn preview_geometry(theme: &dupin_core::config::Theme, avail_w: f32) -> (f32, f3
 }
 
 const GLASS_BLUR: f32 = 24.0;
-const GLASS_TINT: f32 = 0.6;
-
 pub fn theme_preview(theme: &dupin_core::config::Theme, dark: bool, avail_w: f32) -> El {
-    let t = ResolvedTheme::new(theme, dark);
+    let t = ResolvedTheme::new(theme, dark, true);
     let (w, h, scale, n) = preview_geometry(theme, avail_w);
     let radius = theme.corner_radius as f32;
     let ink = if dark { Color::WHITE } else { Color::BLACK };
@@ -30,7 +28,7 @@ pub fn theme_preview(theme: &dupin_core::config::Theme, dark: bool, avail_w: f32
         .continuous_corners()
         .clip_rounded(radius)
         .backdrop_blur(GLASS_BLUR)
-        .fill(t.card.alpha(GLASS_TINT))
+        .fill(t.card.alpha(f32::from(theme.background_opacity) / 100.0))
         .border_gradient(
             1.0,
             Color::WHITE.alpha(if dark { 0.22 } else { 0.7 }),

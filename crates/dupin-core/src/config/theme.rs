@@ -54,6 +54,7 @@ pub struct Theme {
     pub panel_width: u16,
     pub row_height: u16,
     pub corner_radius: u16,
+    pub background_opacity: u8,
     pub font_size: u16,
     pub font_family: FontFamily,
     pub search_icon: SearchIcon,
@@ -143,6 +144,7 @@ struct ThemeValues {
     panel_width: u16,
     row_height: u16,
     corner_radius: u16,
+    background_opacity: u8,
     font_size: u16,
     font_family: FontFamily,
     search_icon: SearchIcon,
@@ -155,6 +157,7 @@ impl Default for Theme {
             panel_width: 680,
             row_height: 52,
             corner_radius: 14,
+            background_opacity: 45,
             font_size: 15,
             font_family: FontFamily::System,
             search_icon: SearchIcon::default(),
@@ -170,6 +173,7 @@ impl Default for ThemeValues {
             panel_width: t.panel_width,
             row_height: t.row_height,
             corner_radius: t.corner_radius,
+            background_opacity: t.background_opacity,
             font_size: t.font_size,
             font_family: t.font_family,
             search_icon: t.search_icon,
@@ -184,10 +188,11 @@ impl TryFrom<ThemeValues> for Theme {
         if !(400..=1200).contains(&v.panel_width)
             || !(52..=100).contains(&v.row_height)
             || v.corner_radius > 32
+            || v.background_opacity > 100
             || !(12..=20).contains(&v.font_size)
             || v.row_height < v.font_size * 3 + 7
         {
-            return Err("theme geometry out of range: width 400..1200, rows 52..100 and at least 3 * font_size + 7, radius 0..32, font 12..20".into());
+            return Err("theme values out of range: width 400..1200, rows 52..100 and at least 3 * font_size + 7, radius 0..32, background_opacity 0..100, font 12..20".into());
         }
         if let FontFamily::Named(name) = &v.font_family
             && name.trim().is_empty()
@@ -232,6 +237,7 @@ impl TryFrom<ThemeValues> for Theme {
             panel_width: v.panel_width,
             row_height: v.row_height,
             corner_radius: v.corner_radius,
+            background_opacity: v.background_opacity,
             font_size: v.font_size,
             font_family: v.font_family,
             search_icon: v.search_icon,

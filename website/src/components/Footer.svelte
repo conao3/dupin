@@ -57,5 +57,9 @@
 			flex-direction: column;
 			align-items: flex-start;
 		}
+
+		.footer-links {
+			max-width: 100%;
+		}
 	}
 </style>

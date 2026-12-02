@@ -139,6 +139,25 @@ export def settings-stage [out: path] {
     )
     poll $out settings-window-again $settings list-windows --app $DUPIN
     evidence $out settings-appearance
+    for opacity in [0 25 50 75 100] {
+        let slider = (poll
+            $out
+            $'appearance-opacity-slider-($opacity)'
+            {|r| $r.ok and $r.data?.match?.ref_id? != null }
+            find
+            --app
+            $DUPIN
+            --role
+            slider
+            --name
+            'Background opacity'
+            --exact
+            --first
+        )
+        let value = $opacity | into string
+        ad $out $'appearance-opacity-set-($opacity)' set-value $slider.data.match.ref_id $value | ignore
+        evidence $out $'appearance-opacity-($opacity)'
+    }
 
     press $out settings-find cmd+f | ignore
     (poll

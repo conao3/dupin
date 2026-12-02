@@ -28,6 +28,7 @@
 		"panel_width": 680,
 		"row_height": 52,
 		"corner_radius": 14,
+		"background_opacity": 45,
 		"font_size": 15,
 		"font_family": "system",
 		"search_icon": "sf:magnifyingglass",

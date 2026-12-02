@@ -28,6 +28,7 @@ const FALLBACK_SEARCH_GLYPH: &str = "⌕";
 
 pub struct ResolvedTheme {
     palette: tok::Theme,
+    pub(crate) background_opacity: f32,
     pub accent: Color,
     pub selected_text: Color,
     pub destructive: Color,
@@ -43,7 +44,7 @@ impl std::ops::Deref for ResolvedTheme {
     }
 }
 impl ResolvedTheme {
-    pub fn new(theme: &dupin_core::config::Theme, dark: bool) -> Self {
+    pub fn new(theme: &dupin_core::config::Theme, dark: bool, backdrop: bool) -> Self {
         let c = if dark { &theme.dark } else { &theme.light };
         let mut palette = tok::theme(dark);
         fn color(value: &Option<String>, fallback: Color) -> Color {
@@ -57,8 +58,18 @@ impl ResolvedTheme {
         palette.text_secondary = color(&c.secondary, palette.text_secondary);
         palette.hover = color(&c.hover, palette.hover);
         palette.separator = color(&c.separator, palette.separator);
+        let background_opacity = f32::from(theme.background_opacity) / 100.0;
+        if backdrop && background_opacity < 0.5 {
+            if c.text.is_none() {
+                palette.text = Color::WHITE;
+            }
+            if c.secondary.is_none() {
+                palette.text_secondary = Color::WHITE.alpha(0.72);
+            }
+        }
         Self {
             palette,
+            background_opacity,
             accent: color(&c.accent, tok::accent(0, dark)),
             selected_text: color(&c.selected_text, Color::WHITE),
             destructive: rune::color::hex(if dark { "#FF453A" } else { "#FF3B30" }).unwrap(),
@@ -134,19 +145,31 @@ mod tests {
     #[test]
     fn defaults_and_mode_overrides_resolve_independently() {
         let mut theme = dupin_core::config::Theme::default();
-        assert_eq!(ResolvedTheme::new(&theme, false).text, tok::theme(false).text);
-        assert_eq!(ResolvedTheme::new(&theme, true).card, tok::theme(true).card);
+        assert_eq!(
+            ResolvedTheme::new(&theme, false, false).text,
+            tok::theme(false).text
+        );
+        assert_eq!(
+            ResolvedTheme::new(&theme, true, false).card,
+            tok::theme(true).card
+        );
         theme.light.text = Some("#123456".into());
-        assert_ne!(ResolvedTheme::new(&theme, false).text, tok::theme(false).text);
-        assert_eq!(ResolvedTheme::new(&theme, true).text, tok::theme(true).text);
+        assert_ne!(
+            ResolvedTheme::new(&theme, false, false).text,
+            tok::theme(false).text
+        );
+        assert_eq!(
+            ResolvedTheme::new(&theme, true, false).text,
+            tok::theme(true).text
+        );
         theme.font_size = 18;
         theme.font_family = dupin_core::config::FontFamily::Monospace;
-        let font = ResolvedTheme::new(&theme, false).font(TextStyle::new(15.0, 400.0).lh(20.0));
+        let font = ResolvedTheme::new(&theme, false, false).font(TextStyle::new(15.0, 400.0).lh(20.0));
         assert_eq!(font.size, 18.0);
         assert_eq!(font.line_height, 24.0);
         assert_eq!(font.family, tok::Family::SystemMono);
         theme.font_family = dupin_core::config::FontFamily::Named("Menlo".into());
-        let font = ResolvedTheme::new(&theme, false).font(TextStyle::new(15.0, 400.0).lh(20.0));
+        let font = ResolvedTheme::new(&theme, false, false).font(TextStyle::new(15.0, 400.0).lh(20.0));
         assert_eq!(font.family, tok::Family::Named("Menlo"));
     }
 }

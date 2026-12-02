@@ -198,7 +198,7 @@ impl Demo {
 
 fn view(s: &Demo, _: &mut Cx<Demo>) -> El {
     let dark = true;
-    let t = ResolvedTheme::new(&s.theme, dark);
+    let t = ResolvedTheme::new(&s.theme, dark, s.current_shader().is_some());
     let session = &s.session;
     let mut parts = vec![header(session, &t, &s.query, None, ICONS, |field| {
         field

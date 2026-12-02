@@ -1,6 +1,6 @@
 use dupin_core::config::{Colors, FontFamily, Theme};
 use rune::{Color, El, PopupItem, PopupMenu, TextStyle, Tx, col, el, icon, row, text};
-use rune_kit::{Kit, SegmentedControl, State};
+use rune_kit::{Kit, SegmentedControl, Slider, State};
 
 use crate::controls::{
     ROW_PX, card, lock_note, menu_anchor, menu_value, row_anchor, searchable_setting,
@@ -319,6 +319,25 @@ fn theme_card<S: Host>(s: &S, k: &Kit, dark: bool) -> El {
                 .radius(k.radius.sm)
                 .clip_rounded(k.radius.sm),
         );
+    let opacity = t.background_opacity;
+    let opacity_slider = Slider::new("theme-background-opacity", f32::from(opacity))
+        .range(0.0..=100.0)
+        .step(1.0)
+        .label("Background opacity")
+        .hide_label()
+        .value_text(format!("{opacity}%"))
+        .width(148.0)
+        .disabled(locked)
+        .on_change(|s: &mut S, value, _| {
+            let value = value.round().clamp(0.0, 100.0) as u8;
+            s.set_theme(move |theme| theme.background_opacity = value);
+        })
+        .build(k);
+    let opacity_control = row()
+        .gap(8.0)
+        .center_y()
+        .child(opacity_slider)
+        .child(text(format!("{opacity}%")).font(k.ty.small).color(k.c.text_muted));
     let mut reset = value_button(k, "reset-theme", "Reset", &icons::REFRESH);
     if locked || *t == Theme::default() {
         reset = reset.disabled(true).layer_opacity(0.5);
@@ -355,6 +374,7 @@ fn theme_card<S: Host>(s: &S, k: &Kit, dark: bool) -> El {
                 .child(text("Theme").font(k.ty.small).color(k.c.text_base).grow(1.0)),
             el().w_full().px(ROW_PX).mb(4.0).child(well),
             theme_row(s, k, "Palette", swatches, locked),
+            theme_row(s, k, "Background opacity", opacity_control, locked),
             theme_row(
                 s,
                 k,

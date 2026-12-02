@@ -117,7 +117,7 @@ impl Host for Demo {
     }
 
     fn swatch(&self, palette: &Theme) -> (Color, Color) {
-        let palette = preview::Palette::new(palette, false);
+        let palette = preview::Palette::new(palette, false, false);
         (palette.card, palette.accent)
     }
 

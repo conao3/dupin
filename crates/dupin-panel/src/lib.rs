@@ -11,8 +11,6 @@ pub use results::{
 };
 pub use theme::{INLINE, Icons, ResolvedTheme, SymbolSize, divider};
 
-const FROST: f32 = 0.45;
-
 pub fn panel(radius: f32, theme: &ResolvedTheme, content: El) -> El {
     col().w_full().child(
         col()
@@ -34,7 +32,7 @@ pub fn launcher(radius: f32, theme: &ResolvedTheme, dark: bool, backdrop: Option
         .radius(radius)
         .continuous_corners()
         .clip_rounded(radius)
-        .fill(theme.card.alpha(FROST))
+        .fill(theme.card.alpha(theme.background_opacity))
         .border(1.0, ink.alpha(0.08));
     if let Some(mark) = backdrop {
         let accent = theme.accent;

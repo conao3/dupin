@@ -46,7 +46,7 @@ impl Host for Prefs {
     }
 
     fn swatch(&self, palette: &Theme) -> (Color, Color) {
-        let palette = crate::view::ResolvedTheme::new(palette, false);
+        let palette = crate::view::ResolvedTheme::new(palette, false, false);
         (palette.card, palette.accent)
     }
 
