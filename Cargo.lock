@@ -915,7 +915,7 @@ checksum = "75b325c5dbd37f80359721ad39aca5a29fb04c89279657cffdda8736d0c0b9d2"
 [[package]]
 name = "dpi"
 version = "0.1.1"
-source = "git+https://github.com/dupinapp/winit?rev=f74db3e745b7243ae9fd3cd68a6fd3ca58eb3101#f74db3e745b7243ae9fd3cd68a6fd3ca58eb3101"
+source = "git+https://github.com/dupinapp/winit?rev=16ca2266bf34b186f787cdfb400fe3e5f2fca0d9#16ca2266bf34b186f787cdfb400fe3e5f2fca0d9"
 
 [[package]]
 name = "dupin"
@@ -5409,7 +5409,7 @@ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
 [[package]]
 name = "winit"
 version = "0.30.13"
-source = "git+https://github.com/dupinapp/winit?rev=f74db3e745b7243ae9fd3cd68a6fd3ca58eb3101#f74db3e745b7243ae9fd3cd68a6fd3ca58eb3101"
+source = "git+https://github.com/dupinapp/winit?rev=16ca2266bf34b186f787cdfb400fe3e5f2fca0d9#16ca2266bf34b186f787cdfb400fe3e5f2fca0d9"
 dependencies = [
  "ahash",
  "android-activity",

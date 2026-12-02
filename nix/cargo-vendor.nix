@@ -7,8 +7,8 @@ let
   outputHashes = {
     "git+https://github.com/anomalyco/rune?rev=9d01cca8194c3d052bb04d4c7ef629382870223d#9d01cca8194c3d052bb04d4c7ef629382870223d" =
       "sha256-293I40fUTkSUe/ct+ntw3JyuDWuY17OOF3OSv7mYzR0=";
-    "git+https://github.com/dupinapp/winit?rev=f74db3e745b7243ae9fd3cd68a6fd3ca58eb3101#f74db3e745b7243ae9fd3cd68a6fd3ca58eb3101" =
-      "sha256-20YpbdvQvQ8nWjweUZVqbSupiN6dKWow0p/yHkSMVtY=";
+    "git+https://github.com/dupinapp/winit?rev=16ca2266bf34b186f787cdfb400fe3e5f2fca0d9#16ca2266bf34b186f787cdfb400fe3e5f2fca0d9" =
+      "sha256-lVADOI+NZIjON1+wzgJeqZwBH0Tl3tXOpZyyZ8sZLvY=";
   };
   lockedGitSources = builtins.filter (source: builtins.substring 0 4 source == "git+") (
     map (package: package.source or "") (builtins.fromTOML (builtins.readFile ../Cargo.lock)).package

@@ -43,7 +43,7 @@
 			"enabled": false
 		},
 		{
-			"description": "Dupin's winit fork pins the commit that carries Rune's winit patch and Dupin's fix; the fork's default branch is upstream winit's, so following it would replace Rune's winit with an unreleased one. It moves by hand with Rune (docs/rune-workarounds.md).",
+			"description": "Dupin's winit fork pins the commit that carries Rune's winit patch and Dupin's fixes; the fork's default branch is upstream winit's, so following it would replace Rune's winit with an unreleased one. It moves by hand with Rune (docs/rune-workarounds.md).",
 			"matchManagers": ["cargo"],
 			"matchPackageNames": ["https://github.com/dupinapp/winit"],
 			"enabled": false
