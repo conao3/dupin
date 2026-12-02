@@ -43,6 +43,12 @@
 			"enabled": false
 		},
 		{
+			"description": "Dupin's winit fork pins the commit that carries Rune's winit patch and Dupin's fix; the fork's default branch is upstream winit's, so following it would replace Rune's winit with an unreleased one. It moves by hand with Rune (docs/rune-workarounds.md).",
+			"matchManagers": ["cargo"],
+			"matchPackageNames": ["https://github.com/dupinapp/winit"],
+			"enabled": false
+		},
+		{
 			"description": "A git-refs digest has no release timestamp, so the age gate would keep Rune pending forever. Without the gate an update can be minutes old, and main ships to the signed nightly feed, so a person merges it once autofix.ci has refreshed Cargo.lock and the vendor hash. Rune lands dozens of commits a day, so the PR moves once a week instead of on each one.",
 			"matchManagers": ["custom.regex"],
 			"matchDepNames": ["rune"],
